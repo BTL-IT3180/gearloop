@@ -1,6 +1,6 @@
 # GearLoop — Mô hình dữ liệu
 
-Tài liệu mô tả 17 bảng, các cột nghiệp vụ chính, quan hệ giữa các bảng và
+Tài liệu mô tả 18 bảng, các cột nghiệp vụ chính, quan hệ giữa các bảng và
 vòng đời dữ liệu. Danh sách field đầy đủ nằm trong schema Prisma.
 
 `prisma/schema.prisma` là nguồn đối chiếu cấu trúc model, field, enum và quan hệ.
@@ -26,7 +26,7 @@ rename riêng. DB đã áp dụng lịch sử cũ cần DB OWNER xử lý trư�
 
 ## 1. Bức tranh tổng thể
 
-GearLoop có **17 bảng**, chia 4 nhóm:
+GearLoop có **18 bảng**, chia 4 nhóm:
 
 | Nhóm | Bảng | Bản chất |
 | --- | --- | --- |
