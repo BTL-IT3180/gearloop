@@ -77,7 +77,7 @@ test("OWNER validates deposit range, publishes a new item, and sees it in /my-it
 
     // First submit with invalid deposit (60% > 50% cap) -> ERR-USR-014 and input preserved.
     await page.getByRole("button", { name: "Xuất bản tin" }).click();
-    await expect(page.getByRole("alert")).toHaveText(
+    await expect(page.locator("form [role=alert]")).toHaveText(
       "Mức cọc phải từ 20% đến 50% giá trị kê khai.",
     );
     await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveValue(uniqueTitle);
@@ -90,7 +90,7 @@ test("OWNER validates deposit range, publishes a new item, and sees it in /my-it
     await expect(
       page.getByRole("heading", { name: uniqueTitle }),
     ).toBeVisible();
-    await expect(page.getByText("3 ngày")).toBeVisible();
+    await expect(page.getByText("3 ngày").first()).toBeVisible();
   } finally {
     const created = await prisma.item.findFirst({
       where: { title: uniqueTitle },
