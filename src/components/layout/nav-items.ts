@@ -5,6 +5,7 @@ export interface NavLinkItem {
   readonly href: string;
   readonly badge?: string;
   readonly description?: string;
+  readonly enabled?: boolean;
 }
 
 export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
@@ -14,9 +15,9 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
     { label: "Khiếu nại", href: "/claims", description: "Lịch sử khiếu nại và biên bản bàn giao" },
   ],
   OWNER: [
-    { label: "Thiết bị của tôi", href: "/my-items", description: "Quản lý kho đồ và lịch rảnh" },
+    { label: "Thiết bị của tôi", href: "/my-items", description: "Quản lý kho đồ và lịch rảnh", enabled: true },
     { label: "Yêu cầu thuê", href: "/requests", badge: "Mới", description: "Duyệt hoặc từ chối các yêu cầu thuê" },
-    { label: "+ Đăng tin mới", href: "/items/new", description: "Đăng thiết bị mới lên sàn" },
+    { label: "+ Đăng tin mới", href: "/items/new", description: "Đăng thiết bị mới lên sàn", enabled: true },
   ],
   ADMIN: [
     { label: "Người dùng", href: "/admin/users", description: "Quản lý và khóa/mở tài khoản" },

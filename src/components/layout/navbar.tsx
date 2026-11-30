@@ -154,16 +154,23 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           {user && (
             <div className="drawer-section">
               <h3>Dành cho {labels[user.role].toLowerCase()}</h3>
-              {links.map((item) => (
-                <span
-                  className="upcoming-link"
-                  key={item.href}
-                  aria-disabled="true"
-                >
-                  {item.label}
-                  <small>Sắp có</small>
-                </span>
-              ))}
+              {links.map((item) =>
+                item.enabled ? (
+                  <Link key={item.href} href={item.href} onClick={close}>
+                    {item.label}
+                    <Icon name="arrow" size={16} />
+                  </Link>
+                ) : (
+                  <span
+                    className="upcoming-link"
+                    key={item.href}
+                    aria-disabled="true"
+                  >
+                    {item.label}
+                    <small>Sắp có</small>
+                  </span>
+                ),
+              )}
             </div>
           )}
           {user ? (

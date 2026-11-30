@@ -1,7 +1,7 @@
 "use server";
 
 import { CredentialsSignin } from "next-auth";
-import { LockedAccountSignin, signIn, signOut } from "./auth";
+import { LockedAccountSignin, revokeAndSignOut, signIn } from "./auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { loginSchema } from "@/lib/validation/auth";
 
@@ -38,5 +38,5 @@ export async function loginAction(
 }
 
 export async function logoutAction(): Promise<void> {
-  await signOut({ redirectTo: "/" });
+  await revokeAndSignOut();
 }

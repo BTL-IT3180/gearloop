@@ -105,8 +105,7 @@ test("signs out from the mobile drawer and clears the real session", async ({
   await expect(
     page
       .getByRole("dialog")
-      .locator(".upcoming-link")
-      .filter({ hasText: "Thiết bị của tôi" }),
+      .getByRole("link", { name: "Thiết bị của tôi" }),
   ).toBeVisible();
   await page
     .getByRole("dialog")
@@ -144,7 +143,7 @@ for (const account of [
       await expect(
         page
           .getByRole("dialog")
-          .locator(".upcoming-link")
+          .locator("a, .upcoming-link")
           .filter({ hasText: account.menu }),
       ).toBeVisible();
       await page.keyboard.press("Escape");
