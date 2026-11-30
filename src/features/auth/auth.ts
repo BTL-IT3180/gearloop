@@ -1,13 +1,17 @@
 import "server-only";
 import type { Role } from "@prisma/client";
 import type { NextRequest } from "next/server";
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import type { DefaultSession, NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { errorCatalog } from "@/lib/error-catalog";
 import { revokeAuthSession } from "@/server/repositories/auth-session";
-import { authorizeCredentials } from "./credentials";
+import { authorizeCredentials, LockedAccountError } from "./credentials";
 import { validateSessionToken } from "./session-token";
+
+export class LockedAccountSignin extends CredentialsSignin {
+  override code = "ERR-USR-011";
+}
 
 declare module "next-auth" {
   interface Session {
@@ -43,7 +47,14 @@ const authConfig = {
         email: { label: "Email", type: "email" },
         password: { label: "Mật khẩu", type: "password" },
       },
-      authorize: authorizeCredentials,
+      async authorize(credentials) {
+        try {
+          return await authorizeCredentials(credentials);
+        } catch (error) {
+          if (error instanceof LockedAccountError) throw new LockedAccountSignin();
+          throw error;
+        }
+      },
     }),
   ],
   callbacks: {
