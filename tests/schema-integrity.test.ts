@@ -496,7 +496,7 @@ describe("Booking CANCELLED and Notification constraints", () => {
     });
   });
 
-  it("accepts active B3 notification codes and rejects NTF-004 or unknown codes", async () => {
+  it("accepts active B3 notification codes", async () => {
     await rollbackTest(async (tx) => {
       const booking = await createBooking(tx);
       const created = await tx.notification.create({
@@ -504,13 +504,13 @@ describe("Booking CANCELLED and Notification constraints", () => {
       });
       expect(created.code).toBe("NTF-001");
       expect(created.readAt).toBeNull();
+    });
+  });
 
+  it.each(["NTF-004", "NTF-999"])("rejects disallowed notification code %s", async (code) => {
+    await rollbackTest(async (tx) => {
       await expect(
-        tx.notification.create({ data: { userId: renterId, code: "NTF-004", bookingId: booking.id } }),
-      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
-
-      await expect(
-        tx.notification.create({ data: { userId: renterId, code: "NTF-999" } }),
+        tx.notification.create({ data: { userId: renterId, code } }),
       ).rejects.toThrow(/PostgresError \{ code: "23514"/);
     });
   });
