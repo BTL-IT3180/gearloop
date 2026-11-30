@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 // Each suite owns a disposable schema: no seed/reset/delete of shared data.
 const schema = `e0_f1_t3_${randomUUID().replaceAll("-", "")}`;
@@ -14,10 +15,7 @@ const startDate = new Date("2030-01-01T00:00:00Z");
 const endDate = new Date("2030-01-03T00:00:00Z");
 
 beforeAll(async () => {
-  const url = new URL(process.env.DATABASE_URL ?? "");
-  if (url.pathname !== "/gearloop_test" || !["localhost", "127.0.0.1"].includes(url.hostname)) {
-    throw new Error("Schema integrity tests require a local gearloop_test database");
-  }
+  const url = requireTestDatabaseUrl();
   admin = new PrismaClient({ datasources: { db: { url: url.toString() } } });
   await admin.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
   url.searchParams.set("schema", schema);

@@ -42,7 +42,7 @@ docker compose up --build
 | Dịch vụ | Cổng | Ghi chú |
 | --- | --- | --- |
 | Ứng dụng GearLoop | `4300` | Next.js phục vụ cả giao diện lẫn API; container lắng nghe `3000`, ánh xạ ra `4300` |
-| PostgreSQL | `55432` | Cổng lạ tránh đụng PostgreSQL `5432` có sẵn trên máy |
+| PostgreSQL | `55433` | Cổng lạ tránh đụng PostgreSQL `5432` có sẵn trên máy |
 
 Lệnh Docker hàng ngày:
 
@@ -74,7 +74,7 @@ Sao chép `.env.example` thành `.env` (cách 3; Makefile tự sao chép nếu t
 
 | Biến | Giá trị mặc định trong `.env.example` | Ý nghĩa |
 | --- | --- | --- |
-| `DATABASE_URL` | `postgres://gearloop:gearloop@localhost:55432/gearloop` | Chuỗi kết nối PostgreSQL |
+| `DATABASE_URL` | `postgres://gearloop:gearloop@localhost:55433/gearloop` | Chuỗi kết nối PostgreSQL |
 | `AUTH_SECRET` | `change-me-to-a-random-32-char-min-string` (placeholder — hãy thay) | Secret ký session cookie, tối thiểu 32 ký tự ngẫu nhiên |
 | `NODE_ENV` | `development` | Môi trường chạy của Node |
 
@@ -103,31 +103,34 @@ Kiểm tra app và database đã lên: `curl http://localhost:4300/api/health` t
 
 ### 7.1. File `.env.test` — bắt buộc cho `make test`
 
-`make test` dùng database riêng `gearloop_test` và đọc biến môi trường từ file `.env.test` ở thư mục gốc. File này **bị gitignore và repo không kèm template** — mỗi người tự tạo trước lần chạy test đầu tiên. Thiếu file, `make test` dừng ngay với lỗi "Chưa có file .env.test"; `DATABASE_URL` không trỏ tới database tên `gearloop_test` cũng bị từ chối.
+`make test` dùng database riêng `gearloop_test`. Script chuẩn bị DB và Vitest đều đọc `.env.test` ở thư mục gốc bằng parser của Node.js (cần Node ≥ 20.12), hỗ trợ nháy, comment và xuống dòng Windows. File này **bị gitignore và repo không kèm template** — mỗi người tự tạo trước lần chạy test đầu tiên. Biến đã export từ shell/CI được ưu tiên; không tự đọc `.env` của ứng dụng làm cấu hình test. Thiếu URL hoặc URL không trỏ tới PostgreSQL `localhost`/`127.0.0.1` với database tên `gearloop_test` thì test DB bị từ chối trước truy vấn.
 
 Nội dung mẫu đề xuất (đặt cùng cấp với Makefile):
 
 ```bash
-DATABASE_URL=postgres://gearloop:gearloop@localhost:55432/gearloop_test
+DATABASE_URL=postgres://gearloop:gearloop@localhost:55433/gearloop_test
 AUTH_SECRET=test-secret-do-not-use-in-prod-0123456789abcdef
 ```
 
-Makefile chỉ bắt buộc kiểm tra `DATABASE_URL` trỏ tới `gearloop_test`; `AUTH_SECRET` đưa vào để đủ biến môi trường cho ứng dụng như `.env`. Với giá trị trên, `make test` tự tạo database `gearloop_test` nếu chưa có (qua `psql` trong container), chạy `migrate deploy`, seed rồi `npm test`. Cảnh báo của Makefile: dữ liệu trong database kiểm thử có thể bị xóa khi seed.
+`AUTH_SECRET` đưa vào để đủ biến môi trường cho ứng dụng như `.env`. Với giá trị trên, `make test` bật PostgreSQL Docker rồi gọi `scripts/prepare-test-db.ts`: kết nối database quản trị `postgres` trên chính server trong URL test, tạo `gearloop_test` nếu chưa có, chạy `migrate deploy`, seed rồi `npm test`. Tài khoản cần quyền tạo database nếu DB test chưa tồn tại. Target test dùng lệnh Node/npm, chạy được từ PowerShell lẫn Git Bash mà không cần lệnh POSIX `test`/`grep` hay source `.env.test`. Cảnh báo của Makefile: dữ liệu trong database kiểm thử có thể bị xóa khi seed.
 
 ### 7.2. Lệnh nhanh
 
 ```bash
 make test                     # đầy đủ: kiểm tra .env.test + tạo/kiểm tra gearloop_test + migrate + seed + npm test
 
+# Các lần sau, DB test vẫn đang chạy và đã chuẩn bị:
+npm test                      # tự nạp .env.test, không tự migrate hoặc seed lại
+
 # hoặc thủ công, sau khi DB test đã được migrate + seed:
 docker compose up -d db
-DATABASE_URL="postgres://gearloop:gearloop@localhost:55432/gearloop_test" npm test
+DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm test
 
 npm run lint                  # ESLint — không cần DB
 npm run typecheck             # tsc --noEmit — không cần DB
 
 npx playwright install chromium   # cài browser một lần
-DATABASE_URL="******localhost:55432/gearloop_test" npm run test:e2e
+DATABASE_URL="******localhost:55433/gearloop_test" npm run test:e2e
 ```
 
 `make test` chuẩn bị database rồi chạy Vitest. Khi chạy E2E thủ công, DB test
@@ -148,7 +151,7 @@ không mock; Vitest chạy tuần tự vì dùng chung database. Phạm vi từn
 
 | Triệu chứng | Cách xử lý |
 | --- | --- |
-| Cổng `4300`/`55432` bị chiếm | Sửa vế trái trong `docker-compose.yml` rồi chạy lại |
+| Cổng `4300`/`55433` bị chiếm | Sửa vế trái trong `docker-compose.yml` rồi chạy lại |
 | `PrismaClient` báo chưa generate | `npx prisma generate` |
 | Test báo không nối được DB | Bật `docker compose up -d db`, kiểm tra `DATABASE_URL` (và file `.env.test` khi dùng `make test`) |
 | Đổi schema nhưng code lỗi type | `npx prisma generate` rồi restart dev server |
