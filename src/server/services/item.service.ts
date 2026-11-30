@@ -14,6 +14,10 @@ export type ServiceActor = {
   role: Role;
 };
 
+function toRbacSession(actor: ServiceActor | null | undefined) {
+  return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
+}
+
 /**
  * Tạo tin cho thuê mới cho Owner trong một transaction (Item + Photo + RateTier + DepositPolicy + CalendarDay).
  */
@@ -21,7 +25,7 @@ export async function createOwnerItem(
   actor: ServiceActor | null | undefined,
   rawInput: unknown,
 ) {
-  requireRole(actor?.role, "OWNER");
+  requireRole(toRbacSession(actor), "OWNER");
   const owner = actor as ServiceActor;
 
   const ownerRecord = await itemRepository.findUserStatusById(owner.id);
@@ -69,7 +73,7 @@ export async function createOwnerItem(
  * Lấy danh sách tin cho thuê của chính Owner đang đăng nhập.
  */
 export async function listOwnerItems(actor: ServiceActor | null | undefined) {
-  requireRole(actor?.role, "OWNER");
+  requireRole(toRbacSession(actor), "OWNER");
   const owner = actor as ServiceActor;
   return itemRepository.listItemsByOwner(owner.id);
 }

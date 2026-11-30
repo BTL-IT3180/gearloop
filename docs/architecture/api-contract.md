@@ -18,7 +18,7 @@ Field `error` là chuỗi; `code` được bổ sung theo Task 5 (#64). Kiểu d
 
 `src/lib/error-catalog.ts` chứa 24 mã ERR-USR và 3 mã ERR-SYS từ Phụ lục B4 của
 [gearloop_user_story_specs.md](../user-stories/gearloop_user_story_specs.md);
-trong đó 8 mã đang pending (xem mục 10). Thông điệp nằm trong repo; HTTP status
+trong đó 2 mã đang pending (xem mục 10). Thông điệp nằm trong repo; HTTP status
 là mapping tích hợp sẵn của catalog.
 
 ### 1.1. Quy tắc withApi và AppError
@@ -147,9 +147,9 @@ xem mục 7 và [ADR-004](./adrs/004-deposit-ledger.md).
   số tiền 0.
 - Award trong phân xử phải ≤ `booking.depositVnd` (400 nếu vượt). Kết luận
   nhóm ngày 13/11/2026: **service validate là chính** — vượt cọc → HTTP `400`
-  với mã USR theo catalog (`src/lib/error-catalog.ts`). Catalog hiện chưa có
-  mã riêng cho "award vượt cọc" (ERR-USR-019 hiện diễn đạt giới hạn tỷ lệ
-  0–100%) — pod C chốt mã cụ thể trước khi làm E2-F5-T3.
+  với mã USR theo catalog (`src/lib/error-catalog.ts`). Chốt ngày 30/11/2026:
+  tái sử dụng `ERR-USR-019` (tỷ lệ/mức trừ cọc không vượt 100% cọc) thay vì thêm
+  mã ngoài Phụ lục B4.
 - DB giữ CHECK một dòng làm lưới an toàn cho phần diễn đạt được trên một dòng
   của chính bảng `DamageClaim` (DB hiện **chưa có** CHECK này; sẽ bổ sung cùng
   migration khi pod C xác nhận).
@@ -212,52 +212,51 @@ curl http://localhost:4300/api/health
 `ActiveErrorCode` loại mã pending khỏi API TypeScript; runtime cũng chặn phát
 mã pending. Có mã trong catalog không đồng nghĩa quy tắc đã được triển khai.
 
-| Mã | Điểm cần review trước khi dùng |
+Ngày 30/11/2026 đã chốt Q1, Q4, Q9, Q10, Q11 (xem `docs/planning/backlog.md` §5)
+và mở khóa 6 mã: `ERR-USR-006`, `ERR-USR-012`, `ERR-USR-014`, `ERR-USR-022`,
+`ERR-USR-023`, `ERR-USR-024`. Còn lại 2 mã giữ `pending`:
+
+| Mã | Lý do giữ pending (chốt 30/11/2026) |
 | --- | --- |
-| ERR-USR-012 | Đối chiếu cửa sổ claim B4 với quy tắc hiện tại |
-| ERR-USR-015 | Schema không có EXPIRED |
-| ERR-USR-021 | Chính sách hủy muộn chưa chốt; có thể là cảnh báo |
-| ERR-USR-022 | Quy tắc self-booking chưa chốt |
-| ERR-USR-023 | Ràng buộc lý do xử lý chưa chốt |
-| ERR-USR-024 | Quy trình khóa user còn booking chưa chốt |
+| ERR-USR-015 | Q3 chốt không triển khai trạng thái `EXPIRED` trong phạm vi 6 tuần |
+| ERR-USR-021 | Q5 chốt hủy ≤48h chỉ hiển thị cảnh báo ở UI và hoàn 100% cọc HOLD, không chặn 409 |
 
 - Repo giữ ADMIN/OWNER/RENTER, khóa user bằng `isActive`. Mô tả B4 dùng
   CONFIRMED/REQUESTED phải đối chiếu APPROVED/DEPOSIT_HELD khi triển khai
-  domain service; không bổ sung chuyển trạng thái hay thay schema từ phía
-  hợp đồng này.
+  domain service. Trạng thái `CANCELLED` (tách khỏi `CLOSED`) được bổ sung ở PR
+  schema riêng do DB OWNER duyệt.
 - B4 chưa có mã input tổng quát, email trùng hoặc mọi loại tài nguyên 404.
   Domain mới cần nhóm bổ sung/chốt catalog; không dùng sai mã 005 để lấp chỗ trống.
 
-## 11. Hợp đồng thông báo (NTF) — ghi nhận để review
+## 11. Hợp đồng thông báo (NTF) — phạm vi MVP đã chốt (30/11/2026)
 
-Nguồn B3 có danh sách sự kiện nhưng chưa đủ payload/template để triển khai.
-Hợp đồng dưới đây ghi nhận để review; chưa thêm bảng, chưa phát thông báo,
-chưa tích hợp email.
+Nhóm chốt triển khai thông báo **in-app MVP** (không gửi email) để đáp ứng
+US-006 và các chuyển trạng thái cốt lõi; bảng `Notification` được bổ sung ở PR
+schema riêng cho DB OWNER duyệt.
 
-| Mã | Sự kiện B3 | Người nhận theo B3 |
-| --- | --- | --- |
-| NTF-001 | Tạo yêu cầu thuê | Chủ thiết bị |
-| NTF-002 | Duyệt yêu cầu | Người thuê |
-| NTF-003 | Từ chối yêu cầu | Người thuê |
-| NTF-004 | Hết hạn chờ duyệt 24h — đề xuất | Hai phía |
-| NTF-005 | Người thuê hủy | Chủ thiết bị |
-| NTF-006 | Chủ thiết bị hủy | Người thuê |
-| NTF-007 | Xác nhận nhận đồ | Chủ thiết bị |
-| NTF-008 | Xác nhận trả đồ | Người thuê |
-| NTF-009 | Tự nhả cọc | Hai phía |
-| NTF-010 | Mở khiếu nại | Phía đối diện và admin |
-| NTF-011 | Phân xử xong | Hai phía |
-| NTF-012 | Admin khóa user | User bị khóa |
-| NTF-013 | Admin ẩn item | Chủ thiết bị |
+| Mã | Sự kiện B3 | Người nhận theo B3 | Phạm vi MVP |
+| --- | --- | --- | --- |
+| NTF-001 | Tạo yêu cầu thuê | Chủ thiết bị | Ưu tiên (US-005/006) |
+| NTF-002 | Duyệt yêu cầu | Người thuê | Ưu tiên (US-007) |
+| NTF-003 | Từ chối yêu cầu | Người thuê | Ưu tiên (US-007) |
+| NTF-004 | Hết hạn chờ duyệt 24h | Hai phía | **Bỏ (Q3 không làm EXPIRED)** |
+| NTF-005 | Người thuê hủy | Chủ thiết bị | Ưu tiên (US-008) |
+| NTF-006 | Chủ thiết bị hủy | Người thuê | Có (US-008) |
+| NTF-007 | Xác nhận nhận đồ | Chủ thiết bị | Ưu tiên (US-010) |
+| NTF-008 | Xác nhận trả đồ | Người thuê | Ưu tiên (US-011) |
+| NTF-009 | Tự nhả cọc | Hai phía | Có (US-009) |
+| NTF-010 | Mở khiếu nại | Phía đối diện và admin | Ưu tiên (US-012) |
+| NTF-011 | Phân xử xong | Hai phía | Ưu tiên (US-012) |
+| NTF-012 | Admin khóa user | User bị khóa | Có (US-013) |
+| NTF-013 | Admin ẩn item | Chủ thiết bị | Có (US-013) |
 
-Điểm mở cần review chốt:
+Quy tắc hợp đồng MVP đã chốt:
 
-- Payload tối thiểu, quyền xem, template, khóa chống phát trùng, đã đọc/chưa
-  đọc, thời gian lưu.
-- Ánh xạ tác nhân và trạng thái B3 sang ADR hiện tại.
-- NTF-004 chưa được phát khi chưa có quyết định về EXPIRED.
-- NTF-001 chỉ phát ở luồng tạo booking, không phát lại khi đọc danh sách thông báo.
-- Việc bảo đảm commit booking rồi mới phát thuộc task notification tương lai.
+- **Dữ liệu tối thiểu:** `Notification { id, userId, code, bookingId?, itemId?, readAt?, createdAt }`, index `(userId, readAt)` và `(userId, createdAt)`.
+- **Phát trong cùng transaction:** ghi thông báo bằng repository cùng `tx` khi chuyển trạng thái nghiệp vụ (bảo đảm chỉ phát khi transaction commit, không phát lại khi đọc danh sách).
+- **Hiển thị động lúc đọc:** nội dung hiển thị (tên thiết bị, giá/cọc, trạng thái booking hiện tại) được truy vấn/dựng tại thời điểm đọc để luôn phản ánh trạng thái mới nhất.
+- **API dự kiến:** `GET /api/notifications` (chỉ trả thông báo của chính user đang đăng nhập) và `POST /api/notifications/:id/read` (kiểm tra quyền sở hữu `userId`).
+- **NTF-004** không phát do Q3 không triển khai `EXPIRED`.
 
 ---
 
