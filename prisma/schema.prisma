@@ -44,6 +44,7 @@ enum BookingStatus {
   CLOSED
   DISPUTED
   RESOLVED
+  CANCELLED
 }
 
 enum ReportPhase {
@@ -90,6 +91,7 @@ model User {
   reviews         Review[]
   ledgerEntries   DepositLedger[]
   audits          AuditLog[]
+  notifications   Notification[]
 }
 
 model Category {
@@ -131,6 +133,7 @@ model Item {
   depositPolicy DepositPolicy?
   calendarDays  CalendarDay[]
   bookings      Booking[]
+  notifications Notification[]
 
   @@index([ownerId])
   @@index([categoryId, status])
@@ -206,6 +209,7 @@ model Booking {
   claims          DamageClaim[]
   calendarDays    CalendarDay[]
   review          Review?
+  notifications   Notification[]
 
   @@unique([id, itemId]) // Đích khóa ngoại ghép của CalendarDay, không được trỏ khác thiết bị.
   @@index([renterId])
@@ -317,4 +321,24 @@ model AuditLog {
   actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([entity, entityId])
+}
+
+// Thông báo in-app MVP (Phụ lục B3: NTF-001..003, NTF-005..013; bỏ NTF-004).
+// Nội dung hiển thị dựng lúc đọc theo trạng thái booking/item hiện tại.
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  code      String // NTF-001..003, NTF-005..013 (SQL CHECK kiểm tra mã hợp lệ)
+  bookingId Int?
+  itemId    Int?
+  readAt    DateTime? // NULL = chưa đọc; UTC khi đánh dấu đã đọc
+  createdAt DateTime  @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  item    Item?    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([bookingId])
 }

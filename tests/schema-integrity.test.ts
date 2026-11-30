@@ -486,3 +486,43 @@ describe("Checklist history snapshots", () => {
     });
   });
 });
+
+describe("Booking CANCELLED and Notification constraints", () => {
+  it("allows setting a booking status to CANCELLED", async () => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx, { status: "DEPOSIT_HELD" });
+      const cancelled = await tx.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED" } });
+      expect(cancelled.status).toBe("CANCELLED");
+    });
+  });
+
+  it("accepts active B3 notification codes and rejects NTF-004 or unknown codes", async () => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx);
+      const created = await tx.notification.create({
+        data: { userId: renterId, code: "NTF-001", bookingId: booking.id, itemId },
+      });
+      expect(created.code).toBe("NTF-001");
+      expect(created.readAt).toBeNull();
+
+      await expect(
+        tx.notification.create({ data: { userId: renterId, code: "NTF-004", bookingId: booking.id } }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+
+      await expect(
+        tx.notification.create({ data: { userId: renterId, code: "NTF-999" } }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+
+  it("restricts deleting a user who has notifications", async () => {
+    await rollbackTest(async (tx) => {
+      const user = await tx.user.create({
+        data: { email: "notify@integrity.test", passwordHash: "unused", fullName: "Notify User" },
+      });
+      await tx.notification.create({ data: { userId: user.id, code: "NTF-012" } });
+      await expect(tx.$executeRaw`DELETE FROM "User" WHERE id = ${user.id}`)
+        .rejects.toMatchObject({ code: "P2010", meta: { code: "23503" } });
+    });
+  });
+});
