@@ -80,20 +80,20 @@ Từ kế hoạch §7.2 (Q1–Q12 lấy từ Phụ lục D của specs; Q13–Q1
 
 | ID | Quyết định cần chốt | Task bị ảnh hưởng | Hạn chốt | Fallback nếu chưa chốt |
 | --- | --- | --- | --- | --- |
-| Q1 | Cơ sở tính % cọc (giá trị kê khai hay tổng tiền thuê) | E1-F2-T1, E2-F1-T3, E2-F5-T1, E2-F5-T3 | 04/11 | Tham số hoá; mặc định % giá trị kê khai (đề xuất) |
-| Q2 | Tập trạng thái chặn trùng lịch | E1-F4-T2, E2-F1-T2 | 12/11 | REQUESTED + CONFIRMED + PICKED_UP (BR-005-01) |
-| Q3 | Hết hạn 24h chờ duyệt → EXPIRED có vào state machine? | E2-F3-T3 | 18/11 | Bật sau feature-flag; chưa chốt thì không demo |
-| Q4 | Cửa sổ mở khiếu nại (48h) và mốc auto-RELEASE | E2-F5-T4, E2-F5-T6, E3-F2-T2, E3-F3-T4 | 18/11 | Giữ E-R4 (48h từ lúc trả đồ); cửa sổ claim chưa chốt → ghi nhận mọi khiếu nại kèm cảnh báo |
-| Q5 | Chính sách huỷ muộn của Renter (mốc 48h) | E2-F4-T2 | 24/11 | Hoàn 100% cọc; tiền thuê theo bậc thang (đề xuất) |
-| Q6 | Phạt Owner huỷ 10%/30% (ngoài E-R5) | E2-F4-T3 | 25/11 | Chỉ strike + voucher (E-R5); không thu tiền |
-| Q7 | Ảnh/checklist bắt buộc, số ảnh tối đa, định dạng, dấu thời gian | E1-F2-T3, E3-F1-T1, E3-F1-T2, E3-F2-T1 | 08/11 (item) · 18/11 (bàn giao) | ≥1 ảnh, ≤10 ảnh, JPG/PNG; checklist mẫu theo danh mục (đề xuất) |
-| Q8 | Nội dung khách chưa đăng nhập được xem + trường tối thiểu của thông báo | E1-F4-T1, E2-F2-T1, E2-F2-T2 | 04/11 | Cho xem công khai; NTF hiển thị tối thiểu tên/giá/cọc (đề xuất) |
-| Q9 | Ẩn tin Admin ẩn + xử lý khóa user còn booking | E1-F4-T4, E3-F4-T1, E3-F4-T2 | 01/12 | Chặn; phương án A (đề xuất) |
-| Q10 | Lý do bắt buộc ghi vết + mã lỗi ERR-USR-023/024 + SLA hàng đợi | E3-F3-T1, E3-F3-T2, E3-F4-T3 | 27/11 | Bắt buộc lý do (≥10 ký tự) + mã đề xuất |
-| Q11 | Validation bổ sung (self-booking, thời điểm snapshot, ngày bắt đầu = hôm nay) | E1-F2-T2, E1-F3-T1, E2-F1-T1, E2-F1-T4 | 06/11 | Chặn self-booking; snapshot tại REQUESTED; ngày bắt đầu = hôm nay hợp lệ (đề xuất) |
-| Q12 | Thời lượng phiên đăng nhập | E1-F1-T1, E1-F1-T4 | 04/11 | Cấu hình timeout (đề xuất 8h); khóa user → huỷ hiệu lực phiên — **đã chốt 13/11/2026: phiên 8 giờ (ADR-008)**; nửa "khóa user → huỷ hiệu lực phiên" vẫn mở |
-| Q13 | US-012 Should → Must? | — (ưu tiên E3-F3) | 01/11 | Đề xuất nâng Must (đường găng) |
-| Q14 | Chat/thương lượng giá có làm không? | — | 01/11 | Giữ Won't cho 6 tuần |
+| Q1 | Cơ sở tính % cọc (giá trị kê khai hay tổng tiền thuê) | E1-F2-T1, E2-F1-T3, E2-F5-T1, E2-F5-T3 | 04/11 | Tham số hoá; mặc định % giá trị kê khai (đề xuất) — **đã chốt 30/11/2026: tính theo % `replacementValueVnd`, dải 20%–50% (trần `deposit_cap_percent`), giá thuê > 0; mở khóa `ERR-USR-006`, `ERR-USR-014`** |
+| Q2 | Tập trạng thái chặn trùng lịch | E1-F4-T2, E2-F1-T2 | 12/11 | REQUESTED + CONFIRMED + PICKED_UP (BR-005-01) — **đã chốt 30/11/2026: lịch chiếm (`CalendarDay.kind = BOOKED`) xuyên suốt `DEPOSIT_HELD → APPROVED → PICKED_UP → RETURN_PENDING`, giải phóng về `FREE` khi bị từ chối/hủy (`CANCELLED`)** |
+| Q3 | Hết hạn 24h chờ duyệt → EXPIRED có vào state machine? | E2-F3-T3 | 18/11 | Bật sau feature-flag; chưa chốt thì không demo — **đã chốt 30/11/2026: KHÔNG triển khai `EXPIRED` trong phạm vi 6 tuần; giữ pending `ERR-USR-015`, không phát `NTF-004`** |
+| Q4 | Cửa sổ mở khiếu nại (48h) và mốc auto-RELEASE | E2-F5-T4, E2-F5-T6, E3-F2-T2, E3-F3-T4 | 18/11 | Giữ E-R4 (48h từ lúc trả đồ); cửa sổ claim chưa chốt → ghi nhận mọi khiếu nại kèm cảnh báo — **đã chốt 30/11/2026: 48h từ `Booking.returnedAt` (`claim_window_hours`) vừa là hạn auto-RELEASE vừa là hạn cuối mở khiếu nại; mở khóa `ERR-USR-012`** |
+| Q5 | Chính sách huỷ muộn của Renter (mốc 48h) | E2-F4-T2 | 24/11 | Hoàn 100% cọc; tiền thuê theo bậc thang (đề xuất) — **đã chốt 30/11/2026: hủy trước `PICKED_UP` hoàn 100% cọc HOLD (mô phỏng, không PSP); hủy ≤48h chỉ hiện cảnh báo ở UI, giữ pending `ERR-USR-021`** |
+| Q6 | Phạt Owner huỷ 10%/30% (ngoài E-R5) | E2-F4-T3 | 25/11 | Chỉ strike + voucher (E-R5); không thu tiền — **đã chốt 30/11/2026: không thu phạt tiền mặt 10%/30% (không PSP); hoàn cọc + ghi `AuditLog` strike** |
+| Q7 | Ảnh/checklist bắt buộc, số ảnh tối đa, định dạng, dấu thời gian | E1-F2-T3, E3-F1-T1, E3-F1-T2, E3-F2-T1 | 08/11 (item) · 18/11 (bàn giao) | ≥1 ảnh, ≤10 ảnh, JPG/PNG; checklist mẫu theo danh mục (đề xuất) — **đã chốt 30/11/2026: giữ theo đề xuất (≥1 ảnh, ≤10 ảnh, URL ảnh hợp lệ; checklist theo danh mục)** |
+| Q8 | Nội dung khách chưa đăng nhập được xem + trường tối thiểu của thông báo | E1-F4-T1, E2-F2-T1, E2-F2-T2 | 04/11 | Cho xem công khai; NTF hiển thị tối thiểu tên/giá/cọc (đề xuất) — **đã chốt 30/11/2026: khách chưa đăng nhập xem được tin `ACTIVE`; triển khai thông báo in-app MVP (`Notification`, đánh dấu đã đọc, nội dung dựng theo trạng thái hiện tại, không email)** |
+| Q9 | Ẩn tin Admin ẩn + xử lý khóa user còn booking | E1-F4-T4, E3-F4-T1, E3-F4-T2 | 01/12 | Chặn; phương án A (đề xuất) — **đã chốt 30/11/2026: Owner không được tự bỏ ẩn tin bị Admin `SUSPENDED`; phương án A chặn khóa user khi còn booking đang chạy (`DEPOSIT_HELD`/`APPROVED`/`PICKED_UP`/`RETURN_PENDING`); mở khóa `ERR-USR-024`** |
+| Q10 | Lý do bắt buộc ghi vết + mã lỗi ERR-USR-023/024 + SLA hàng đợi | E3-F3-T1, E3-F3-T2, E3-F4-T3 | 27/11 | Bắt buộc lý do (≥10 ký tự) + mã đề xuất — **đã chốt 30/11/2026: bắt buộc lý do ≥10 ký tự (sau trim) cho thao tác phân xử/quản trị; mở khóa `ERR-USR-023`, không làm SLA hàng đợi** |
+| Q11 | Validation bổ sung (self-booking, thời điểm snapshot, ngày bắt đầu = hôm nay) | E1-F2-T2, E1-F3-T1, E2-F1-T1, E2-F1-T4 | 06/11 | Chặn self-booking; snapshot tại REQUESTED; ngày bắt đầu = hôm nay hợp lệ (đề xuất) — **đã chốt 30/11/2026: chặn tự đặt thuê (mở khóa `ERR-USR-022`), snapshot giá/cọc lúc tạo booking, ngày bắt đầu ≥ hôm nay hợp lệ, khung ngày rảnh không chồng nhau** |
+| Q12 | Thời lượng phiên đăng nhập | E1-F1-T1, E1-F1-T4 | 04/11 | Cấu hình timeout (đề xuất 8h); khóa user → huỷ hiệu lực phiên — **đã chốt 13/11/2026: phiên 8 giờ (ADR-008); chốt 30/11/2026: tài khoản bị khóa trả `ERR-USR-011` khi đăng nhập đúng mật khẩu (PR #213) và mất hiệu lực phiên do Auth.js kiểm tra lại `isActive` từ DB; thu hồi JWT khi đăng xuất theo PR #212** |
+| Q13 | US-012 Should → Must? | — (ưu tiên E3-F3) | 01/11 | Đề xuất nâng Must (đường găng) — **đã chốt 30/11/2026: giữ ưu tiên đường găng cho demo phân xử (`ERR-USR-019` khi award vượt cọc)** |
+| Q14 | Chat/thương lượng giá có làm không? | — | 01/11 | Giữ Won't cho 6 tuần — **đã chốt 30/11/2026: giữ Won't cho 6 tuần** |
 
 Các quyết định này cũng được trỏ tới từ registry ở `docs/requirements/business-rules.md` (mục tham số chính sách + con trỏ quyết định mở).
 
