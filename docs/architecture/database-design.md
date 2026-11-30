@@ -33,7 +33,7 @@ GearLoop có **17 bảng**, chia 4 nhóm:
 | **Con người** | `User`, `RevokedAuthSession` | Tài khoản, vai trò và các phiên đã thu hồi |
 | **Danh mục** (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting` | Cấu hình vận hành, Admin khai một lần |
 | **Tài sản** (nền kinh tế của app) | `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, giá theo ngày, % cọc, lịch ngày |
-| **Giao dịch** (đổi liên tục) | `Booking`, `ConditionReport`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog` | Trái tim của app — lượt thuê và vòng đời của nó |
+| **Giao dịch** (đổi liên tục) | `Booking`, `ConditionReport`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Trái tim của app — lượt thuê, vòng đời và thông báo in-app |
 
 Hiểu nhanh bằng một câu:
 
@@ -75,6 +75,9 @@ erDiagram
     User            |o--o{ DepositLedger : "người ghi, có thể NULL"
     User            ||--o{ Review : "tác giả"
     User            |o--o{ AuditLog : "actor, có thể NULL"
+    User            ||--o{ Notification : "người nhận"
+    Booking         |o--o{ Notification : "sự kiện booking, có thể NULL"
+    Item            |o--o{ Notification : "sự kiện thiết bị, có thể NULL"
 
     User {
         serial  id PK
@@ -126,7 +129,7 @@ erDiagram
         int    renterId FK
         date   startDate
         date   endDate
-        BookingStatus status "9 trạng thái — mục 5"
+        BookingStatus status "10 trạng thái — mục 5"
         int    totalVnd "snapshot"
         int    depositVnd "snapshot"
         timestamp returnedAt "NULL trước khi trả; DB ghi một lần, UTC"
@@ -190,6 +193,15 @@ erDiagram
         text entity
         text entityId "có thể NULL"
         jsonb detail "có thể NULL"
+        timestamp createdAt
+    }
+    Notification {
+        serial id PK
+        int userId FK "người nhận"
+        text code "NTF-001..003, NTF-005..013 (CHECK)"
+        int bookingId FK "có thể NULL"
+        int itemId FK "có thể NULL"
+        timestamp readAt "NULL = chưa đọc, UTC"
         timestamp createdAt
     }
 ```
@@ -350,23 +362,24 @@ stateDiagram-v2
     [*] --> REQUESTED : Renter đặt lịch<br/>POST /api/bookings
     REQUESTED --> DEPOSIT_HELD : hoàn tất giữ cọc trong transaction tạo booking
     DEPOSIT_HELD --> APPROVED : Owner duyệt
-    DEPOSIT_HELD --> CLOSED : Owner từ chối<br/>(VOID nếu còn dư, FREE và bookingId NULL)
+    DEPOSIT_HELD --> CANCELLED : Owner từ chối hoặc Renter hủy<br/>(VOID nếu còn dư, FREE và bookingId NULL)
+    APPROVED --> CANCELLED : Renter hoặc Owner hủy trước PICKED_UP<br/>(VOID nếu còn dư, FREE và bookingId NULL)
     APPROVED --> PICKED_UP : giao máy<br/>+ biên bản PICKUP
     PICKED_UP --> RETURN_PENDING : Renter trả
     RETURN_PENDING --> RETURNED : Owner ghi biên bản RETURN
     RETURNED --> CLOSED : hết claim_window_hours không claim<br/>→ ledger RELEASE tự động
     RETURNED --> DISPUTED : có biên bản NOT_OK → claim
     DISPUTED --> RESOLVED : Admin xét<br/>→ ledger DEDUCT hoặc RELEASE
+    CANCELLED --> [*]
     CLOSED --> [*]
     RESOLVED --> [*]
 ```
 
-`CLOSED` kết thúc luồng từ chối hoặc trả máy không có claim; `RESOLVED` kết thúc
-luồng phân xử claim theo [api-contract.md](./api-contract.md) mục 6. Không có
-bước `RESOLVED → CLOSED` trong luồng hiện tại. Sơ đồ chưa liệt kê đầy đủ
-luồng hủy trước PICKED_UP nêu trong
-[product-overview.md](../requirements/product-overview.md); quyền hủy và
-từng chuyển trạng thái cụ thể cần được xác định trong task triển khai luồng hủy.
+`CANCELLED` kết thúc luồng từ chối hoặc hủy trước `PICKED_UP` (tách biệt khỏi
+`CLOSED`, theo quyết định chốt ngày 30/11/2026); `CLOSED` kết thúc luồng trả máy
+không có claim; `RESOLVED` kết thúc luồng phân xử claim theo
+[api-contract.md](./api-contract.md) mục 6. Không có bước `RESOLVED → CLOSED`
+trong luồng hiện tại và không triển khai trạng thái `EXPIRED` (Q3).
 
 ### 5.2. Bảng chuyển trạng thái (trích)
 
@@ -375,19 +388,20 @@ từng chuyển trạng thái cụ thể cần được xác định trong task 
 | (mới) | `REQUESTED` | Renter | Ngày không FREE → `409` |
 | `REQUESTED` | `DEPOSIT_HELD` | Hệ thống, trong transaction tạo booking | Đã chiếm đủ lịch và ghi cọc; cọc 0 không ghi ledger |
 | `DEPOSIT_HELD` | `APPROVED` | Owner (chủ item) | Renter tự duyệt → `403`; không ghi cọc lần hai |
-| `DEPOSIT_HELD` | `CLOSED` | Owner | Lịch `kind = FREE`, `bookingId = NULL`; ghi `VOID` khi số dư còn giữ > 0 |
+| `DEPOSIT_HELD` | `CANCELLED` | Owner (từ chối) hoặc Renter (hủy) | Lịch `kind = FREE`, `bookingId = NULL`; ghi `VOID` khi số dư còn giữ > 0 |
+| `APPROVED` | `CANCELLED` | Renter hoặc Owner (trước `PICKED_UP`) | Lịch `kind = FREE`, `bookingId = NULL`; ghi `VOID` khi số dư còn giữ > 0; hủy sau `PICKED_UP` → `ERR-USR-007` |
 | `APPROVED` | `PICKED_UP` | Owner | Phải có biên bản `PICKUP` đầy đủ mục required |
 | `RETURNED` | `CLOSED` | **Hệ thống** (timer) | Không claim trong `claim_window_hours` → `RELEASE` |
 | `RETURNED` | `DISPUTED` | Owner hoặc Renter | Claim mới chỉ khi biên bản RETURN có `NOT_OK` |
-| `DISPUTED` | `RESOLVED` | Admin | Award ≤ `depositVnd`; ghi `DEDUCT` + phần nhả lại |
-| `CLOSED` | bất kỳ | **Không ai** | Trạng thái chết |
+| `DISPUTED` | `RESOLVED` | Admin | Award ≤ `depositVnd` (vượt → `ERR-USR-019`); ghi `DEDUCT` + phần nhả lại |
+| `CANCELLED` / `CLOSED` | bất kỳ | **Không ai** | Trạng thái kết thúc |
 | `RESOLVED` | bất kỳ | **Không ai trong luồng hiện tại** | Kết thúc phân xử claim |
 
 Ba điều cần nhớ:
 
-1. `CLOSED` và `RESOLVED` là các trạng thái kết thúc của hai nhánh trong luồng
-   đang mô tả — thuê lại phải tạo booking mới. Enum ở DB không tự chặn việc
-   chuyển trạng thái ra khỏi các trạng thái này.
+1. `CANCELLED`, `CLOSED` và `RESOLVED` là các trạng thái kết thúc của các nhánh
+   trong luồng đang mô tả — thuê lại phải tạo booking mới. Enum ở DB không tự
+   chặn việc chuyển trạng thái ra khỏi các trạng thái này.
 2. Chuyển trạng thái là **UPDATE có điều kiện**:
    `UPDATE "Booking" SET status='APPROVED' WHERE id=$1 AND status='DEPOSIT_HELD' RETURNING id`
    — không trả dòng nào nghĩa là state sai → ném `409`. Không có khe hở thời gian.
@@ -408,6 +422,11 @@ stateDiagram-v2
 
 ### 6.1. Quy tắc DB đã bảo vệ
 
+- `Notification`: bảng thông báo in-app MVP (chốt 30/11/2026) có CHECK
+  `Notification_code_valid_check` chỉ chấp nhận 12 mã B3 đang kích hoạt
+  (`NTF-001..003`, `NTF-005..013`), từ chối `NTF-004` và mã tùy ý; các khóa
+  ngoại `userId`, `bookingId`, `itemId` dùng `ON DELETE RESTRICT` để bảo toàn
+  lịch sử và có index `(userId, readAt)`, `(userId, createdAt)`, `(bookingId)`.
 - ConditionReportEntry lưu labelSnapshot và requiredSnapshot, được trigger lấy
   từ template đúng category khi INSERT; caller không thể giả snapshot. Sửa mẫu
   sau đó không đổi nội dung lịch sử. Identity/snapshot của entry không được sửa.
