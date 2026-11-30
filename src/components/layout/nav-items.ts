@@ -12,10 +12,12 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
   RENTER: [
     { label: "Tìm thiết bị", href: "/items", description: "Duyệt và tìm kiếm thiết bị cần thuê" },
     { label: "Đơn thuê của tôi", href: "/bookings", description: "Theo dõi trạng thái đơn thuê và cọc" },
+    { label: "Tiền cọc", href: "/deposits", description: "Xem số dư và lịch sử cọc theo lượt thuê", enabled: true },
     { label: "Khiếu nại", href: "/claims", description: "Lịch sử khiếu nại và biên bản bàn giao" },
   ],
   OWNER: [
     { label: "Thiết bị của tôi", href: "/my-items", description: "Quản lý kho đồ và lịch rảnh", enabled: true },
+    { label: "Tiền cọc", href: "/deposits", description: "Xem số dư và lịch sử cọc theo lượt thuê", enabled: true },
     { label: "Yêu cầu thuê", href: "/requests", badge: "Mới", description: "Duyệt hoặc từ chối các yêu cầu thuê" },
     { label: "+ Đăng tin mới", href: "/items/new", description: "Đăng thiết bị mới lên sàn", enabled: true },
   ],
