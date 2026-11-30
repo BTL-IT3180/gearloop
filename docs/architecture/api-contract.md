@@ -177,6 +177,9 @@ sprint, chưa tồn tại.
 | `GET` | `/api/me` | đã đăng nhập | 🚧 S1 | Thông tin user hiện tại |
 | `GET/POST/PATCH` | `/api/admin/users*` | admin | 🚧 S1 | Quản lý user |
 | `GET/POST` | `/api/items` | Owner | ✅ | Danh sách thiết bị của tôi & tạo tin mới (US-002) |
+| `GET` | `/api/notifications` | đã đăng nhập | ✅ | Danh sách thông báo in-app & số chưa đọc (US-006 / B3) |
+| `POST` | `/api/notifications/:id/read` | đã đăng nhập (chính chủ) | ✅ | Đánh dấu đã đọc một thông báo |
+| `POST` | `/api/notifications/read-all` | đã đăng nhập | ✅ | Đánh dấu đã đọc toàn bộ thông báo của user hiện tại |
 | `PATCH` | `/api/items/:id` | Owner | 🚧 S1 | Cập nhật/lưu trữ thiết bị (US-003) |
 | `GET` | `/api/items/available?from=&to=` | Renter | 🚧 S2 | Tìm thiết bị trống theo khung ngày |
 | `POST` | `/api/bookings` | Renter | 🚧 S2 | Đặt lịch (transaction: booking + lịch + cọc) |
