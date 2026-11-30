@@ -3,8 +3,11 @@
  * CẦN DATABASE_URL trỏ tới database đã seed — xem docs/testing/test-strategy.md.
  * Không mock: truy vấn thật vào PostgreSQL, giống tinh thần test của template.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../src/server/db/client";
+import { requireTestDatabaseUrl } from "./helpers/test-database";
+
+beforeAll(() => { requireTestDatabaseUrl(); });
 
 describe("seed v1 (GL-109)", () => {
   it("tạo đúng 6 users theo 3 vai trò", async () => {

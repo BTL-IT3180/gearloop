@@ -1,7 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db/client";
 import { revokeAuthSession } from "@/server/repositories/auth-session";
+import { requireTestDatabaseUrl } from "../../../tests/helpers/test-database";
 import { validateSessionToken } from "./session-token";
+
+beforeAll(() => {
+  requireTestDatabaseUrl();
+});
 
 const revokedIds: string[] = [];
 

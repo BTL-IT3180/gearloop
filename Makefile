@@ -1,6 +1,7 @@
 
 # GearLoop — Môi trường phát triển local (E0-F1-T2)
-# Yêu cầu: Docker Desktop, Node.js 20+, npm, Make (Git Bash).
+# Yêu cầu: Docker Desktop, Node.js >= 20.12, npm, Make.
+# Target test chạy được từ PowerShell/Git Bash; các target khác cần Git Bash.
 #
 # Lần đầu:       make setup (khởi tạo DB và dữ liệu mẫu)
 # Hằng ngày:     make dev   (chạy ứng dụng, không xóa dữ liệu)
@@ -51,24 +52,5 @@ reset:
 # Chạy kiểm thử với database gearloop_test riêng biệt
 # CẢNH BÁO: Dữ liệu trong database kiểm thử có thể bị xóa khi seed
 test: db
-	@test -f .env.test || (echo "LỖI: Chưa có file .env.test"; exit 1)
-	@set -e; \
-	set -a; \
-	. ./.env.test; \
-	set +a; \
-	case "$$DATABASE_URL" in \
-		*/gearloop_test|*/gearloop_test\?*) ;; \
-		*) echo "LỖI: DATABASE_URL phải trỏ đến gearloop_test"; exit 1 ;; \
-	esac; \
-	if ! docker compose exec -T db psql -U gearloop -d postgres -tAc \
-		"SELECT 1 FROM pg_database WHERE datname='gearloop_test'" | grep -q 1; then \
-		docker compose exec -T db psql -U gearloop -d postgres \
-			-c "CREATE DATABASE gearloop_test;"; \
-	fi; \
-	if [ -d prisma/migrations ]; then \
-		npx prisma migrate deploy; \
-	else \
-		npx prisma db push; \
-	fi; \
-	npm run db:seed; \
+	node node_modules/tsx/dist/cli.mjs scripts/prepare-test-db.ts
 	npm test

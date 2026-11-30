@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 let admin: PrismaClient;
 let db: PrismaClient;
@@ -15,10 +16,7 @@ function runSeed() {
 }
 
 beforeAll(() => {
-  const url = new URL(process.env.DATABASE_URL ?? "");
-  if (url.pathname !== "/gearloop_test" || !["localhost", "127.0.0.1"].includes(url.hostname)) {
-    throw new Error("Seed tests require a local gearloop_test database");
-  }
+  const url = requireTestDatabaseUrl();
   admin = new PrismaClient({ datasources: { db: { url: url.toString() } } });
 });
 

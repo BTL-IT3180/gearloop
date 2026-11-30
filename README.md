@@ -247,7 +247,7 @@ Biến môi trường (xem `.env.example`):
 ```bash
 npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
-npm test             # Vitest — cần DATABASE_URL trỏ tới gearloop_test đã migrate + seed
+npm test             # Vitest — tự đọc .env.test; DB gearloop_test phải đã migrate + seed
 npm run test:e2e     # Playwright — cần DB gearloop_test đã migrate + seed
 npm run db:reset     # xoá sạch + migrate + seed lại
 ```
