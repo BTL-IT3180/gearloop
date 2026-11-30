@@ -181,12 +181,21 @@ sprint, chưa tồn tại.
 | `POST` | `/api/notifications/:id/read` | đã đăng nhập (chính chủ) | ✅ | Đánh dấu đã đọc một thông báo |
 | `POST` | `/api/notifications/read-all` | đã đăng nhập | ✅ | Đánh dấu đã đọc toàn bộ thông báo của user hiện tại |
 | `PATCH` | `/api/items/:id` | Owner | 🚧 S1 | Cập nhật/lưu trữ thiết bị (US-003) |
-| `GET` | `/api/items/available?from=&to=` | Renter | 🚧 S2 | Tìm thiết bị trống theo khung ngày |
+| `GET` | `/api/items/search` | công khai | ✅ | Tìm kiếm/lọc tin công khai (US-004): `q`, `categoryId`, `from`, `to`, `sort=newest\|price_asc\|price_desc`, `page`, `pageSize` (1..48). Trả `{ data: { items, total, page, pageSize } }` |
+| `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
+| `POST/PATCH/DELETE` | `/api/items*` | Owner | 🚧 S1 | CRUD thiết bị (US-002/US-003) — ngoài phạm vi E1-F4 |
 | `POST` | `/api/bookings` | Renter | 🚧 S2 | Đặt lịch (transaction: booking + lịch + cọc) |
 | `POST` | `/api/bookings/:id/approve` | Owner | 🚧 S2 | Duyệt/từ chối |
 | `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
 | `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
 | `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
+
+Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
+`GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002 (danh sách
+thiết bị của tôi + tạo tin). Dòng `/api/items/available?from=&to=` cũ được gộp vào
+`/api/items/search` với tham số `from`/`to`. Phương thức ghi trên `/api/items*` vẫn
+là 🚧 S1 (US-003 chưa làm) — mâu thuẫn đánh dấu cũ giữa S1 (Owner CRUD) và S2
+(Renter tìm kiếm) cần nhóm chốt.
 
 ```bash
 curl http://localhost:4300/api/health
@@ -205,6 +214,14 @@ curl http://localhost:4300/api/health
   lệ theo UTC, `endDate >= startDate`. Cùng ngày hợp lệ theo data model. Câu
   chữ B4 của ERR-USR-003 vẫn giữ "sau". Chưa thêm kiểm tra hôm nay/múi giờ hoặc
   chính sách cọc.
+- `itemSearchQuerySchema` (`src/lib/validation/item-search.ts`): schema thuần cho
+  bộ lọc công khai — `q` trim TRƯỚC khi kiểm tra độ dài, chuỗi chỉ có khoảng trắng
+  được bỏ qua (không lọc từ khóa), tối đa 100 ký tự; `categoryId` số nguyên dương;
+  `from`/`to` dùng lại `calendarDateSchema` của `date-range.ts` và bổ sung
+  `from >= hôm nay (UTC)`; `sort` mặc định `newest`; `page`/`pageSize` mặc định
+  1/12, `pageSize` tối đa 48; mã lỗi theo ngữ cảnh `ERR-USR-002` (from quá khứ),
+  `ERR-USR-003` (to < from), mã mặc định cho tham số sai cấu trúc;
+  `dateRangeSchema` giữ nguyên hành vi cũ.
 - Form dùng `safeParse` cùng schema, giữ input khi lỗi. Schema trả thông điệp
   catalog, không dùng thông điệp tiếng Anh mặc định của Zod.
 - Server dùng `parseInput(schema, input, code)` hoặc
