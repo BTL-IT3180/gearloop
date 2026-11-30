@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../../server/db/client";
+import { requireTestDatabaseUrl } from "../../../tests/helpers/test-database";
 import { authorizeCredentials, LockedAccountError } from "./credentials";
 
 describe("authentication for a locked account", () => {
@@ -10,6 +11,7 @@ describe("authentication for a locked account", () => {
   let accountId: number | undefined;
 
   beforeAll(async () => {
+    requireTestDatabaseUrl();
     const account = await prisma.user.create({
       data: {
         email,

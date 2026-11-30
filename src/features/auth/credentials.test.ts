@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { authorizeCredentials } from "./credentials";
+import { requireTestDatabaseUrl } from "../../../tests/helpers/test-database";
+
+beforeAll(() => { requireTestDatabaseUrl(); });
 
 describe("Auth.js credentials", () => {
   it("authenticates with the persisted password and role", async () => {
