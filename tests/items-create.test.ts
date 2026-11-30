@@ -1,0 +1,262 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { errorMessage } from "../src/lib/error-catalog";
+import {
+  expandAvailabilityRanges,
+  parseCreateItemInput,
+} from "../src/lib/validation/item";
+import { AppError } from "../src/server/errors";
+
+const mocks = vi.hoisted(() => ({
+  getCurrentUser: vi.fn(),
+  findUserStatusById: vi.fn(),
+  findCategoryById: vi.fn(),
+  findPolicyValue: vi.fn(),
+  createItemWithDetails: vi.fn(),
+  listItemsByOwner: vi.fn(),
+  transaction: vi.fn(),
+}));
+
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: mocks.getCurrentUser,
+}));
+
+vi.mock("../src/server/db/client", () => ({
+  prisma: {
+    $transaction: mocks.transaction,
+  },
+}));
+
+vi.mock("../src/server/repositories/item.repository", () => ({
+  itemRepository: {
+    listCategories: vi.fn(),
+    findCategoryById: mocks.findCategoryById,
+    findUserStatusById: mocks.findUserStatusById,
+    findPolicyValue: mocks.findPolicyValue,
+    createItemWithDetails: mocks.createItemWithDetails,
+    listItemsByOwner: mocks.listItemsByOwner,
+  },
+}));
+
+import { GET, POST } from "../src/app/api/items/route";
+
+const TODAY = "2030-05-10";
+
+function validPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    title: "Sony A7 III + 24-70mm",
+    description: "Máy đẹp 98%, kèm 2 pin và sạc",
+    categoryId: 1,
+    pricePerDayVnd: 450000,
+    replacementValueVnd: 32000000,
+    depositPercent: 30,
+    photoUrls: ["/images/camera.jpg", "https://example.com/a7iii.jpg"],
+    availabilityRanges: [
+      { startDate: "2030-05-10", endDate: "2030-05-11" },
+      { startDate: "2030-05-15", endDate: "2030-05-16" },
+    ],
+    ...overrides,
+  };
+}
+
+describe("US-002 validation (parseCreateItemInput)", () => {
+  it("chấp nhận dữ liệu hợp lệ và bung đúng ngày UTC không trùng", () => {
+    const parsed = parseCreateItemInput(validPayload(), TODAY);
+    expect(parsed.title).toBe("Sony A7 III + 24-70mm");
+    expect(parsed.depositPercent).toBe(30);
+
+    const days = expandAvailabilityRanges(parsed.availabilityRanges);
+    expect(days.map((d) => d.toISOString().slice(0, 10))).toEqual([
+      "2030-05-10",
+      "2030-05-11",
+      "2030-05-15",
+      "2030-05-16",
+    ]);
+  });
+
+  it("AC-002-02: thiếu trường bắt buộc hoặc < 1 ảnh trả ERR-USR-005", () => {
+    expect(() =>
+      parseCreateItemInput(validPayload({ title: "  ", photoUrls: [] }), TODAY),
+    ).toThrowError(AppError);
+
+    try {
+      parseCreateItemInput(validPayload({ title: "", photoUrls: [] }), TODAY);
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("ERR-USR-005");
+      expect((error as AppError).status).toBe(400);
+    }
+  });
+
+  it.each([0, -100000])(
+    "AC-002-03: giá thuê %s trả ERR-USR-006",
+    (pricePerDayVnd) => {
+      try {
+        parseCreateItemInput(validPayload({ pricePerDayVnd }), TODAY);
+        expect.unreachable("Phải ném lỗi ERR-USR-006");
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).code).toBe("ERR-USR-006");
+        expect((error as AppError).status).toBe(400);
+      }
+    },
+  );
+
+  it.each([19, 51])(
+    "AC-002-04: tỷ lệ cọc %s%% ngoài [20, 50] trả ERR-USR-014",
+    (depositPercent) => {
+      try {
+        parseCreateItemInput(validPayload({ depositPercent }), TODAY);
+        expect.unreachable("Phải ném lỗi ERR-USR-014");
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).code).toBe("ERR-USR-014");
+        expect((error as AppError).status).toBe(400);
+      }
+    },
+  );
+
+  it("AC-002-05: ngày bắt đầu trong quá khứ trả ERR-USR-002", () => {
+    try {
+      parseCreateItemInput(
+        validPayload({
+          availabilityRanges: [{ startDate: "2030-05-09", endDate: "2030-05-12" }],
+        }),
+        TODAY,
+      );
+      expect.unreachable("Phải ném lỗi ERR-USR-002");
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("ERR-USR-002");
+    }
+  });
+
+  it("AC-002-05: ngày kết thúc trước ngày bắt đầu trả ERR-USR-003", () => {
+    try {
+      parseCreateItemInput(
+        validPayload({
+          availabilityRanges: [{ startDate: "2030-05-15", endDate: "2030-05-12" }],
+        }),
+        TODAY,
+      );
+      expect.unreachable("Phải ném lỗi ERR-USR-003");
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("ERR-USR-003");
+    }
+  });
+
+  it("AC-002-07: hai khung ngày rảnh tự chồng lấn bị chặn", () => {
+    try {
+      parseCreateItemInput(
+        validPayload({
+          availabilityRanges: [
+            { startDate: "2030-05-10", endDate: "2030-05-14" },
+            { startDate: "2030-05-14", endDate: "2030-05-16" },
+          ],
+        }),
+        TODAY,
+      );
+      expect.unreachable("Phải chặn khung ngày chồng lấn");
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("ERR-USR-005");
+    }
+  });
+});
+
+describe("/api/items route handlers", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.transaction.mockImplementation(
+      async (fn: (tx: unknown) => Promise<unknown>) => fn({}),
+    );
+  });
+
+  it("AC-002-08: chưa đăng nhập gọi POST /api/items trả 401 ERR-SYS-003", async () => {
+    mocks.getCurrentUser.mockResolvedValue(null);
+    const req = new Request("http://localhost/api/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(validPayload()),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({}) });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: errorMessage("ERR-SYS-003"),
+      code: "ERR-SYS-003",
+    });
+  });
+
+  it("AC-002-08: RENTER gọi POST /api/items trả 403 ERR-USR-008", async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 4,
+      email: "an@gearloop.local",
+      name: "An",
+      role: "RENTER",
+    });
+    const req = new Request("http://localhost/api/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(validPayload()),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({}) });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: errorMessage("ERR-USR-008"),
+      code: "ERR-USR-008",
+    });
+  });
+
+  it("AC-002-01: OWNER tạo tin hợp lệ trả 200 { data } và gọi repository đúng tham số", async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 2,
+      email: "mai@gearloop.local",
+      name: "Mai",
+      role: "OWNER",
+    });
+    mocks.findUserStatusById.mockResolvedValue({
+      id: 2,
+      role: "OWNER",
+      isActive: true,
+    });
+    mocks.findCategoryById.mockResolvedValue({ id: 1, name: "Máy ảnh" });
+    mocks.findPolicyValue.mockResolvedValue({ value: "50" });
+    mocks.createItemWithDetails.mockResolvedValue({ id: 99, status: "ACTIVE" });
+
+    const req = new Request("http://localhost/api/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(validPayload()),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({}) });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      data: { id: 99, status: "ACTIVE" },
+    });
+    expect(mocks.createItemWithDetails).toHaveBeenCalledTimes(1);
+    const createdArgs = mocks.createItemWithDetails.mock.calls[0][1];
+    expect(createdArgs.ownerId).toBe(2);
+    expect(createdArgs.calendarDates).toHaveLength(4);
+  });
+
+  it("GET /api/items trả danh sách tin của Owner", async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 2,
+      email: "mai@gearloop.local",
+      name: "Mai",
+      role: "OWNER",
+    });
+    mocks.listItemsByOwner.mockResolvedValue([{ id: 10, title: "Sony A7 III" }]);
+
+    const req = new Request("http://localhost/api/items");
+    const res = await GET(req, { params: Promise.resolve({}) });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      data: [{ id: 10, title: "Sony A7 III" }],
+    });
+    expect(mocks.listItemsByOwner).toHaveBeenCalledWith(2);
+  });
+});

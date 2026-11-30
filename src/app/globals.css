@@ -789,6 +789,7 @@ img {
   padding: 20px 24px;
 }
 .drawer-content > a,
+.drawer-section > a,
 .drawer-signout {
   display: flex;
   align-items: center;
