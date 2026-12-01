@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { EmptyState } from "@/components/ui";
 import { categories, filterCategories } from "@/components/home/categories";
+import { listPublicCategories } from "@/server/services/public-item-service";
 
 const steps = [
   {
@@ -27,6 +28,39 @@ const steps = [
   },
 ];
 
+// Bảng hằng ánh xạ danh mục biên tập của trang chủ sang tên danh mục trong CSDL.
+// Đối chiếu bằng TÊN danh mục chứ không hardcode id vì id phụ thuộc dữ liệu seed.
+const categoryNameByEditorialId: Record<string, string> = {
+  camera: "Máy ảnh & Quay phim",
+  outdoor: "Cắm trại & Ngoài trời",
+  tools: "Dụng cụ & Sửa chữa",
+};
+
+// Danh mục CSDL chỉ phục vụ liên kết sang trang danh sách tin: lỗi hệ thống thì rơi về mảng rỗng.
+async function loadPublicCategories() {
+  try {
+    return await listPublicCategories();
+  } catch {
+    return [];
+  }
+}
+
+// Liên kết sang trang danh sách tin: ưu tiên lọc đúng danh mục trong CSDL, không xác định
+// được danh mục tương ứng thì lọc theo tên danh mục biên tập.
+function listingHrefForCategory(
+  selected: (typeof categories)[number] | undefined,
+  dbCategories: { id: number; name: string }[],
+): string {
+  if (!selected) return "/items";
+  const categoryName = categoryNameByEditorialId[selected.id];
+  const dbCategory = categoryName
+    ? dbCategories.find((item) => item.name === categoryName)
+    : undefined;
+  return dbCategory
+    ? `/items?categoryId=${dbCategory.id}`
+    : `/items?q=${encodeURIComponent(selected.name)}`;
+}
+
 export default async function Home({
   searchParams,
 }: {
@@ -38,6 +72,10 @@ export default async function Home({
   const matches = filterCategories(query, category);
   const selected = categories.find((item) => item.id === category);
   const filtered = Boolean(query || category);
+
+  // Danh mục CSDL chỉ để dựng liên kết sang /items; lỗi hệ thống thì rơi về mảng rỗng.
+  const dbCategories = await loadPublicCategories();
+  const categoryListingHref = listingHrefForCategory(selected, dbCategories);
   return (
     <>
       <section className="hero">
@@ -201,14 +239,19 @@ export default async function Home({
               <div>
                 <h3>{selected.description}</h3>
                 <p>
-                  Danh sách tin cho thuê chưa mở trong bản trải nghiệm này. Bạn
-                  có thể đăng nhập và tìm hiểu quy trình thuê bên dưới.
+                  Các tin đang cho thuê của nhóm này được liệt kê trên trang danh sách
+                  tin, nơi bạn có thể lọc tiếp theo khoảng ngày còn trống và mức giá.
                 </p>
               </div>
-              <Link className="action-link action-outline" href="/login">
-                Đến tài khoản
-                <Icon name="user" size={16} />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link className="action-link action-outline" href="/items">
+                  Xem tất cả tin cho thuê
+                </Link>
+                <Link className="action-link action-primary" href={categoryListingHref}>
+                  Xem tin danh mục này
+                  <Icon name="arrow" size={16} />
+                </Link>
+              </div>
             </div>
           )}
         </section>

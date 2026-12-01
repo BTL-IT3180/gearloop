@@ -18,7 +18,7 @@ Field `error` là chuỗi; `code` được bổ sung theo Task 5 (#64). Kiểu d
 
 `src/lib/error-catalog.ts` chứa 24 mã ERR-USR và 3 mã ERR-SYS từ Phụ lục B4 của
 [gearloop_user_story_specs.md](../user-stories/gearloop_user_story_specs.md);
-trong đó 8 mã đang pending (xem mục 10). Thông điệp nằm trong repo; HTTP status
+trong đó 2 mã đang pending (xem mục 10). Thông điệp nằm trong repo; HTTP status
 là mapping tích hợp sẵn của catalog.
 
 ### 1.1. Quy tắc withApi và AppError
@@ -65,19 +65,22 @@ loginAction (Server Action) { email, password }
   → sai / không tồn tại → cùng thông điệp ERR-USR-010
   → đúng → Auth.js tạo JWT session cookie; role được nạp lại từ DB
 logoutAction (Server Action)
-  → Auth.js signOut → xóa session cookie
+  → ghi ID của phiên vào RevokedAuthSession → Auth.js signOut → xóa session cookie
 ```
 
-Cookie: `httpOnly; SameSite=Lax; Secure (production)`,session tối đa 8 giờ (ADR-008).
+Cookie: `httpOnly; SameSite=Lax; Secure (production)`, session tối đa 8 giờ (ADR-008).
 Role không lấy từ form hoặc dữ liệu do client gửi; Auth.js kiểm tra lại user
 đang hoạt động và role từ PostgreSQL. Không lưu `passwordHash` vào session.
+Mỗi lần đăng nhập cấp một ID ngẫu nhiên giữ nguyên khi JWT được làm mới.
+Auth.js từ chối ID đã thu hồi và JWT cũ thiếu ID. Cả Server Action lẫn
+`POST /api/auth/signout` phải ghi thu hồi trước khi trả về đăng xuất thành công.
+Các phiên khác của cùng tài khoản giữ hiệu lực.
 Auth.js handlers được wire tại `/api/auth/[...nextauth]`; không có API route
 riêng cho login/logout. Chi tiết quyết định: [ADR-002](./adrs/002-auth.md).
 
-**Discrepancy cần xác nhận:** implementation hiện cũng trả lỗi chung
-`ERR-USR-010` cho user không hoạt động; canonical US-013/BR-013-01 yêu cầu
-`ERR-USR-011` cho tài khoản bị khóa. Không tự đổi yêu cầu hoặc hành vi ngoài
-phạm vi task; cần người phụ trách sản phẩm chốt cách xử lý.
+**AC-001-04 (issue #82):** Tài khoản bị khóa nhập đúng mật khẩu nhận
+`ERR-USR-011` trước khi có phiên. Nếu nhập sai mật khẩu, hệ thống trả
+`ERR-USR-010`. Quy tắc này cập nhật phần lỗi tài khoản bị khóa trong ADR-002.
 
 ## 4. Đặt lịch (S2) — luồng nhiều bước nhất
 
@@ -147,9 +150,9 @@ xem mục 7 và [ADR-004](./adrs/004-deposit-ledger.md).
   số tiền 0.
 - Award trong phân xử phải ≤ `booking.depositVnd` (400 nếu vượt). Kết luận
   nhóm ngày 13/11/2026: **service validate là chính** — vượt cọc → HTTP `400`
-  với mã USR theo catalog (`src/lib/error-catalog.ts`). Catalog hiện chưa có
-  mã riêng cho "award vượt cọc" (ERR-USR-019 hiện diễn đạt giới hạn tỷ lệ
-  0–100%) — pod C chốt mã cụ thể trước khi làm E2-F5-T3.
+  với mã USR theo catalog (`src/lib/error-catalog.ts`). Chốt ngày 30/11/2026:
+  tái sử dụng `ERR-USR-019` (tỷ lệ/mức trừ cọc không vượt 100% cọc) thay vì thêm
+  mã ngoài Phụ lục B4.
 - DB giữ CHECK một dòng làm lưới an toàn cho phần diễn đạt được trên một dòng
   của chính bảng `DamageClaim` (DB hiện **chưa có** CHECK này; sẽ bổ sung cùng
   migration khi pod C xác nhận).
@@ -173,13 +176,27 @@ sprint, chưa tồn tại.
 | `POST` | `/api/auth/register` | công khai | 🚧 S1 | Đăng ký Renter/Owner |
 | `GET` | `/api/me` | đã đăng nhập | 🚧 S1 | Thông tin user hiện tại |
 | `GET/POST/PATCH` | `/api/admin/users*` | admin | 🚧 S1 | Quản lý user |
-| `GET/POST/PATCH` | `/api/items*` | Owner | 🚧 S1 | CRUD thiết bị |
-| `GET` | `/api/items/available?from=&to=` | Renter | 🚧 S2 | Tìm thiết bị trống theo khung ngày |
+| `GET/POST` | `/api/items` | Owner | ✅ | Danh sách thiết bị của tôi & tạo tin mới (US-002) |
+| `GET` | `/api/notifications` | đã đăng nhập | ✅ | Danh sách thông báo in-app & số chưa đọc (US-006 / B3) |
+| `POST` | `/api/notifications/:id/read` | đã đăng nhập (chính chủ) | ✅ | Đánh dấu đã đọc một thông báo |
+| `POST` | `/api/notifications/read-all` | đã đăng nhập | ✅ | Đánh dấu đã đọc toàn bộ thông báo của user hiện tại |
+| `GET` | `/api/items/mine` | Owner | ✅ | Danh sách tin của chính Owner đang đăng nhập (US-003) |
+| `GET` | `/api/items/mine/:id` | Owner/Admin | ✅ | Chi tiết tin thuộc sở hữu Owner hoặc Admin (gồm `ARCHIVED`/`SUSPENDED`, US-003) |
+| `PATCH` | `/api/items/:id` | Owner | ✅ | Cập nhật/lưu trữ thiết bị (US-003) |
+| `GET` | `/api/items/search` | công khai | ✅ | Tìm kiếm/lọc tin công khai (US-004): `q`, `categoryId`, `from`, `to`, `sort=newest\|price_asc\|price_desc`, `page`, `pageSize` (1..48). Trả `{ data: { items, total, page, pageSize } }` |
+| `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
+| `DELETE` | `/api/items/:id` | Owner | 🚧 S1 | Xóa mềm/lưu trữ nâng cao ngoài phạm vi `PATCH` (US-003 dùng `PATCH` status `ARCHIVED`) |
 | `POST` | `/api/bookings` | Renter | 🚧 S2 | Đặt lịch (transaction: booking + lịch + cọc) |
 | `POST` | `/api/bookings/:id/approve` | Owner | 🚧 S2 | Duyệt/từ chối |
 | `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
 | `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
 | `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
+
+Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
+`GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002/US-003
+(danh sách thiết bị của tôi + tạo tin), và `GET /api/items/mine` + `PATCH /api/items/:id`
+đã hoàn thành cho US-003. Dòng `/api/items/available?from=&to=` cũ được gộp vào
+`/api/items/search` với tham số `from`/`to`.
 
 ```bash
 curl http://localhost:4300/api/health
@@ -198,6 +215,14 @@ curl http://localhost:4300/api/health
   lệ theo UTC, `endDate >= startDate`. Cùng ngày hợp lệ theo data model. Câu
   chữ B4 của ERR-USR-003 vẫn giữ "sau". Chưa thêm kiểm tra hôm nay/múi giờ hoặc
   chính sách cọc.
+- `itemSearchQuerySchema` (`src/lib/validation/item-search.ts`): schema thuần cho
+  bộ lọc công khai — `q` trim TRƯỚC khi kiểm tra độ dài, chuỗi chỉ có khoảng trắng
+  được bỏ qua (không lọc từ khóa), tối đa 100 ký tự; `categoryId` số nguyên dương;
+  `from`/`to` dùng lại `calendarDateSchema` của `date-range.ts` và bổ sung
+  `from >= hôm nay (UTC)`; `sort` mặc định `newest`; `page`/`pageSize` mặc định
+  1/12, `pageSize` tối đa 48; mã lỗi theo ngữ cảnh `ERR-USR-002` (from quá khứ),
+  `ERR-USR-003` (to < from), mã mặc định cho tham số sai cấu trúc;
+  `dateRangeSchema` giữ nguyên hành vi cũ.
 - Form dùng `safeParse` cùng schema, giữ input khi lỗi. Schema trả thông điệp
   catalog, không dùng thông điệp tiếng Anh mặc định của Zod.
 - Server dùng `parseInput(schema, input, code)` hoặc
@@ -211,53 +236,51 @@ curl http://localhost:4300/api/health
 `ActiveErrorCode` loại mã pending khỏi API TypeScript; runtime cũng chặn phát
 mã pending. Có mã trong catalog không đồng nghĩa quy tắc đã được triển khai.
 
-| Mã | Điểm cần review trước khi dùng |
+Ngày 30/11/2026 đã chốt Q1, Q4, Q9, Q10, Q11 (xem `docs/planning/backlog.md` §5)
+và mở khóa 6 mã: `ERR-USR-006`, `ERR-USR-012`, `ERR-USR-014`, `ERR-USR-022`,
+`ERR-USR-023`, `ERR-USR-024`. Còn lại 2 mã giữ `pending`:
+
+| Mã | Lý do giữ pending (chốt 30/11/2026) |
 | --- | --- |
-| ERR-USR-006/014 | Dải cọc 20–50%, giá > 0 chưa khớp mọi ràng buộc hiện tại |
-| ERR-USR-012 | Đối chiếu cửa sổ claim B4 với quy tắc hiện tại |
-| ERR-USR-015 | Schema không có EXPIRED |
-| ERR-USR-021 | Chính sách hủy muộn chưa chốt; có thể là cảnh báo |
-| ERR-USR-022 | Quy tắc self-booking chưa chốt |
-| ERR-USR-023 | Ràng buộc lý do xử lý chưa chốt |
-| ERR-USR-024 | Quy trình khóa user còn booking chưa chốt |
+| ERR-USR-015 | Q3 chốt không triển khai trạng thái `EXPIRED` trong phạm vi 6 tuần |
+| ERR-USR-021 | Q5 chốt hủy ≤48h chỉ hiển thị cảnh báo ở UI và hoàn 100% cọc HOLD, không chặn 409 |
 
 - Repo giữ ADMIN/OWNER/RENTER, khóa user bằng `isActive`. Mô tả B4 dùng
   CONFIRMED/REQUESTED phải đối chiếu APPROVED/DEPOSIT_HELD khi triển khai
-  domain service; không bổ sung chuyển trạng thái hay thay schema từ phía
-  hợp đồng này.
+  domain service. Trạng thái `CANCELLED` (tách khỏi `CLOSED`) được bổ sung ở PR
+  schema riêng do DB OWNER duyệt.
 - B4 chưa có mã input tổng quát, email trùng hoặc mọi loại tài nguyên 404.
   Domain mới cần nhóm bổ sung/chốt catalog; không dùng sai mã 005 để lấp chỗ trống.
 
-## 11. Hợp đồng thông báo (NTF) — ghi nhận để review
+## 11. Hợp đồng thông báo (NTF) — phạm vi MVP đã chốt (30/11/2026)
 
-Nguồn B3 có danh sách sự kiện nhưng chưa đủ payload/template để triển khai.
-Hợp đồng dưới đây ghi nhận để review; chưa thêm bảng, chưa phát thông báo,
-chưa tích hợp email.
+Nhóm chốt triển khai thông báo **in-app MVP** (không gửi email) để đáp ứng
+US-006 và các chuyển trạng thái cốt lõi; bảng `Notification` được bổ sung ở PR
+schema riêng cho DB OWNER duyệt.
 
-| Mã | Sự kiện B3 | Người nhận theo B3 |
-| --- | --- | --- |
-| NTF-001 | Tạo yêu cầu thuê | Chủ thiết bị |
-| NTF-002 | Duyệt yêu cầu | Người thuê |
-| NTF-003 | Từ chối yêu cầu | Người thuê |
-| NTF-004 | Hết hạn chờ duyệt 24h — đề xuất | Hai phía |
-| NTF-005 | Người thuê hủy | Chủ thiết bị |
-| NTF-006 | Chủ thiết bị hủy | Người thuê |
-| NTF-007 | Xác nhận nhận đồ | Chủ thiết bị |
-| NTF-008 | Xác nhận trả đồ | Người thuê |
-| NTF-009 | Tự nhả cọc | Hai phía |
-| NTF-010 | Mở khiếu nại | Phía đối diện và admin |
-| NTF-011 | Phân xử xong | Hai phía |
-| NTF-012 | Admin khóa user | User bị khóa |
-| NTF-013 | Admin ẩn item | Chủ thiết bị |
+| Mã | Sự kiện B3 | Người nhận theo B3 | Phạm vi MVP |
+| --- | --- | --- | --- |
+| NTF-001 | Tạo yêu cầu thuê | Chủ thiết bị | Ưu tiên (US-005/006) |
+| NTF-002 | Duyệt yêu cầu | Người thuê | Ưu tiên (US-007) |
+| NTF-003 | Từ chối yêu cầu | Người thuê | Ưu tiên (US-007) |
+| NTF-004 | Hết hạn chờ duyệt 24h | Hai phía | **Bỏ (Q3 không làm EXPIRED)** |
+| NTF-005 | Người thuê hủy | Chủ thiết bị | Ưu tiên (US-008) |
+| NTF-006 | Chủ thiết bị hủy | Người thuê | Có (US-008) |
+| NTF-007 | Xác nhận nhận đồ | Chủ thiết bị | Ưu tiên (US-010) |
+| NTF-008 | Xác nhận trả đồ | Người thuê | Ưu tiên (US-011) |
+| NTF-009 | Tự nhả cọc | Hai phía | Có (US-009) |
+| NTF-010 | Mở khiếu nại | Phía đối diện và admin | Ưu tiên (US-012) |
+| NTF-011 | Phân xử xong | Hai phía | Ưu tiên (US-012) |
+| NTF-012 | Admin khóa user | User bị khóa | Có (US-013) |
+| NTF-013 | Admin ẩn item | Chủ thiết bị | Có (US-013) |
 
-Điểm mở cần review chốt:
+Quy tắc hợp đồng MVP đã chốt:
 
-- Payload tối thiểu, quyền xem, template, khóa chống phát trùng, đã đọc/chưa
-  đọc, thời gian lưu.
-- Ánh xạ tác nhân và trạng thái B3 sang ADR hiện tại.
-- NTF-004 chưa được phát khi chưa có quyết định về EXPIRED.
-- NTF-001 chỉ phát ở luồng tạo booking, không phát lại khi đọc danh sách thông báo.
-- Việc bảo đảm commit booking rồi mới phát thuộc task notification tương lai.
+- **Dữ liệu tối thiểu:** `Notification { id, userId, code, bookingId?, itemId?, readAt?, createdAt }`, index `(userId, readAt)` và `(userId, createdAt)`.
+- **Phát trong cùng transaction:** ghi thông báo bằng repository cùng `tx` khi chuyển trạng thái nghiệp vụ (bảo đảm chỉ phát khi transaction commit, không phát lại khi đọc danh sách).
+- **Hiển thị động lúc đọc:** nội dung hiển thị (tên thiết bị, giá/cọc, trạng thái booking hiện tại) được truy vấn/dựng tại thời điểm đọc để luôn phản ánh trạng thái mới nhất.
+- **API dự kiến:** `GET /api/notifications` (chỉ trả thông báo của chính user đang đăng nhập) và `POST /api/notifications/:id/read` (kiểm tra quyền sở hữu `userId`).
+- **NTF-004** không phát do Q3 không triển khai `EXPIRED`.
 
 ---
 

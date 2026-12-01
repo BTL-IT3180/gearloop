@@ -1,5 +1,10 @@
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { loadTestEnvironment } from "./tests/helpers/test-database";
+
+// Vitest does not load Next.js env files. Read only the dedicated test file;
+// exported variables (including CI's DATABASE_URL) take precedence.
+loadTestEnvironment(__dirname);
 
 export default defineConfig({
   resolve: {

@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
 import { logoutAction } from "@/features/auth/actions";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { ROLE_NAVIGATION } from "./nav-items";
 import { Icon } from "../ui/icon";
 
@@ -70,16 +71,19 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
         </form>
         <div className="header-account">
           {user ? (
-            <>
-              <span className="account-identity">
-                {user.name} · {labels[user.role]}
-              </span>
-              <form action={logoutAction}>
-                <button className="logout-button" type="submit">
-                  Đăng xuất <Icon name="logout" size={15} />
-                </button>
-              </form>
-            </>
+            <div className="header-account-signed-in">
+              <NotificationBell />
+              <div className="header-account-meta">
+                <span className="account-identity">
+                  {user.name} · {labels[user.role]}
+                </span>
+                <form action={logoutAction}>
+                  <button className="logout-button" type="submit">
+                    Đăng xuất <Icon name="logout" size={15} />
+                  </button>
+                </form>
+              </div>
+            </div>
           ) : (
             <Link href="/login" className="account-link">
               <span>Chào bạn,</span>
@@ -154,16 +158,27 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           {user && (
             <div className="drawer-section">
               <h3>Dành cho {labels[user.role].toLowerCase()}</h3>
-              {links.map((item) => (
-                <span
-                  className="upcoming-link"
-                  key={item.href}
-                  aria-disabled="true"
-                >
-                  {item.label}
-                  <small>Sắp có</small>
-                </span>
-              ))}
+              <Link href="/notifications" onClick={close}>
+                Thông báo
+                <Icon name="arrow" size={16} />
+              </Link>
+              {links.map((item) =>
+                item.enabled ? (
+                  <Link key={item.href} href={item.href} onClick={close}>
+                    {item.label}
+                    <Icon name="arrow" size={16} />
+                  </Link>
+                ) : (
+                  <span
+                    className="upcoming-link"
+                    key={item.href}
+                    aria-disabled="true"
+                  >
+                    {item.label}
+                    <small>Sắp có</small>
+                  </span>
+                ),
+              )}
             </div>
           )}
           {user ? (

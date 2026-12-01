@@ -5,23 +5,28 @@ Nguồn: `tests/api-contract.test.ts`, `tests/schema-integrity.test.ts`, `tests/
 
 ## 1. Tổng quan
 
-Số case cập nhật ngày 17/11/2026: mỗi `it(...)` tính 1 case, mỗi `it.each([...])` tính bằng số dòng dữ liệu (mỗi dòng sinh 1 case).
+Số case cập nhật ngày 30/11/2026: mỗi `it(...)` tính 1 case, mỗi `it.each([...])` tính bằng số dòng dữ liệu (mỗi dòng sinh 1 case).
 
 | File | Số case | Cần database | Chạy bằng | Phạm vi ngắn |
 | --- | ---: | --- | --- | --- |
-| `tests/api-contract.test.ts` | 31 | Không | Vitest | Error catalog, schema validation, response envelope + guard |
-| `tests/schema-integrity.test.ts` | 62 | Có (`gearloop_test` local, quyền tạo/xóa schema) | Vitest | Bất biến DB: lịch, sổ cọc, booking, audit, tier, checklist |
+| `tests/api-contract.test.ts` | 37 | Không | Vitest | Error catalog, schema validation, response envelope + guard |
+| `tests/schema-integrity.test.ts` | 67 | Có (`gearloop_test` local, quyền tạo/xóa schema) | Vitest | Bất biến DB: lịch, sổ cọc, booking (`CANCELLED`), audit, tier, checklist, `Notification` |
 | `tests/seed.test.ts` | 5 | Có (`gearloop_test` local, quyền tạo/xóa schema) | Vitest | Script seed thật: reseed, guard dữ liệu, rollback |
 | `tests/smoke.test.ts` | 5 | Có (DB `gearloop_test` đã migrate + seed) | Vitest | Smoke schema + seed (GL-107, GL-109) |
 | `src/features/auth/credentials.test.ts` | 6 | Có (DB `gearloop_test` đã seed) | Vitest | Credentials, role từ DB, input sai |
+| `src/features/auth/session-token.test.ts` | 2 | Có (DB `gearloop_test` đã seed) | Vitest | Thu hồi JWT khi đăng xuất, giữ phiên song song |
+| `src/features/auth/locked-account.test.ts` | 2 | Có (DB `gearloop_test` đã seed) | Vitest | Tài khoản bị khóa nhận `ERR-USR-011` sau khi xác thực mật khẩu |
+| `src/lib/rbac.test.ts` | 9 | Không | Vitest | `requireRole` + `requireOwnership` theo 3 vai |
+| `tests/items-create.test.ts` | 13 | Không | Vitest | Validation và API `GET/POST /api/items` (US-002) |
 | `tests/app-shell.test.ts` | 3 | Không | Vitest | Ánh xạ menu cho RENTER/OWNER/ADMIN |
 | `tests/skeleton-and-error-pages.test.ts` | 4 | Không | Vitest | Export skeleton, loading, 404 và error boundary |
 | `tests/ui-primitives.test.ts` | 5 | Không | Vitest | Button đang xử lý, nhãn/error Input, helper/disabled Select, EmptyState có hành động, exports |
 | `tests/category-search.test.ts` | 7 | Không | Vitest | Tìm tiếng Việt, không dấu, chuẩn hóa chữ/space, lọc kết hợp, input không khớp |
-| `e2e/smoke.spec.ts`, `e2e/auth.spec.ts`, `e2e/app-shell.spec.ts` | 12 | Có (DB `gearloop_test` đã migrate + seed) | Playwright Chromium | Trang chủ, tìm danh mục, mobile/menu, credentials, ba role từ session thật, logout, cookie httpOnly 8 giờ, 404 |
-| **Tổng Vitest** | **128** | — | — | 109 + 3 + 4 + 5 + 7 |
+| `tests/test-database.test.ts` | 11 | Không | Vitest | Nạp `.env.test`/CRLF, ưu tiên biến export, không đọc `.env` ứng dụng, từ chối URL không phải DB test local và không lộ thông tin kết nối |
+| `e2e/smoke.spec.ts`, `e2e/auth.spec.ts`, `e2e/auth-account.spec.ts`, `e2e/app-shell.spec.ts` | 16 | Có (DB `gearloop_test` đã migrate + seed) | Playwright Chromium | Trang chủ, tìm danh mục, mobile/menu, credentials, thu hồi JWT, tài khoản bị khóa, ba role từ session thật, logout, 404 |
+| **Tổng Vitest** | **176** | — | — | 14 tệp test (`npm test`) |
 
-Số 103 trong `docs/planning/sprints/owner-renter-rename.md` và 109 trước đợt E0-F3 là kết quả lịch sử. Tổng hiện tại là 128 case Vitest; 12 case E2E chạy riêng bằng Playwright.
+Số 103, 109 và 128 trước đó là kết quả lịch sử. Tổng hiện tại là 176 case Vitest trên 14 file; E2E chạy riêng bằng Playwright.
 
 ## 2. Chi tiết theo file
 
@@ -99,7 +104,7 @@ Playwright tự khởi động server Next.js và chạy trên Chromium:
 
 | Suite | Lệnh | Ghi chú |
 | --- | --- | --- |
-| Toàn bộ unit/DB | `npm test` (`vitest run`) | Cần `DATABASE_URL` trỏ local `gearloop_test`; DB phải được migrate + seed trước; `make test` tự chuẩn bị |
+| Toàn bộ unit/DB | `npm test` (`vitest run`) | Tự nạp `.env.test`; biến export từ shell/CI được ưu tiên. URL phải trỏ local `gearloop_test`; DB phải được migrate + seed trước; `make test` tự chuẩn bị và hỗ trợ PowerShell |
 | `api-contract.test.ts` | `npm test -- tests/api-contract.test.ts` | Không cần DB |
 | `schema-integrity.test.ts`, `seed.test.ts` | `npm test -- tests/<tên-file>.test.ts` | Cần quyền tạo/xóa schema; suite tự tạo và dọn schema rời |
 | `smoke.test.ts` | `npm test -- tests/smoke.test.ts` | Cần DB đã `migrate deploy` + `db:seed` |

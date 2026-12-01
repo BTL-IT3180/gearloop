@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 // Each suite owns a disposable schema: no seed/reset/delete of shared data.
 const schema = `e0_f1_t3_${randomUUID().replaceAll("-", "")}`;
@@ -14,10 +15,7 @@ const startDate = new Date("2030-01-01T00:00:00Z");
 const endDate = new Date("2030-01-03T00:00:00Z");
 
 beforeAll(async () => {
-  const url = new URL(process.env.DATABASE_URL ?? "");
-  if (url.pathname !== "/gearloop_test" || !["localhost", "127.0.0.1"].includes(url.hostname)) {
-    throw new Error("Schema integrity tests require a local gearloop_test database");
-  }
+  const url = requireTestDatabaseUrl();
   admin = new PrismaClient({ datasources: { db: { url: url.toString() } } });
   await admin.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
   url.searchParams.set("schema", schema);
@@ -483,6 +481,46 @@ describe("Checklist history snapshots", () => {
       const category = await tx.category.create({ data: { name: "Other checklist category" } });
       const template = await tx.checklistTemplateItem.create({ data: { categoryId: category.id, label: "Other" } });
       await expect(tx.conditionReportEntry.create({ data: { ...entryData, checklistItemId: template.id } })).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+});
+
+describe("Booking CANCELLED and Notification constraints", () => {
+  it("allows setting a booking status to CANCELLED", async () => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx, { status: "DEPOSIT_HELD" });
+      const cancelled = await tx.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED" } });
+      expect(cancelled.status).toBe("CANCELLED");
+    });
+  });
+
+  it("accepts active B3 notification codes", async () => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx);
+      const created = await tx.notification.create({
+        data: { userId: renterId, code: "NTF-001", bookingId: booking.id, itemId },
+      });
+      expect(created.code).toBe("NTF-001");
+      expect(created.readAt).toBeNull();
+    });
+  });
+
+  it.each(["NTF-004", "NTF-999"])("rejects disallowed notification code %s", async (code) => {
+    await rollbackTest(async (tx) => {
+      await expect(
+        tx.notification.create({ data: { userId: renterId, code } }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+
+  it("restricts deleting a user who has notifications", async () => {
+    await rollbackTest(async (tx) => {
+      const user = await tx.user.create({
+        data: { email: "notify@integrity.test", passwordHash: "unused", fullName: "Notify User" },
+      });
+      await tx.notification.create({ data: { userId: user.id, code: "NTF-012" } });
+      await expect(tx.$executeRaw`DELETE FROM "User" WHERE id = ${user.id}`)
+        .rejects.toMatchObject({ code: "P2010", meta: { code: "23503" } });
     });
   });
 });
