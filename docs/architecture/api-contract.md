@@ -180,10 +180,12 @@ sprint, chưa tồn tại.
 | `GET` | `/api/notifications` | đã đăng nhập | ✅ | Danh sách thông báo in-app & số chưa đọc (US-006 / B3) |
 | `POST` | `/api/notifications/:id/read` | đã đăng nhập (chính chủ) | ✅ | Đánh dấu đã đọc một thông báo |
 | `POST` | `/api/notifications/read-all` | đã đăng nhập | ✅ | Đánh dấu đã đọc toàn bộ thông báo của user hiện tại |
-| `PATCH` | `/api/items/:id` | Owner | 🚧 S1 | Cập nhật/lưu trữ thiết bị (US-003) |
+| `GET` | `/api/items/mine` | Owner | ✅ | Danh sách tin của chính Owner đang đăng nhập (US-003) |
+| `GET` | `/api/items/mine/:id` | Owner/Admin | ✅ | Chi tiết tin thuộc sở hữu Owner hoặc Admin (gồm `ARCHIVED`/`SUSPENDED`, US-003) |
+| `PATCH` | `/api/items/:id` | Owner | ✅ | Cập nhật/lưu trữ thiết bị (US-003) |
 | `GET` | `/api/items/search` | công khai | ✅ | Tìm kiếm/lọc tin công khai (US-004): `q`, `categoryId`, `from`, `to`, `sort=newest\|price_asc\|price_desc`, `page`, `pageSize` (1..48). Trả `{ data: { items, total, page, pageSize } }` |
 | `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
-| `POST/PATCH/DELETE` | `/api/items*` | Owner | 🚧 S1 | CRUD thiết bị (US-002/US-003) — ngoài phạm vi E1-F4 |
+| `DELETE` | `/api/items/:id` | Owner | 🚧 S1 | Xóa mềm/lưu trữ nâng cao ngoài phạm vi `PATCH` (US-003 dùng `PATCH` status `ARCHIVED`) |
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
 | `POST` | `/api/bookings/:id/approve` | Owner | 🚧 S2 | Duyệt/từ chối |
 | `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
@@ -191,11 +193,10 @@ sprint, chưa tồn tại.
 | `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
-`GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002 (danh sách
-thiết bị của tôi + tạo tin). Dòng `/api/items/available?from=&to=` cũ được gộp vào
-`/api/items/search` với tham số `from`/`to`. Phương thức ghi trên `/api/items*` vẫn
-là 🚧 S1 (US-003 chưa làm) — mâu thuẫn đánh dấu cũ giữa S1 (Owner CRUD) và S2
-(Renter tìm kiếm) cần nhóm chốt.
+`GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002/US-003
+(danh sách thiết bị của tôi + tạo tin), và `GET /api/items/mine` + `PATCH /api/items/:id`
+đã hoàn thành cho US-003. Dòng `/api/items/available?from=&to=` cũ được gộp vào
+`/api/items/search` với tham số `from`/`to`.
 
 ```bash
 curl http://localhost:4300/api/health
