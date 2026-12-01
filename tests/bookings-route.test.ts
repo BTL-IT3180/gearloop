@@ -29,6 +29,7 @@ const sampleBooking: BookingView = {
   categoryName: "Máy ảnh & Quay phim",
   ownerName: "Mai — máy ảnh",
   renterId: 4,
+  renterName: "Nguyễn Văn An",
   startDate: "2030-05-15",
   endDate: "2030-05-16",
   days: 2,
@@ -36,6 +37,7 @@ const sampleBooking: BookingView = {
   totalVnd: 900_000,
   depositVnd: 6_000_000,
   heldDepositVnd: 6_000_000,
+  voidedDepositVnd: 0,
   createdAt: "2030-05-01T00:00:00.000Z",
 };
 

@@ -149,3 +149,41 @@ export function resolveBookingPricing(params: {
     depositVnd,
   };
 }
+
+/**
+ * Kiểm tra bookingId từ route params; trả 404 ERR-USR-004 nếu không hợp lệ.
+ */
+export function parseBookingId(rawId: unknown): number {
+  const id =
+    typeof rawId === "number"
+      ? rawId
+      : typeof rawId === "string" && /^\d+$/.test(rawId.trim())
+        ? Number(rawId.trim())
+        : NaN;
+  if (!Number.isSafeInteger(id) || id < 1) {
+    throw new AppError("ERR-USR-004");
+  }
+  return id;
+}
+
+const optionalReasonSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+/**
+ * Đọc lý do tùy chọn khi từ chối hoặc hủy đơn (tối đa 500 ký tự).
+ */
+export function parseOptionalBookingReason(input: unknown): string | null {
+  if (input === undefined || input === null) {
+    return null;
+  }
+  if (typeof input !== "object" || Array.isArray(input)) {
+    throw new AppError("ERR-USR-005", ["Lý do"], 400);
+  }
+  const parsed = optionalReasonSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError("ERR-USR-005", ["Lý do"], 400);
+  }
+  const reason = parsed.data.reason?.trim();
+  return reason && reason.length > 0 ? reason : null;
+}

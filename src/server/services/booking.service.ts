@@ -1,12 +1,20 @@
-import { Prisma, type BookingStatus, type PrismaClient, type Role } from "@prisma/client";
+import {
+  Prisma,
+  type BookingStatus,
+  type LedgerEntryType,
+  type PrismaClient,
+  type Role,
+} from "@prisma/client";
 import {
   countInclusiveDays,
+  parseBookingId,
   parseCreateBookingInput,
+  parseOptionalBookingReason,
   resolveBookingPricing,
   toUtcDate,
 } from "../../lib/validation/booking";
 import { DEPOSIT_MAX_PERCENT } from "../../lib/validation/item";
-import { requireRole } from "../../lib/rbac";
+import { requireOwnership, requireRole } from "../../lib/rbac";
 import { prisma } from "../db/client";
 import { AppError } from "../errors";
 import {
@@ -27,6 +35,7 @@ export type BookingView = {
   categoryName: string;
   ownerName: string;
   renterId: number;
+  renterName: string;
   startDate: string;
   endDate: string;
   days: number;
@@ -34,8 +43,29 @@ export type BookingView = {
   totalVnd: number;
   depositVnd: number;
   heldDepositVnd: number;
+  voidedDepositVnd: number;
   createdAt: string;
 };
+
+export type CancelBookingResult = {
+  booking: BookingView;
+  within48h: boolean;
+  warning: string | null;
+  ownerStrikeRecorded: boolean;
+};
+
+const PENDING_OWNER_DECISION_STATUSES: readonly BookingStatus[] = [
+  "REQUESTED",
+  "DEPOSIT_HELD",
+];
+
+const PRE_PICKUP_CANCELLABLE_STATUSES: readonly BookingStatus[] = [
+  "REQUESTED",
+  "DEPOSIT_HELD",
+  "APPROVED",
+];
+
+const CANCELLATION_48H_MS = 48 * 60 * 60 * 1000;
 
 function toRbacSession(actor: BookingActor | null | undefined) {
   return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
@@ -47,6 +77,9 @@ function formatBookingView(record: BookingDetailRecord): BookingView {
   const heldDepositVnd = record.ledgerEntries
     .filter((entry) => entry.type === "DEPOSIT_HELD")
     .reduce((sum, entry) => sum + entry.amountVnd, 0);
+  const voidedDepositVnd = record.ledgerEntries
+    .filter((entry) => entry.type === "VOID")
+    .reduce((sum, entry) => sum + entry.amountVnd, 0);
 
   return {
     id: record.id,
@@ -55,6 +88,7 @@ function formatBookingView(record: BookingDetailRecord): BookingView {
     categoryName: record.item.category.name,
     ownerName: record.item.owner.fullName,
     renterId: record.renterId,
+    renterName: record.renter.fullName,
     startDate,
     endDate,
     days: countInclusiveDays(startDate, endDate),
@@ -62,8 +96,24 @@ function formatBookingView(record: BookingDetailRecord): BookingView {
     totalVnd: record.totalVnd,
     depositVnd: record.depositVnd,
     heldDepositVnd,
+    voidedDepositVnd,
     createdAt: record.createdAt.toISOString(),
   };
+}
+
+function remainingHeldDeposit(
+  entries: readonly { type: LedgerEntryType; amountVnd: number }[],
+): number {
+  let held = 0;
+  let outflow = 0;
+  for (const entry of entries) {
+    if (entry.type === "DEPOSIT_HELD") {
+      held += entry.amountVnd;
+    } else {
+      outflow += entry.amountVnd;
+    }
+  }
+  return Math.max(0, held - outflow);
 }
 
 function resolveDepositCap(rawValue: string | undefined): number {
@@ -96,25 +146,26 @@ export function isConcurrencyConflict(error: unknown): boolean {
   );
 }
 
-async function assertActiveRenter(
+async function assertActiveActor(
   actor: BookingActor | null | undefined,
   db: PrismaClient,
+  ...allowedRoles: Role[]
 ): Promise<BookingActor> {
-  requireRole(toRbacSession(actor), "RENTER");
-  const renter = actor as BookingActor;
+  requireRole(toRbacSession(actor), ...allowedRoles);
+  const current = actor as BookingActor;
 
-  const renterRecord = await bookingRepository.findUserById(renter.id, db);
-  if (!renterRecord) {
+  const userRecord = await bookingRepository.findUserById(current.id, db);
+  if (!userRecord) {
     throw new AppError("ERR-SYS-003");
   }
-  if (!renterRecord.isActive) {
+  if (!userRecord.isActive) {
     throw new AppError("ERR-USR-011");
   }
-  if (renterRecord.role !== "RENTER") {
+  if (!allowedRoles.includes(userRecord.role)) {
     throw new AppError("ERR-USR-008");
   }
 
-  return renter;
+  return current;
 }
 
 /**
@@ -128,7 +179,7 @@ export async function createBookingRequest(
   options?: { db?: PrismaClient; todayUtc?: string },
 ): Promise<BookingView> {
   const db = options?.db ?? prisma;
-  const renter = await assertActiveRenter(actor, db);
+  const renter = await assertActiveActor(actor, db, "RENTER");
   const input = parseCreateBookingInput(rawInput, options?.todayUtc);
 
   const startDateObj = toUtcDate(input.startDate);
@@ -258,7 +309,387 @@ export async function listRenterBookings(
   options?: { db?: PrismaClient },
 ): Promise<BookingView[]> {
   const db = options?.db ?? prisma;
-  const renter = await assertActiveRenter(actor, db);
+  const renter = await assertActiveActor(actor, db, "RENTER");
   const records = await bookingRepository.listBookingsByRenter(renter.id, db);
   return records.map(formatBookingView);
+}
+
+/**
+ * E2-F3 (US-007): Lấy danh sách yêu cầu/đơn thuê thuộc các thiết bị của Owner đang đăng nhập.
+ */
+export async function listOwnerBookings(
+  actor: BookingActor | null | undefined,
+  options?: { db?: PrismaClient },
+): Promise<BookingView[]> {
+  const db = options?.db ?? prisma;
+  const owner = await assertActiveActor(actor, db, "OWNER");
+  const records = await bookingRepository.listBookingsByOwner(owner.id, db);
+  return records.map(formatBookingView);
+}
+
+/**
+ * E2-F3 (US-007): Owner duyệt yêu cầu thuê (DEPOSIT_HELD/REQUESTED → APPROVED),
+ * giữ nguyên cọc HOLD và lịch đã chiếm, ghi AuditLog và phát NTF-002 cho Renter.
+ */
+export async function approveBookingRequest(
+  actor: BookingActor | null | undefined,
+  rawBookingId: unknown,
+  options?: { db?: PrismaClient },
+): Promise<BookingView> {
+  const db = options?.db ?? prisma;
+  const owner = await assertActiveActor(actor, db, "OWNER");
+  const bookingId = parseBookingId(rawBookingId);
+  const session = toRbacSession(owner);
+
+  try {
+    const approved = await db.$transaction(
+      async (tx) => {
+        const booking = await bookingRepository.findBookingForDecision(
+          tx,
+          bookingId,
+        );
+        if (!booking) {
+          throw new AppError("ERR-USR-004");
+        }
+
+        requireOwnership({ ownerId: booking.item.ownerId }, session);
+
+        if (!PENDING_OWNER_DECISION_STATUSES.includes(booking.status)) {
+          throw new AppError("ERR-USR-009");
+        }
+
+        const expectedDays = countInclusiveDays(
+          booking.startDate.toISOString().slice(0, 10),
+          booking.endDate.toISOString().slice(0, 10),
+        );
+        const reservedDays = await bookingRepository.countReservedCalendarDays(
+          tx,
+          { itemId: booking.itemId, bookingId: booking.id },
+        );
+        if (reservedDays !== expectedDays) {
+          throw new AppError("ERR-SYS-002");
+        }
+
+        const updated = await bookingRepository.transitionBookingStatusFromAny(
+          tx,
+          {
+            bookingId: booking.id,
+            fromStatuses: PENDING_OWNER_DECISION_STATUSES,
+            toStatus: "APPROVED",
+          },
+        );
+        if (updated !== 1) {
+          throw new AppError("ERR-SYS-002");
+        }
+
+        await bookingRepository.createAuditLog(tx, {
+          actorId: owner.id,
+          action: "booking.approve",
+          entity: "Booking",
+          entityId: String(booking.id),
+          detail: {
+            itemId: booking.itemId,
+            previousStatus: booking.status,
+            status: "APPROVED",
+          },
+        });
+
+        await emitNotification(tx, {
+          userId: booking.renterId,
+          code: "NTF-002",
+          bookingId: booking.id,
+          itemId: booking.itemId,
+        });
+
+        const detail = await bookingRepository.findBookingById(tx, booking.id);
+        if (!detail) {
+          throw new AppError("ERR-SYS-001");
+        }
+        return detail;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+
+    return formatBookingView(approved);
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+    if (isConcurrencyConflict(error)) {
+      throw new AppError("ERR-SYS-002");
+    }
+    throw error;
+  }
+}
+
+/**
+ * E2-F3 (US-007): Owner từ chối yêu cầu thuê đang chờ duyệt (DEPOSIT_HELD/REQUESTED → CANCELLED),
+ * giải phóng lịch FREE, VOID toàn bộ cọc HOLD còn giữ, ghi AuditLog (không phạt) và phát NTF-003.
+ */
+export async function rejectBookingRequest(
+  actor: BookingActor | null | undefined,
+  rawBookingId: unknown,
+  rawInput?: unknown,
+  options?: { db?: PrismaClient },
+): Promise<BookingView> {
+  const db = options?.db ?? prisma;
+  const owner = await assertActiveActor(actor, db, "OWNER");
+  const bookingId = parseBookingId(rawBookingId);
+  const reason = parseOptionalBookingReason(rawInput);
+  const session = toRbacSession(owner);
+
+  try {
+    const rejected = await db.$transaction(
+      async (tx) => {
+        const booking = await bookingRepository.findBookingForDecision(
+          tx,
+          bookingId,
+        );
+        if (!booking) {
+          throw new AppError("ERR-USR-004");
+        }
+
+        requireOwnership({ ownerId: booking.item.ownerId }, session);
+
+        if (!PENDING_OWNER_DECISION_STATUSES.includes(booking.status)) {
+          throw new AppError("ERR-USR-009");
+        }
+
+        const updated = await bookingRepository.transitionBookingStatusFromAny(
+          tx,
+          {
+            bookingId: booking.id,
+            fromStatuses: PENDING_OWNER_DECISION_STATUSES,
+            toStatus: "CANCELLED",
+          },
+        );
+        if (updated !== 1) {
+          throw new AppError("ERR-SYS-002");
+        }
+
+        const releasedDays =
+          await bookingRepository.releaseBookingCalendarDays(tx, {
+            itemId: booking.itemId,
+            bookingId: booking.id,
+          });
+
+        const remainingDeposit = remainingHeldDeposit(booking.ledgerEntries);
+        if (remainingDeposit > 0) {
+          await bookingRepository.createDepositVoid(tx, {
+            bookingId: booking.id,
+            amountVnd: remainingDeposit,
+            eventKey: `booking:${booking.id}:reject:void`,
+            reason: "Hoàn cọc do chủ thiết bị từ chối yêu cầu thuê",
+            createdById: owner.id,
+          });
+        }
+
+        await bookingRepository.createAuditLog(tx, {
+          actorId: owner.id,
+          action: "booking.reject",
+          entity: "Booking",
+          entityId: String(booking.id),
+          detail: {
+            itemId: booking.itemId,
+            previousStatus: booking.status,
+            status: "CANCELLED",
+            reason,
+            releasedCalendarDays: releasedDays,
+            voidedDepositVnd: remainingDeposit,
+          },
+        });
+
+        await emitNotification(tx, {
+          userId: booking.renterId,
+          code: "NTF-003",
+          bookingId: booking.id,
+          itemId: booking.itemId,
+        });
+
+        const detail = await bookingRepository.findBookingById(tx, booking.id);
+        if (!detail) {
+          throw new AppError("ERR-SYS-001");
+        }
+        return detail;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+
+    return formatBookingView(rejected);
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+    if (isConcurrencyConflict(error)) {
+      throw new AppError("ERR-SYS-002");
+    }
+    throw error;
+  }
+}
+
+/**
+ * E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (trước PICKED_UP).
+ * - Renter: hủy đơn của mình ở REQUESTED/DEPOSIT_HELD/APPROVED; hoàn 100% cọc HOLD (VOID),
+ *   nhả lịch FREE, trả cảnh báo nếu hủy APPROVED trong vòng ≤48h (Q5, không chặn), phát NTF-005.
+ * - Owner: hủy đơn APPROVED thuộc thiết bị của mình; hoàn 100% cọc HOLD (VOID), nhả lịch FREE,
+ *   ghi AuditLog strike (Q6, không phạt tiền mặt hay tạo voucher), phát NTF-006.
+ */
+export async function cancelBookingBeforePickup(
+  actor: BookingActor | null | undefined,
+  rawBookingId: unknown,
+  rawInput?: unknown,
+  options?: { db?: PrismaClient; now?: Date },
+): Promise<CancelBookingResult> {
+  const db = options?.db ?? prisma;
+  const current = await assertActiveActor(actor, db, "RENTER", "OWNER");
+  const bookingId = parseBookingId(rawBookingId);
+  const reason = parseOptionalBookingReason(rawInput);
+  const session = toRbacSession(current);
+  const now = options?.now ?? new Date();
+
+  try {
+    const result = await db.$transaction(
+      async (tx) => {
+        const booking = await bookingRepository.findBookingForDecision(
+          tx,
+          bookingId,
+        );
+        if (!booking) {
+          throw new AppError("ERR-USR-004");
+        }
+
+        if (current.role === "RENTER") {
+          requireOwnership({ ownerId: booking.renterId }, session);
+        } else {
+          requireOwnership({ ownerId: booking.item.ownerId }, session);
+        }
+
+        if (!PRE_PICKUP_CANCELLABLE_STATUSES.includes(booking.status)) {
+          throw new AppError("ERR-USR-007");
+        }
+
+        if (current.role === "OWNER" && booking.status !== "APPROVED") {
+          throw new AppError("ERR-USR-009");
+        }
+
+        const within48h =
+          current.role === "RENTER" &&
+          booking.status === "APPROVED" &&
+          booking.startDate.getTime() - now.getTime() <= CANCELLATION_48H_MS;
+
+        const warning = within48h
+          ? "Bạn hủy trong vòng 48 giờ trước ngày nhận đồ. Theo chính sách hiện hành (Q5), cọc vẫn được hoàn 100% và thao tác hủy không bị chặn."
+          : null;
+
+        const updated = await bookingRepository.transitionBookingStatus(tx, {
+          bookingId: booking.id,
+          fromStatus: booking.status,
+          toStatus: "CANCELLED",
+        });
+        if (updated !== 1) {
+          throw new AppError("ERR-SYS-002");
+        }
+
+        const releasedDays =
+          await bookingRepository.releaseBookingCalendarDays(tx, {
+            itemId: booking.itemId,
+            bookingId: booking.id,
+          });
+
+        const remainingDeposit = remainingHeldDeposit(booking.ledgerEntries);
+        if (remainingDeposit > 0) {
+          await bookingRepository.createDepositVoid(tx, {
+            bookingId: booking.id,
+            amountVnd: remainingDeposit,
+            eventKey: `booking:${booking.id}:cancel:void`,
+            reason:
+              current.role === "OWNER"
+                ? "Hoàn 100% cọc do chủ thiết bị hủy lượt thuê đã duyệt"
+                : "Hoàn 100% cọc do người thuê hủy trước khi nhận đồ",
+            createdById: current.id,
+          });
+        }
+
+        if (current.role === "OWNER") {
+          await bookingRepository.createAuditLog(tx, {
+            actorId: current.id,
+            action: "booking.cancel_by_owner",
+            entity: "Booking",
+            entityId: String(booking.id),
+            detail: {
+              itemId: booking.itemId,
+              previousStatus: booking.status,
+              status: "CANCELLED",
+              strike: true,
+              reason,
+              releasedCalendarDays: releasedDays,
+              voidedDepositVnd: remainingDeposit,
+            },
+          });
+          await bookingRepository.createAuditLog(tx, {
+            actorId: current.id,
+            action: "owner.cancellation_strike",
+            entity: "User",
+            entityId: String(current.id),
+            detail: {
+              bookingId: booking.id,
+              itemId: booking.itemId,
+              reason,
+            },
+          });
+          await emitNotification(tx, {
+            userId: booking.renterId,
+            code: "NTF-006",
+            bookingId: booking.id,
+            itemId: booking.itemId,
+          });
+        } else {
+          await bookingRepository.createAuditLog(tx, {
+            actorId: current.id,
+            action: "booking.cancel_by_renter",
+            entity: "Booking",
+            entityId: String(booking.id),
+            detail: {
+              itemId: booking.itemId,
+              previousStatus: booking.status,
+              status: "CANCELLED",
+              within48h,
+              reason,
+              releasedCalendarDays: releasedDays,
+              voidedDepositVnd: remainingDeposit,
+            },
+          });
+          await emitNotification(tx, {
+            userId: booking.item.ownerId,
+            code: "NTF-005",
+            bookingId: booking.id,
+            itemId: booking.itemId,
+          });
+        }
+
+        const detail = await bookingRepository.findBookingById(tx, booking.id);
+        if (!detail) {
+          throw new AppError("ERR-SYS-001");
+        }
+
+        return {
+          booking: formatBookingView(detail),
+          within48h,
+          warning,
+          ownerStrikeRecorded: current.role === "OWNER",
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+
+    return result;
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+    if (isConcurrencyConflict(error)) {
+      throw new AppError("ERR-SYS-002");
+    }
+    throw error;
+  }
 }

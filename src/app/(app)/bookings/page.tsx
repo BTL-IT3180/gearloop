@@ -1,42 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-} from "@/components/ui";
-import { formatDayRange, formatVnd } from "@/features/items/format";
+import { Card, CardContent, EmptyState } from "@/components/ui";
+import { RenterBookingList } from "@/features/bookings/RenterBookingList";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
-import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import { listRenterBookings } from "@/server/services/booking.service";
 
 export const dynamic = "force-dynamic";
-
-function statusVariant(
-  status: string,
-): "success" | "warning" | "danger" | "info" | "default" {
-  switch (status) {
-    case "APPROVED":
-    case "CLOSED":
-      return "success";
-    case "REQUESTED":
-    case "DEPOSIT_HELD":
-      return "warning";
-    case "PICKED_UP":
-    case "RETURN_PENDING":
-    case "RETURNED":
-      return "info";
-    case "CANCELLED":
-    case "DISPUTED":
-      return "danger";
-    default:
-      return "default";
-  }
-}
 
 export default async function MyBookingsPage() {
   const user = await getCurrentUser();
@@ -66,7 +36,7 @@ export default async function MyBookingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Đơn thuê của tôi</h1>
           <p className="text-sm text-slate-600">
-            Theo dõi các yêu cầu đặt thuê, khung ngày đã giữ lịch và tiền cọc tạm giữ.
+            Theo dõi các yêu cầu đặt thuê, khung ngày đã giữ lịch, tiền cọc tạm giữ và hủy trước khi nhận đồ.
           </p>
         </div>
         <Link
@@ -91,56 +61,7 @@ export default async function MyBookingsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {bookings.map((booking) => (
-            <Card key={booking.id}>
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle>
-                      <Link href={`/items/${booking.itemId}`} className="hover:underline">
-                        {booking.itemTitle}
-                      </Link>
-                    </CardTitle>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Đơn #{booking.id} · {booking.categoryName} · Chủ thiết bị: {booking.ownerName}
-                    </p>
-                  </div>
-                  <Badge variant={statusVariant(booking.status)}>
-                    {BOOKING_STATUS_LABELS[booking.status]}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-3 text-xs text-slate-600">
-                <div>
-                  Khung ngày:{" "}
-                  <strong className="block text-sm text-slate-900">
-                    {formatDayRange(booking.startDate, booking.endDate)}
-                  </strong>
-                  <span>({booking.days} ngày)</span>
-                </div>
-                <div>
-                  Tổng tiền thuê (snapshot):{" "}
-                  <strong className="block text-sm text-slate-900">
-                    {formatVnd(booking.totalVnd)}
-                  </strong>
-                </div>
-                <div>
-                  Tiền cọc (snapshot):{" "}
-                  <strong className="block text-sm text-slate-900">
-                    {formatVnd(booking.depositVnd)}
-                  </strong>
-                </div>
-                <div>
-                  Đã ghi sổ HOLD:{" "}
-                  <strong className="block text-sm text-slate-900">
-                    {formatVnd(booking.heldDepositVnd)}
-                  </strong>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <RenterBookingList bookings={bookings} />
       )}
     </div>
   );

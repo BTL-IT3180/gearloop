@@ -16,7 +16,7 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
   ],
   OWNER: [
     { label: "Thiết bị của tôi", href: "/my-items", description: "Quản lý kho đồ và lịch rảnh", enabled: true },
-    { label: "Yêu cầu thuê", href: "/requests", badge: "Mới", description: "Duyệt hoặc từ chối các yêu cầu thuê" },
+    { label: "Yêu cầu thuê", href: "/requests", badge: "Mới", description: "Duyệt hoặc từ chối các yêu cầu thuê", enabled: true },
     { label: "+ Đăng tin mới", href: "/items/new", description: "Đăng thiết bị mới lên sàn", enabled: true },
   ],
   ADMIN: [
