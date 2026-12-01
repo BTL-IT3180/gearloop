@@ -17,7 +17,12 @@ import {
   TableRow,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
+import {
+  BookingRequestForm,
+  type BookingViewerState,
+} from "@/features/bookings/BookingRequestForm";
 import { formatDayRange, formatPercent, formatVnd } from "@/features/items/format";
+import { getCurrentUser } from "@/lib/auth";
 import { AppError } from "@/server/errors";
 import {
   getPublicItemDetail,
@@ -242,6 +247,13 @@ export default async function ItemDetailPage({
     throw error;
   }
 
+  const user = await getCurrentUser();
+  const viewerState: BookingViewerState = !user
+    ? "guest"
+    : user.role === "RENTER"
+      ? "renter"
+      : "non_renter";
+
   const description =
     detail.description ?? "Chưa có mô tả chi tiết cho thiết bị này.";
 
@@ -279,6 +291,14 @@ export default async function ItemDetailPage({
         </div>
 
         <aside className="flex flex-col gap-6">
+          <BookingRequestForm
+            itemId={detail.id}
+            rateTiers={detail.rateTiers}
+            replacementValueVnd={detail.replacementValueVnd}
+            depositPercent={detail.deposit?.percent ?? null}
+            availabilityWindows={detail.availabilityWindows}
+            viewerState={viewerState}
+          />
           <PriceCard rateTiers={detail.rateTiers} dailyPriceVnd={detail.dailyPriceVnd} />
           <DepositCard
             deposit={detail.deposit}

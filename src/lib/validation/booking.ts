@@ -1,0 +1,151 @@
+import { z } from "zod";
+import { AppError } from "../../server/errors";
+import { calendarDateSchema } from "./date-range";
+import { getTodayUtcDateString } from "./item";
+
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const createBookingInputSchema = z.object({
+  itemId: z.coerce.number().int().positive(),
+  startDate: calendarDateSchema,
+  endDate: calendarDateSchema,
+});
+
+export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;
+
+export type PricingRateTier = {
+  minDays: number;
+  maxDays: number | null;
+  pricePerDayVnd: number;
+};
+
+export type BookingPricingSummary = {
+  days: number;
+  pricePerDayVnd: number;
+  totalVnd: number;
+  depositPercent: number;
+  depositVnd: number;
+};
+
+/**
+ * Chuyển chuỗi ngày YYYY-MM-DD sang Date UTC 00:00:00Z.
+ */
+export function toUtcDate(dateStr: string): Date {
+  return new Date(`${dateStr}T00:00:00.000Z`);
+}
+
+/**
+ * Đếm số ngày thuê bao gồm cả hai đầu [startDate, endDate].
+ */
+export function countInclusiveDays(startDate: string, endDate: string): number {
+  const startMs = toUtcDate(startDate).getTime();
+  const endMs = toUtcDate(endDate).getTime();
+  return Math.floor((endMs - startMs) / DAY_MS) + 1;
+}
+
+/**
+ * Kiểm tra và chuẩn hóa dữ liệu đặt thuê theo AC-005-03, AC-005-04 và Q11.
+ * Chỉ giữ itemId, startDate, endDate — bỏ qua mọi field giá/cọc/trạng thái do client gửi.
+ */
+export function parseCreateBookingInput(
+  input: unknown,
+  todayUtc: string = getTodayUtcDateString(),
+): CreateBookingInput {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new AppError("ERR-USR-005", ["Thông tin đặt thuê"], 400);
+  }
+
+  const raw = input as Record<string, unknown>;
+  const missing: string[] = [];
+
+  if (
+    raw.itemId === undefined ||
+    raw.itemId === null ||
+    String(raw.itemId).trim() === ""
+  ) {
+    missing.push("Thiết bị");
+  }
+  if (typeof raw.startDate !== "string" || !raw.startDate.trim()) {
+    missing.push("Ngày bắt đầu");
+  }
+  if (typeof raw.endDate !== "string" || !raw.endDate.trim()) {
+    missing.push("Ngày kết thúc");
+  }
+
+  if (missing.length > 0) {
+    throw new AppError("ERR-USR-005", missing, 400);
+  }
+
+  const itemId = Number(raw.itemId);
+  if (!Number.isSafeInteger(itemId) || itemId < 1) {
+    throw new AppError("ERR-USR-005", ["Thiết bị"], 400);
+  }
+
+  const startParsed = calendarDateSchema.safeParse(raw.startDate);
+  const endParsed = calendarDateSchema.safeParse(raw.endDate);
+  if (!startParsed.success || !endParsed.success) {
+    throw new AppError("ERR-USR-003");
+  }
+
+  if (startParsed.data < todayUtc) {
+    throw new AppError("ERR-USR-002");
+  }
+
+  if (endParsed.data < startParsed.data) {
+    throw new AppError("ERR-USR-003");
+  }
+
+  return {
+    itemId,
+    startDate: startParsed.data,
+    endDate: endParsed.data,
+  };
+}
+
+/**
+ * Tính snapshot tiền thuê theo bậc giá phù hợp và tiền cọc theo % giá trị thay thế.
+ */
+export function resolveBookingPricing(params: {
+  days: number;
+  rateTiers: readonly PricingRateTier[];
+  replacementValueVnd: number;
+  depositPolicyPercent: number | null;
+  depositCapPercent: number;
+}): BookingPricingSummary | null {
+  const {
+    days,
+    rateTiers,
+    replacementValueVnd,
+    depositPolicyPercent,
+    depositCapPercent,
+  } = params;
+
+  if (!Number.isSafeInteger(days) || days < 1) {
+    return null;
+  }
+
+  const matchingTier = rateTiers.find(
+    (tier) =>
+      days >= tier.minDays && (tier.maxDays === null || days <= tier.maxDays),
+  );
+  if (!matchingTier) {
+    return null;
+  }
+
+  const totalVnd = matchingTier.pricePerDayVnd * days;
+  const effectiveDepositPercent =
+    depositPolicyPercent === null
+      ? 0
+      : Math.min(Math.max(depositPolicyPercent, 0), depositCapPercent);
+  const depositVnd = Math.round(
+    (replacementValueVnd * effectiveDepositPercent) / 100,
+  );
+
+  return {
+    days,
+    pricePerDayVnd: matchingTier.pricePerDayVnd,
+    totalVnd,
+    depositPercent: effectiveDepositPercent,
+    depositVnd,
+  };
+}
