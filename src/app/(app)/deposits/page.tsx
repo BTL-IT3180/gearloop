@@ -1,6 +1,7 @@
 import type { LedgerEntryType } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
+import { formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { listUserDepositHistory } from "@/server/services/deposit-history.service";
@@ -20,18 +21,14 @@ const formatTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
-function formatVnd(amount: number) {
-  return `${amount.toLocaleString("vi-VN")} ₫`;
-}
-
 export default async function DepositsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "OWNER" && user.role !== "RENTER") {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
+      <div className="page-width py-10">
         <Card>
-          <CardContent className="py-8 text-center text-sm text-red-700">
+          <CardContent className="py-8 text-center text-sm text-[var(--color-status-error)]">
             {errorMessage("ERR-USR-008")}
           </CardContent>
         </Card>
@@ -42,8 +39,8 @@ export default async function DepositsPage() {
   const bookings = await listUserDepositHistory(user);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-      <h1 className="text-2xl font-bold text-slate-900">Tiền cọc</h1>
+    <div className="page-width space-y-6 py-8">
+      <h1 className="text-2xl font-bold text-[var(--color-text-main)]">Tiền cọc</h1>
       {bookings.length === 0 ? (
         <EmptyState
           title="Chưa có lượt thuê"
@@ -56,11 +53,11 @@ export default async function DepositsPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <CardTitle>{itemTitle}</CardTitle>
-                  <p className="text-sm text-slate-600">Lượt thuê #{bookingId}</p>
+                  <p className="text-sm text-[var(--color-text-muted)]">Lượt thuê #{bookingId}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-slate-600">Cọc còn giữ</p>
-                  <p className="text-lg font-semibold tabular-nums text-slate-900">
+                  <p className="text-sm text-[var(--color-text-muted)]">Cọc còn giữ</p>
+                  <p className="text-lg font-semibold tabular-nums text-[var(--color-text-main)]">
                     {formatVnd(balanceVnd)}
                   </p>
                 </div>
@@ -68,28 +65,28 @@ export default async function DepositsPage() {
             </CardHeader>
             <CardContent>
               {entries.length === 0 ? (
-                <p className="text-sm text-slate-600">Chưa có giao dịch cọc.</p>
+                <p className="text-sm text-[var(--color-text-muted)]">Chưa có giao dịch cọc.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table
                     aria-label={`Lịch sử cọc của lượt thuê #${bookingId}`}
                     className="w-full min-w-80 text-sm"
                   >
-                    <thead className="border-b border-slate-200 text-left text-slate-600">
+                    <thead className="border-b border-[var(--color-border-subtle)] text-left text-[var(--color-text-muted)]">
                       <tr>
                         <th scope="col" className="py-2 pr-4 font-medium">Giao dịch</th>
                         <th scope="col" className="py-2 pr-4 font-medium">Thời điểm</th>
                         <th scope="col" className="py-2 text-right font-medium">Số tiền</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[var(--color-border-subtle)]">
                       {entries.map(({ id, type, amountVnd, createdAt }) => (
                         <tr key={id}>
-                          <td className="py-3 pr-4 font-medium text-slate-900">{labels[type]}</td>
-                          <td className="whitespace-nowrap py-3 pr-4 text-slate-600">
+                          <td className="py-3 pr-4 font-medium text-[var(--color-text-main)]">{labels[type]}</td>
+                          <td className="whitespace-nowrap py-3 pr-4 text-[var(--color-text-muted)]">
                             <time dateTime={createdAt.toISOString()}>{formatTime.format(createdAt)}</time>
                           </td>
-                          <td className="whitespace-nowrap py-3 text-right tabular-nums text-slate-900">
+                          <td className="whitespace-nowrap py-3 text-right tabular-nums text-[var(--color-text-main)]">
                             {formatVnd(amountVnd)}
                           </td>
                         </tr>
