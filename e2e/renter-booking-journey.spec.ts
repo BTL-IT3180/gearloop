@@ -70,8 +70,8 @@ for (const viewport of [
     await expect(endInput).toHaveAttribute("min", startDate);
     await endInput.fill(endDate);
     await expect(page.getByText("Ước tính tiền thuê (2 ngày)")).toBeVisible();
-    const { promise: requestGate, resolve: releaseRequest } =
-      Promise.withResolvers<void>();
+    let releaseRequest!: () => void;
+    const requestGate = new Promise<void>((resolve) => { releaseRequest = resolve; });
     await page.route("**/api/bookings", async (route) => {
       await requestGate;
       await route.fulfill({

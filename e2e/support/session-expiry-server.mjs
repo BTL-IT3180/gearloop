@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
+import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import next from "next";
 
 if (!process.send) throw new Error("Start this server through the session-expiry test");
@@ -17,11 +20,23 @@ process.env.AUTH_URL = baseURL;
 process.env.AUTH_TRUST_HOST = "true";
 process.env.AUTH_SECRET = randomUUID() + randomUUID();
 
+// A second Next dev server must not clean or rewrite the main server's .next
+// manifests, tsconfig.json or next-env.d.ts while other journeys are running.
+const dir = await mkdtemp(join(tmpdir(), "gearloop-expiry-"));
+process.once("SIGTERM", async () => {
+  await rm(dir, { recursive: true, force: true });
+  process.exit(0);
+});
+for (const input of ["src", "public", "package.json", "tsconfig.json", "next.config.ts", "postcss.config.mjs"]) {
+  await cp(resolve(input), join(dir, input), { recursive: true });
+}
+await symlink(resolve("node_modules"), join(dir, "node_modules"), "junction");
+
 const app = next({
   dev: true,
   hostname: loopback,
   port,
-  conf: { distDir: ".next/session-expiry" },
+  dir,
   quiet: true,
 });
 await app.prepare();
