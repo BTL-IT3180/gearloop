@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { bookingRepository } from "../src/server/repositories/booking.repository";
 import {
   approveBookingRequest,
   cancelBookingBeforePickup,
@@ -265,13 +266,60 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
       { db, todayUtc: TODAY },
     );
 
-    const results = await Promise.allSettled([
-      approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db }),
-      cancelBookingBeforePickup({ id: renterId, role: "RENTER" }, created.id, {}, { db }),
-    ]);
+    // Đồng bộ để cả hai transaction Serializable cùng đọc xong snapshot DEPOSIT_HELD trước khi UPDATE.
+    const originalFind = bookingRepository.findBookingForDecision.bind(bookingRepository);
+    let snapshotReads = 0;
+    let releaseBarrier!: () => void;
+    const bothReadSnapshot = new Promise<void>((resolve) => {
+      releaseBarrier = resolve;
+    });
 
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+    const spy = vi
+      .spyOn(bookingRepository, "findBookingForDecision")
+      .mockImplementation(async (tx, bookingId) => {
+        const record = await originalFind(tx, bookingId);
+        snapshotReads += 1;
+        if (snapshotReads === 2) {
+          releaseBarrier();
+        }
+        await bothReadSnapshot;
+        return record;
+      });
+
+    let results: PromiseSettledResult<unknown>[];
+    try {
+      results = await Promise.allSettled([
+        approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db }),
+        cancelBookingBeforePickup({ id: renterId, role: "RENTER" }, created.id, {}, { db }),
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toBeInstanceOf(AppError);
+    expect((rejected[0].reason as AppError).code).toBe("ERR-SYS-002");
+    expect((rejected[0].reason as AppError).status).toBe(409);
+
+    const persisted = await db.booking.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { ledgerEntries: true, calendarDays: true },
+    });
+    const voidEntries = persisted.ledgerEntries.filter((e) => e.type === "VOID");
+
+    if (persisted.status === "APPROVED") {
+      expect(voidEntries).toHaveLength(0);
+      expect(persisted.calendarDays).toHaveLength(1);
+      expect(persisted.calendarDays[0]?.kind).toBe("BOOKED");
+    } else {
+      expect(persisted.status).toBe("CANCELLED");
+      expect(voidEntries).toHaveLength(1);
+      expect(voidEntries[0]?.amountVnd).toBe(9_000_000);
+      expect(persisted.calendarDays).toHaveLength(0);
+    }
   });
 });
 
