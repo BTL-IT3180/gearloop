@@ -1,7 +1,6 @@
 import {
   Prisma,
   type BookingStatus,
-  type LedgerEntryType,
   type PrismaClient,
   type Role,
 } from "@prisma/client";
@@ -15,6 +14,7 @@ import {
 } from "../../lib/validation/booking";
 import { DEPOSIT_MAX_PERCENT } from "../../lib/validation/item";
 import { requireOwnership, requireRole } from "../../lib/rbac";
+import { summarizeDeposit } from "../../features/deposits/rules";
 import { prisma } from "../db/client";
 import { AppError } from "../errors";
 import {
@@ -22,6 +22,7 @@ import {
   type BookingDetailRecord,
 } from "../repositories/booking.repository";
 import { emitNotification } from "./notification.service";
+import { appendDepositEntry } from "./deposit-ledger.service";
 
 export type BookingActor = {
   id: number;
@@ -99,21 +100,6 @@ function formatBookingView(record: BookingDetailRecord): BookingView {
     voidedDepositVnd,
     createdAt: record.createdAt.toISOString(),
   };
-}
-
-function remainingHeldDeposit(
-  entries: readonly { type: LedgerEntryType; amountVnd: number }[],
-): number {
-  let held = 0;
-  let outflow = 0;
-  for (const entry of entries) {
-    if (entry.type === "DEPOSIT_HELD") {
-      held += entry.amountVnd;
-    } else {
-      outflow += entry.amountVnd;
-    }
-  }
-  return Math.max(0, held - outflow);
 }
 
 function resolveDepositCap(rawValue: string | undefined): number {
@@ -237,8 +223,9 @@ export async function createBookingRequest(
         }
 
         if (pricing.depositVnd > 0) {
-          await bookingRepository.createDepositHold(tx, {
+          await appendDepositEntry(tx, {
             bookingId: created.id,
+            type: "DEPOSIT_HELD",
             amountVnd: pricing.depositVnd,
             eventKey: `booking:${created.id}:hold`,
             reason: "Giữ cọc khi tạo yêu cầu thuê",
@@ -473,10 +460,11 @@ export async function rejectBookingRequest(
             bookingId: booking.id,
           });
 
-        const remainingDeposit = remainingHeldDeposit(booking.ledgerEntries);
+        const remainingDeposit = summarizeDeposit(booking.ledgerEntries).balanceVnd;
         if (remainingDeposit > 0) {
-          await bookingRepository.createDepositVoid(tx, {
+          await appendDepositEntry(tx, {
             bookingId: booking.id,
+            type: "VOID",
             amountVnd: remainingDeposit,
             eventKey: `booking:${booking.id}:reject:void`,
             reason: "Hoàn cọc do chủ thiết bị từ chối yêu cầu thuê",
@@ -596,10 +584,11 @@ export async function cancelBookingBeforePickup(
             bookingId: booking.id,
           });
 
-        const remainingDeposit = remainingHeldDeposit(booking.ledgerEntries);
+        const remainingDeposit = summarizeDeposit(booking.ledgerEntries).balanceVnd;
         if (remainingDeposit > 0) {
-          await bookingRepository.createDepositVoid(tx, {
+          await appendDepositEntry(tx, {
             bookingId: booking.id,
+            type: "VOID",
             amountVnd: remainingDeposit,
             eventKey: `booking:${booking.id}:cancel:void`,
             reason:

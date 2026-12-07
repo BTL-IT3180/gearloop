@@ -156,50 +156,6 @@ export const bookingRepository = {
     return result.count;
   },
 
-  async createDepositHold(
-    tx: Prisma.TransactionClient,
-    data: {
-      bookingId: number;
-      amountVnd: number;
-      eventKey: string;
-      reason: string;
-      createdById: number;
-    },
-  ) {
-    return tx.depositLedger.create({
-      data: {
-        bookingId: data.bookingId,
-        type: "DEPOSIT_HELD",
-        amountVnd: data.amountVnd,
-        eventKey: data.eventKey,
-        reason: data.reason,
-        createdById: data.createdById,
-      },
-    });
-  },
-
-  async createDepositVoid(
-    tx: Prisma.TransactionClient,
-    data: {
-      bookingId: number;
-      amountVnd: number;
-      eventKey: string;
-      reason: string;
-      createdById: number;
-    },
-  ) {
-    return tx.depositLedger.create({
-      data: {
-        bookingId: data.bookingId,
-        type: "VOID",
-        amountVnd: data.amountVnd,
-        eventKey: data.eventKey,
-        reason: data.reason,
-        createdById: data.createdById,
-      },
-    });
-  },
-
   async transitionBookingStatus(
     tx: Prisma.TransactionClient,
     params: {
