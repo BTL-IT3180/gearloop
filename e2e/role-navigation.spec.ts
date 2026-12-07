@@ -17,6 +17,11 @@ const accounts = [
         path: "/notifications",
         heading: "Trung tâm thông báo",
       },
+      {
+        label: "Tiền cọc",
+        path: "/deposits",
+        heading: "Tiền cọc",
+      },
     ],
     upcoming: ["Khiếu nại"],
   },
@@ -31,6 +36,7 @@ const accounts = [
         heading: "Thiết bị của tôi",
       },
       { label: "Yêu cầu thuê", path: "/requests", heading: "Yêu cầu thuê" },
+      { label: "Tiền cọc", path: "/deposits", heading: "Tiền cọc" },
       {
         label: "+ Đăng tin mới",
         path: "/items/new",
