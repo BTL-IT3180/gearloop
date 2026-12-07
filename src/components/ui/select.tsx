@@ -41,11 +41,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="text-xs font-semibold text-slate-700 select-none flex items-center gap-1"
+            className="text-xs font-semibold text-[var(--color-text-main)] select-none flex items-center gap-1"
           >
             <span id={`${selectId}-label`}>{label}</span>
             {required && (
-              <span aria-hidden="true" className="text-red-500 font-bold">
+              <span aria-hidden="true" className="text-[var(--color-status-error)] font-bold">
                 *
               </span>
             )}
@@ -61,10 +61,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-invalid={Boolean(error)}
             aria-labelledby={label ? `${selectId}-label` : undefined}
             aria-describedby={errorId ?? helperId}
-            className={`h-11 w-full appearance-none rounded-md border bg-white px-3 pr-8 text-sm text-slate-900 transition-colors shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-offset-1 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed ${
+            className={`h-11 w-full appearance-none rounded-lg border bg-[var(--color-bg-surface)] px-3 pr-8 text-sm text-[var(--color-text-main)] transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-1 disabled:bg-[var(--color-bg-base)] disabled:text-[var(--color-text-muted)] disabled:cursor-not-allowed ${
               error
-                ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                : "border-slate-300 focus:border-amber-600 focus:ring-amber-500"
+                ? "border-[var(--color-status-error)] focus:ring-[var(--color-status-error)]"
+                : "border-[var(--color-border-control)] focus:border-[var(--color-status-warning)] focus:ring-[var(--color-status-warning)]"
             } ${className}`}
             {...props}
           >
@@ -80,13 +80,14 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                 ))
               : children}
           </select>
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-500">
+          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-[var(--color-text-muted)]">
             <svg
               className="h-4 w-4"
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -99,11 +100,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         </div>
 
         {error ? (
-          <p id={errorId} className="text-xs text-red-600 font-medium">
+          <p id={errorId} className="text-xs text-[var(--color-status-error)] font-medium">
             {error}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-xs text-slate-500">
+          <p id={helperId} className="text-xs text-[var(--color-text-muted)]">
             {helperText}
           </p>
         ) : null}

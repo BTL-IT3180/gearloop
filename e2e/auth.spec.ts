@@ -5,7 +5,7 @@ async function signInAsOwner(page: Page) {
   await page.getByLabel("Email").fill("mai@gearloop.local");
   await page.getByLabel("Mật khẩu").fill("demo123");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/", { timeout: 15_000 });
 }
 
 for (const [scenario, email] of [

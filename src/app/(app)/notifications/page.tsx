@@ -25,11 +25,12 @@ export default async function NotificationsPage({
   });
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="page-width max-w-5xl py-8 sm:py-10">
       <NotificationCenter
         initialItems={items}
         initialUnreadCount={unreadCount}
         initialSelectedId={parsedSelected}
+        userRole={user.role}
       />
     </div>
   );

@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Ảnh demo trỏ tới picsum.photos — cho phép tối ưu ảnh từ domain này.
+  // Ảnh tin đăng hỗ trợ URL ngoài bất kỳ do Owner nhập (US-002); tắt image optimizer để tránh lỗi host và SSRF proxy.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "picsum.photos" }],
+    unoptimized: true,
   },
 };
 

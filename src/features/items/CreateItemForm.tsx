@@ -147,14 +147,14 @@ export function CreateItemForm({
   return (
     <Card className="mx-auto max-w-3xl">
       <CardHeader>
-        <CardTitle>Đăng tin cho thuê thiết bị</CardTitle>
-        <p className="text-sm text-slate-600">
+        <CardTitle>Thông tin đăng thuê</CardTitle>
+        <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
           Điền đầy đủ thông tin thiết bị, mức giá, tỷ lệ cọc (20%–50%) và các
           khung ngày rảnh để người thuê đặt lịch.
         </p>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               id="title"
@@ -181,10 +181,10 @@ export function CreateItemForm({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="description"
-              className="text-sm font-medium text-slate-800"
+              className="text-xs font-semibold text-[var(--color-text-main)]"
             >
               Mô tả &amp; tình trạng thiết bị{" "}
-              <span className="text-red-600">*</span>
+              <span aria-hidden="true" className="text-red-600">*</span>
             </label>
             <textarea
               id="description"
@@ -194,7 +194,7 @@ export function CreateItemForm({
               placeholder="Mô tả chi tiết thiết bị, phụ kiện đi kèm và tình trạng hiện tại..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+              className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
             />
           </div>
 
@@ -240,11 +240,15 @@ export function CreateItemForm({
             />
           </div>
 
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-800">
+          <div
+            role="group"
+            aria-labelledby="photo-urls-label"
+            className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6"
+          >
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <span id="photo-urls-label" className="text-sm font-semibold text-[var(--color-text-main)]">
                 Ảnh thực tế (URL, tối thiểu 1 ảnh){" "}
-                <span className="text-red-600">*</span>
+                <span aria-hidden="true" className="text-red-600">*</span>
               </span>
               <Button
                 type="button"
@@ -253,12 +257,12 @@ export function CreateItemForm({
                 onClick={handleAddPhoto}
                 disabled={photoUrls.length >= 10}
               >
-                + Thêm URL ảnh
+                Thêm URL ảnh
               </Button>
             </div>
             <div className="space-y-2">
               {photoUrls.map((url, index) => (
-                <div key={index} className="flex gap-2">
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <Input
                     aria-label={`URL ảnh ${index + 1}`}
                     placeholder="https://... hoặc /images/camera.jpg"
@@ -271,6 +275,7 @@ export function CreateItemForm({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className="mt-1 shrink-0 text-red-700"
                       onClick={() => handleRemovePhoto(index)}
                     >
                       Xóa
@@ -281,10 +286,14 @@ export function CreateItemForm({
             </div>
           </div>
 
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-800">
-                Khung ngày rảnh <span className="text-red-600">*</span>
+          <div
+            role="group"
+            aria-labelledby="availability-ranges-label"
+            className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6"
+          >
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <span id="availability-ranges-label" className="text-sm font-semibold text-[var(--color-text-main)]">
+                Khung ngày rảnh <span aria-hidden="true" className="text-red-600">*</span>
               </span>
               <Button
                 type="button"
@@ -292,14 +301,14 @@ export function CreateItemForm({
                 size="sm"
                 onClick={handleAddRange}
               >
-                + Thêm khung ngày
+                Thêm khung ngày
               </Button>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {availabilityRanges.map((range, index) => (
                 <div
                   key={index}
-                  className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]"
+                  className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
                   <Input
                     type="date"
@@ -324,6 +333,7 @@ export function CreateItemForm({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      className="mb-1 shrink-0 text-red-700"
                       onClick={() => handleRemoveRange(index)}
                     >
                       Xóa
@@ -337,21 +347,22 @@ export function CreateItemForm({
           {errorMessage && (
             <p
               role="alert"
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
             >
               {errorMessage}
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex flex-col gap-3 border-t border-[var(--color-border-subtle)] pt-6 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               onClick={() => router.push("/my-items")}
             >
               Hủy
             </Button>
-            <Button type="submit" isLoading={submitting}>
+            <Button type="submit" className="w-full sm:w-auto" isLoading={submitting}>
               {submitting ? "Đang đăng tin..." : "Xuất bản tin"}
             </Button>
           </div>

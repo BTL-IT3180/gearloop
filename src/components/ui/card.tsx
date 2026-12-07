@@ -7,7 +7,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     return (
       <div
         ref={ref}
-        className={`rounded-md border border-slate-200 bg-white text-slate-900  ${className}`}
+        className={`rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] text-[var(--color-text-main)] ${className}`}
         {...props}
       >
         {children}
@@ -33,7 +33,7 @@ export const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadi
     return (
       <h3
         ref={ref}
-        className={`font-semibold text-lg leading-tight tracking-tight text-slate-900 ${className}`}
+        className={`font-semibold text-lg leading-tight tracking-tight text-[var(--color-text-main)] ${className}`}
         {...props}
       >
         {children}
@@ -48,7 +48,7 @@ export const CardDescription = forwardRef<
   HTMLAttributes<HTMLParagraphElement>
 >(({ className = "", children, ...props }, ref) => {
   return (
-    <p ref={ref} className={`text-sm text-slate-500 leading-normal ${className}`} {...props}>
+    <p ref={ref} className={`text-sm text-[var(--color-text-muted)] leading-normal ${className}`} {...props}>
       {children}
     </p>
   );
@@ -71,7 +71,7 @@ export const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEleme
     return (
       <div
         ref={ref}
-        className={`p-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 ${className}`}
+        className={`p-5 pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between gap-3 ${className}`}
         {...props}
       >
         {children}

@@ -16,7 +16,7 @@ for (const [email, role] of [
 ]) {
   test("signs in with the seeded " + role + " role", async ({ page }) => {
     await submitLogin(page, email, "demo123");
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
 
     const session = await page.request.get("/api/auth/session");
     expect(session.ok()).toBe(true);

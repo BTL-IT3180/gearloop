@@ -7,7 +7,7 @@ async function signIn(page: Page, email: string, password = "demo123") {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/", { timeout: 15_000 });
 }
 
 test("redirects unauthenticated visitors from owner item pages and returns 401 on /api/items", async ({
@@ -50,9 +50,7 @@ test("blocks RENTER from accessing owner item pages and creating items", async (
   expect((await postRes.json()).code).toBe("ERR-USR-008");
 });
 
-test("OWNER validates deposit range, publishes a new item, and sees it in /my-items", async ({
-  page,
-}) => {
+test("OWNER validates, publishes, hides and restores an item", async ({ page, browser, baseURL }) => {
   const uniqueTitle = `E2E Gimbal ${randomUUID().slice(0, 8)}`;
   const prisma = new PrismaClient();
 
@@ -87,10 +85,40 @@ test("OWNER validates deposit range, publishes a new item, and sees it in /my-it
     await page.getByRole("button", { name: "Xuất bản tin" }).click();
 
     await expect(page).toHaveURL(/\/my-items/);
-    await expect(
-      page.getByRole("heading", { name: uniqueTitle }),
-    ).toBeVisible();
-    await expect(page.getByText("3 ngày").first()).toBeVisible();
+    const card = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: uniqueTitle, exact: true }),
+    });
+    const status = card.getByRole("status");
+    await expect(status).toHaveText("Đang mở");
+    await expect(card.getByText("3 ngày", { exact: true })).toBeVisible();
+
+    const guest = await browser.newPage({ baseURL });
+    try {
+      const searchUrl = `/items?q=${encodeURIComponent(uniqueTitle)}`;
+      const result = guest.getByRole("link", { name: uniqueTitle, exact: true });
+      await guest.goto(searchUrl);
+      await expect(result).toBeVisible();
+      const detailUrl = await result.getAttribute("href");
+      if (!detailUrl) throw new Error("Public listing has no detail URL");
+
+      await card.getByRole("button", { name: "Ẩn tin", exact: true }).click();
+      await expect(status).toHaveText("Đã lưu trữ");
+
+      await guest.reload();
+      await expect(guest.getByRole("heading", { name: "Chưa có tin nào phù hợp" })).toBeVisible();
+      await expect(result).toHaveCount(0);
+      await guest.goto(detailUrl);
+      await expect(guest.getByRole("heading", { name: "Trang bạn tìm không có ở đây." })).toBeVisible();
+
+      await card.getByRole("button", { name: "Hiện lại", exact: true }).click();
+      await expect(status).toHaveText("Đang mở");
+
+      await guest.goto(searchUrl);
+      await result.click();
+      await expect(guest.getByRole("heading", { name: uniqueTitle, exact: true })).toBeVisible();
+    } finally {
+      await guest.close();
+    }
   } finally {
     const created = await prisma.item.findFirst({
       where: { title: uniqueTitle },

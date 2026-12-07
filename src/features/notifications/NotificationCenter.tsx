@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { BookingStatus } from "@prisma/client";
+import type { BookingStatus, Role } from "@prisma/client";
+import { bookingListAnchor } from "@/lib/booking-anchors";
 import type { NotificationView } from "@/lib/notifications";
 import {
   Badge,
@@ -60,10 +61,12 @@ export function NotificationCenter({
   initialItems,
   initialUnreadCount,
   initialSelectedId,
+  userRole,
 }: {
   readonly initialItems: NotificationView[];
   readonly initialUnreadCount: number;
   readonly initialSelectedId: number | null;
+  readonly userRole: Role;
 }) {
   const [items, setItems] = useState<NotificationView[]>(initialItems);
   const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount);
@@ -78,6 +81,8 @@ export function NotificationCenter({
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
   const selected =
     items.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+  const bookingListPath =
+    userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
 
   async function markRead(item: NotificationView) {
     setSelectedId(item.id);
@@ -129,22 +134,24 @@ export function NotificationCenter({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--color-navy)]">
             Trung tâm thông báo
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
             Cập nhật trạng thái thực tế của các lượt thuê, khoản cọc và khiếu
             nại liên quan đến tài khoản của bạn.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
           <Button
             type="button"
             size="sm"
             variant={filter === "all" ? "primary" : "secondary"}
+            className="min-h-10 w-full sm:w-auto"
+            aria-pressed={filter === "all"}
             onClick={() => setFilter("all")}
           >
             Tất cả ({items.length})
@@ -153,6 +160,8 @@ export function NotificationCenter({
             type="button"
             size="sm"
             variant={filter === "unread" ? "primary" : "secondary"}
+            className="min-h-10 w-full sm:w-auto"
+            aria-pressed={filter === "unread"}
             onClick={() => setFilter("unread")}
           >
             Chưa đọc ({unreadCount})
@@ -162,6 +171,7 @@ export function NotificationCenter({
               type="button"
               size="sm"
               variant="ghost"
+              className="min-h-10 w-full sm:w-auto"
               isLoading={markingAll}
               onClick={() => void handleMarkAllRead()}
             >
@@ -185,36 +195,37 @@ export function NotificationCenter({
           }
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <div className="space-y-3">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <div className="min-w-0 space-y-3">
             {visibleItems.map((item) => {
               const isSelected = selected?.id === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => void markRead(item)}
-                  className={`w-full rounded-lg border p-4 text-left transition-colors ${
+                  className={`w-full rounded-lg border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${
                     isSelected
-                      ? "border-emerald-700 bg-emerald-50/40"
+                      ? "border-[#a9c5b6] bg-[#edf4ef]"
                       : item.isRead
-                        ? "border-slate-200 bg-white hover:border-slate-300"
-                        : "border-amber-300 bg-amber-50/40 hover:border-amber-400"
+                        ? "border-[var(--color-border-subtle)] bg-white hover:border-[#bbc8cc]"
+                        : "border-amber-300 bg-amber-50/60 hover:border-amber-400"
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-2">
                       {!item.isRead && (
                         <span
-                          className="inline-block h-2 w-2 rounded-full bg-amber-500"
+                          className="mt-2 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500"
                           aria-label="Chưa đọc"
                         />
                       )}
-                      <span className="font-semibold text-slate-900">
+                      <span className="break-words font-semibold text-[var(--color-navy)]">
                         {item.title}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="default" size="sm">
                         {item.code}
                       </Badge>
@@ -230,8 +241,10 @@ export function NotificationCenter({
                       )}
                     </div>
                   </div>
-                  <p className="mt-2 text-sm text-slate-700">{item.message}</p>
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-3 text-sm leading-6 text-[var(--color-text-main)]">
+                    {item.message}
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
                     {formatDateTime(item.createdAt)}
                     {item.isRead ? " · Đã đọc" : " · Chưa đọc"}
                   </p>
@@ -241,26 +254,31 @@ export function NotificationCenter({
           </div>
 
           {selected && (
-            <Card className="h-fit">
+            <Card className="h-fit min-w-0 lg:sticky lg:top-6">
               <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>{selected.title}</CardTitle>
-                  <Badge variant={selected.isRead ? "default" : "warning"}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <CardTitle className="min-w-0 break-words">
+                    {selected.title}
+                  </CardTitle>
+                  <Badge
+                    variant={selected.isRead ? "default" : "warning"}
+                    className="w-fit shrink-0"
+                  >
                     {selected.isRead ? "Đã đọc" : "Chưa đọc"}
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs leading-5 text-[var(--color-text-muted)]">
                   Mã sự kiện: {selected.code} ·{" "}
                   {formatDateTime(selected.createdAt)}
                 </p>
               </CardHeader>
-              <CardContent className="space-y-4 text-sm text-slate-700">
+              <CardContent className="space-y-4 text-sm leading-6 text-[var(--color-text-main)]">
                 <p>{selected.message}</p>
 
                 {selected.bookingSummary && (
-                  <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-4 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">
+                  <div className="space-y-3 rounded-lg bg-[var(--color-bg-base)] p-4 text-xs">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <span className="font-semibold text-[var(--color-navy)]">
                         Chi tiết lượt thuê #{selected.bookingSummary.id}
                       </span>
                       <Badge
@@ -268,58 +286,67 @@ export function NotificationCenter({
                           selected.bookingSummary.status,
                         )}
                         size="sm"
+                        className="w-fit"
                       >
                         {selected.bookingSummary.statusLabel}
                       </Badge>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-slate-600">
+                    <div className="grid gap-3 pt-1 leading-5 text-[var(--color-text-muted)] sm:grid-cols-2">
                       <div>
                         Thiết bị:{" "}
-                        <strong className="text-slate-900">
+                        <strong className="font-medium text-[var(--color-navy)]">
                           {selected.bookingSummary.itemTitle}
                         </strong>
                       </div>
                       <div>
                         Người thuê:{" "}
-                        <strong className="text-slate-900">
+                        <strong className="font-medium text-[var(--color-navy)]">
                           {selected.bookingSummary.renterName}
                         </strong>
                       </div>
                       <div>
                         Khung ngày:{" "}
-                        <strong className="text-slate-900">
+                        <strong className="font-medium text-[var(--color-navy)]">
                           {formatDate(selected.bookingSummary.startDate)} –{" "}
                           {formatDate(selected.bookingSummary.endDate)}
                         </strong>
                       </div>
                       <div>
                         Tổng thuê:{" "}
-                        <strong className="text-slate-900">
+                        <strong className="font-medium text-[var(--color-navy)] tabular-nums">
                           {formatVnd(selected.bookingSummary.totalVnd)}
                         </strong>
                       </div>
                       <div>
                         Tiền cọc:{" "}
-                        <strong className="text-slate-900">
+                        <strong className="font-medium text-[var(--color-navy)] tabular-nums">
                           {formatVnd(selected.bookingSummary.depositVnd)}
                         </strong>
                       </div>
                     </div>
 
                     {selected.code === "NTF-001" && !selected.isActionable && (
-                      <p className="pt-2 text-xs font-medium text-red-700">
+                      <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs font-medium leading-5 text-red-700">
                         Yêu cầu thuê này không còn ở trạng thái chờ duyệt nên
                         không mở thao tác duyệt/từ chối.
                       </p>
                     )}
                   </div>
                 )}
+                {bookingListPath && selected.bookingSummary && (
+                  <a
+                    href={`${bookingListPath}#${bookingListAnchor(selected.bookingSummary.id)}`}
+                    className="inline-flex min-h-10 items-center font-semibold text-[var(--color-green)] underline underline-offset-4"
+                  >
+                    Xem đơn thuê #{selected.bookingSummary.id}
+                  </a>
+                )}
 
                 {!selected.bookingSummary && selected.itemSummary && (
-                  <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <div className="rounded-lg bg-[var(--color-bg-base)] p-4 text-xs leading-5">
                     <p>
                       Thiết bị:{" "}
-                      <strong className="text-slate-900">
+                      <strong className="font-medium text-[var(--color-navy)]">
                         {selected.itemSummary.title}
                       </strong>{" "}
                       ({selected.itemSummary.statusLabel})
@@ -327,7 +354,7 @@ export function NotificationCenter({
                     {selected.code === "NTF-013" && (
                       <Link
                         href="/my-items"
-                        className="mt-2 inline-block font-medium text-emerald-800 underline"
+                        className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
                       >
                         Mở danh sách thiết bị của tôi
                       </Link>

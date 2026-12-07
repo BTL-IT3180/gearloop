@@ -12,15 +12,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--color-brand-primary)] text-[#192c37] hover:bg-[var(--color-brand-hover)] active:bg-[#cf7c18] focus-visible:ring-amber-500",
+    "bg-[var(--color-brand-primary)] text-[var(--color-navy)] hover:bg-[var(--color-brand-hover)] active:bg-[var(--color-brand-active)] focus-visible:ring-[var(--color-status-warning)]",
   secondary:
-    "bg-slate-100 text-slate-800 hover:bg-slate-200 active:bg-slate-300 focus-visible:ring-slate-400",
+    "bg-[var(--color-bg-muted)] text-[var(--color-navy-raised)] hover:bg-[var(--color-border-subtle)] active:bg-[var(--color-border-control)] focus-visible:ring-[var(--color-text-muted)]",
   outline:
-    "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-amber-500 shadow-2xs",
+    "border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] text-[var(--color-text-main)] hover:bg-[var(--color-bg-base)] active:bg-[var(--color-bg-muted)] focus-visible:ring-[var(--color-status-warning)]",
   ghost:
-    "text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-visible:ring-slate-400",
+    "text-[var(--color-text-main)] hover:bg-[var(--color-bg-base)] active:bg-[var(--color-bg-muted)] focus-visible:ring-[var(--color-text-muted)]",
   danger:
-    "bg-red-600 text-white hover:bg-red-700 active:bg-red-800 focus-visible:ring-red-500 shadow-xs",
+    "bg-[var(--color-status-error)] text-white hover:bg-[var(--color-danger-hover)] active:bg-[var(--color-danger-active)] focus-visible:ring-[var(--color-focus-danger)]",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -52,7 +52,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={isLoading ? "true" : undefined}
-        className={`inline-flex items-center justify-center ui-button font-semibold rounded-md transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${
+        className={`inline-flex items-center justify-center ui-button font-semibold rounded-lg transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${
           variantStyles[variant]
         } ${sizeStyles[size]} ${fullWidth ? "w-full" : ""} ${className}`}
         {...props}
