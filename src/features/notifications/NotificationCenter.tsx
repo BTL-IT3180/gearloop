@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { BookingStatus } from "@prisma/client";
+import type { BookingStatus, Role } from "@prisma/client";
+import { bookingListAnchor } from "@/lib/booking-anchors";
 import type { NotificationView } from "@/lib/notifications";
 import {
   Badge,
@@ -60,10 +61,12 @@ export function NotificationCenter({
   initialItems,
   initialUnreadCount,
   initialSelectedId,
+  userRole,
 }: {
   readonly initialItems: NotificationView[];
   readonly initialUnreadCount: number;
   readonly initialSelectedId: number | null;
+  readonly userRole: Role;
 }) {
   const [items, setItems] = useState<NotificationView[]>(initialItems);
   const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount);
@@ -78,6 +81,8 @@ export function NotificationCenter({
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
   const selected =
     items.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+  const bookingListPath =
+    userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
 
   async function markRead(item: NotificationView) {
     setSelectedId(item.id);
@@ -327,6 +332,14 @@ export function NotificationCenter({
                       </p>
                     )}
                   </div>
+                )}
+                {bookingListPath && selected.bookingSummary && (
+                  <a
+                    href={`${bookingListPath}#${bookingListAnchor(selected.bookingSummary.id)}`}
+                    className="inline-flex min-h-10 items-center font-semibold text-[var(--color-green)] underline underline-offset-4"
+                  >
+                    Xem đơn thuê #{selected.bookingSummary.id}
+                  </a>
                 )}
 
                 {!selected.bookingSummary && selected.itemSummary && (

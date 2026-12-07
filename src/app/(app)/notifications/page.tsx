@@ -30,6 +30,7 @@ export default async function NotificationsPage({
         initialItems={items}
         initialUnreadCount={unreadCount}
         initialSelectedId={parsedSelected}
+        userRole={user.role}
       />
     </div>
   );

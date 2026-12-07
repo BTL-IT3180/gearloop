@@ -13,6 +13,7 @@ import {
   Input,
 } from "@/components/ui";
 import { formatDayRange, formatVnd } from "@/features/items/format";
+import { bookingListAnchor } from "@/lib/booking-anchors";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import type {
   BookingView,
@@ -136,7 +137,12 @@ export function OwnerBookingList({
           const isBusy = busyId === booking.id;
 
           return (
-            <Card key={booking.id}>
+            <Card
+              key={booking.id}
+              id={bookingListAnchor(booking.id)}
+              tabIndex={-1}
+              className="target:outline-2 target:outline-offset-2 target:outline-[var(--color-status-warning)]"
+            >
               <CardHeader>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">

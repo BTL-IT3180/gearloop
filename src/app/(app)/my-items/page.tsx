@@ -1,28 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-} from "@/components/ui";
+import { Badge, Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
+import { formatVnd } from "@/features/items/format";
+import { OwnerItemVisibilityControls } from "@/features/items/OwnerItemVisibilityControls";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { listOwnerItems } from "@/server/services/item.service";
 
 export const dynamic = "force-dynamic";
 
-const statusLabel: Record<string, { label: string; variant: "success" | "default" | "danger" }> = {
+const statusLabel = {
   ACTIVE: { label: "Đang mở", variant: "success" },
   ARCHIVED: { label: "Đã lưu trữ", variant: "default" },
   SUSPENDED: { label: "Tạm khóa", variant: "danger" },
-};
+} as const;
 
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString("vi-VN")} ₫`;
-}
 const primaryLinkClass =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]";
 
@@ -81,61 +73,63 @@ export default async function MyItemsPage() {
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {items.map((item) => {
-            const status = statusLabel[item.status] ?? {
-              label: item.status,
-              variant: "default" as const,
-            };
+            const status = statusLabel[item.status];
             const basePrice = item.rateTiers[0]?.pricePerDayVnd ?? 0;
             const depositPercent = item.depositPolicy?.percent ?? 0;
 
             return (
-              <Card key={item.id} className="min-w-0">
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-3">
-                    <CardTitle className="leading-snug">{item.title}</CardTitle>
-                    <Badge variant={status.variant} className="shrink-0">
-                      {status.label}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-[var(--color-text-muted)]">{item.category.name}</p>
-                </CardHeader>
-                <CardContent className="space-y-4 text-sm text-[var(--color-text-main)]">
-                  {item.description && (
-                    <p className="line-clamp-2 leading-relaxed text-[var(--color-text-muted)]">
-                      {item.description}
-                    </p>
-                  )}
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--color-border-subtle)] pt-4 text-xs">
-                    <div className="min-w-0">
-                      <dt className="text-[var(--color-text-muted)]">Giá thuê/ngày</dt>
-                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                        {formatVnd(basePrice)}
-                      </dd>
+              <article key={item.id} className="min-w-0">
+                <Card>
+                  <CardHeader>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <CardTitle className="min-w-0 break-words leading-snug">{item.title}</CardTitle>
+                      <Badge role="status" variant={status.variant} className="shrink-0">
+                        {status.label}
+                      </Badge>
                     </div>
-                    <div className="min-w-0">
-                      <dt className="text-[var(--color-text-muted)]">Mức cọc</dt>
-                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                        {depositPercent}%
-                        <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
-                          Giá trị thay thế: {formatVnd(item.replacementValueVnd)}
-                        </span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[var(--color-text-muted)]">Số ảnh</dt>
-                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                        {item.photos.length}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[var(--color-text-muted)]">Lịch đã tạo</dt>
-                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                        {item._count.calendarDays} ngày
-                      </dd>
-                    </div>
-                  </dl>
-                </CardContent>
-              </Card>
+                    <p className="text-xs text-[var(--color-text-muted)]">{item.category.name}</p>
+                  </CardHeader>
+                  <CardContent className="space-y-4 text-sm text-[var(--color-text-main)]">
+                    {item.description && (
+                      <p className="line-clamp-2 leading-relaxed text-[var(--color-text-muted)]">
+                        {item.description}
+                      </p>
+                    )}
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--color-border-subtle)] pt-4 text-xs">
+                      <div className="min-w-0">
+                        <dt className="text-[var(--color-text-muted)]">Giá thuê/ngày</dt>
+                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
+                          {formatVnd(basePrice)}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-[var(--color-text-muted)]">Mức cọc</dt>
+                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
+                          {depositPercent}%
+                          <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
+                            Giá trị thay thế: {formatVnd(item.replacementValueVnd)}
+                          </span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[var(--color-text-muted)]">Số ảnh</dt>
+                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
+                          {item.photos.length}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[var(--color-text-muted)]">Lịch đã tạo</dt>
+                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
+                          {item._count.calendarDays} ngày
+                        </dd>
+                      </div>
+                    </dl>
+                    {item.status !== "SUSPENDED" && (
+                      <OwnerItemVisibilityControls itemId={item.id} status={item.status} />
+                    )}
+                  </CardContent>
+                </Card>
+              </article>
             );
           })}
         </div>
