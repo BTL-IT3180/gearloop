@@ -1,4 +1,4 @@
-/** Storefront tokens for GearLoop E0-F3. CSS custom properties live in globals.css. */
+/** Shared GearLoop presentation tokens. CSS custom properties live in globals.css. */
 export const tokens = {
   colors: {
     brand: {
@@ -24,24 +24,24 @@ export const tokens = {
     },
     status: {
       success: {
-        text: "text-[#28634f]",
-        bg: "bg-[#edf4ef]",
-        border: "border-[#ccdbd1]",
+        text: "text-[var(--color-status-success)]",
+        bg: "bg-[var(--color-status-success-surface)]",
+        border: "border-[var(--color-status-success-border)]",
       },
       warning: {
-        text: "text-amber-800",
-        bg: "bg-amber-50",
-        border: "border-amber-200",
+        text: "text-[var(--color-status-warning)]",
+        bg: "bg-[var(--color-status-warning-surface)]",
+        border: "border-[var(--color-status-warning-border)]",
       },
       danger: {
-        text: "text-red-700",
-        bg: "bg-red-50",
-        border: "border-red-200",
+        text: "text-[var(--color-status-error)]",
+        bg: "bg-[var(--color-status-error-surface)]",
+        border: "border-[var(--color-status-error-border)]",
       },
       info: {
-        text: "text-blue-700",
-        bg: "bg-blue-50",
-        border: "border-blue-200",
+        text: "text-[var(--color-status-info)]",
+        bg: "bg-[var(--color-status-info-surface)]",
+        border: "border-[var(--color-status-info-border)]",
       },
     },
   },
@@ -49,7 +49,7 @@ export const tokens = {
   spacing: { container: "page-width", section: "py-8 sm:py-12" },
   radii: {
     sm: "rounded",
-    md: "rounded-md",
+    md: "rounded-lg",
     lg: "rounded-lg",
     full: "rounded-full",
   },

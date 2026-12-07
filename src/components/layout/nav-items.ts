@@ -30,5 +30,5 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
 export const PUBLIC_NAVIGATION: readonly NavLinkItem[] = [
   { label: "Trang chủ", href: "/" },
   { label: "Khám phá thiết bị", href: "/items" },
-  { label: "Quy trình & Cọc", href: "/#how-it-works" },
+  { label: "Quy trình & Cọc", href: "/#cach-hoat-dong" },
 ] as const;

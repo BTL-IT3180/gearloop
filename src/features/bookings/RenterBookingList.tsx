@@ -112,19 +112,19 @@ export function RenterBookingList({
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`rounded-md border px-4 py-3 text-sm font-medium ${
+          className={`rounded-lg border px-4 py-3 text-sm font-medium ${
             feedback.type === "error"
               ? "border-red-200 bg-red-50 text-red-700"
               : feedback.type === "warning"
                 ? "border-amber-200 bg-amber-50 text-amber-900"
-                : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-[#ccdbd1] bg-[#edf4ef] text-[var(--color-green)]"
           }`}
         >
           {feedback.message}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="space-y-4">
         {bookings.map((booking) => {
           const canCancel =
             booking.status === "REQUESTED" ||
@@ -136,44 +136,47 @@ export function RenterBookingList({
           return (
             <Card key={booking.id}>
               <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <CardTitle className="break-words">
                       <Link
                         href={`/items/${booking.itemId}`}
-                        className="hover:underline"
+                        className="underline-offset-4 hover:text-[var(--color-green)] hover:underline"
                       >
                         {booking.itemTitle}
                       </Link>
                     </CardTitle>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
                       Đơn #{booking.id} · {booking.categoryName} · Chủ thiết bị:{" "}
                       {booking.ownerName}
                     </p>
                   </div>
-                  <Badge variant={statusVariant(booking.status)}>
+                  <Badge
+                    variant={statusVariant(booking.status)}
+                    className="w-fit shrink-0"
+                  >
                     {BOOKING_STATUS_LABELS[booking.status]}
                   </Badge>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-3 text-xs text-slate-600">
-                <div className="grid grid-cols-2 gap-3">
+              <CardContent className="space-y-4 text-sm text-[var(--color-text-muted)]">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     Khung ngày:{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)]">
                       {formatDayRange(booking.startDate, booking.endDate)}
                     </strong>
-                    <span>({booking.days} ngày)</span>
+                    <span className="mt-1 block text-xs">({booking.days} ngày)</span>
                   </div>
                   <div>
                     Tổng tiền thuê (snapshot):{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.totalVnd)}
                     </strong>
                   </div>
                   <div>
                     Tiền cọc (snapshot):{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.depositVnd)}
                     </strong>
                   </div>
@@ -181,7 +184,7 @@ export function RenterBookingList({
                     {booking.voidedDepositVnd > 0
                       ? "Đã hoàn cọc (VOID):"
                       : "Đã ghi sổ HOLD:"}{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(
                         booking.voidedDepositVnd > 0
                           ? booking.voidedDepositVnd
@@ -192,15 +195,16 @@ export function RenterBookingList({
                 </div>
 
                 {canCancel && (
-                  <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-4">
                     {nearStartWarning && (
-                      <p className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
                         Cảnh báo (Q5): Lịch nhận đồ còn ≤ 48 giờ. Bạn vẫn có thể hủy và được hoàn 100% cọc.
                       </p>
                     )}
                     <Button
                       variant="danger"
                       size="sm"
+                      className="min-h-10 w-full sm:w-auto"
                       isLoading={isBusy}
                       onClick={() => handleCancel(booking.id)}
                     >

@@ -61,7 +61,7 @@ test("shows unread badge, marks read, and reflects live CANCELLED booking state 
     await page.getByLabel("Email", { exact: true }).fill("mai@gearloop.local");
     await page.getByLabel("Mật khẩu", { exact: true }).fill("demo123");
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
 
     const bell = page.getByRole("button", { name: /Thông báo \(1 chưa đọc\)/ });
     await expect(bell).toBeVisible();

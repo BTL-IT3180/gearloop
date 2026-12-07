@@ -29,43 +29,25 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           GearLoop
           <span className="brand-loop" aria-hidden="true" />
         </Link>
-        <span className="header-purpose">
-          <Icon name="pin" />
-          Thuê đồ cho
-          <br />
-          <strong>kế hoạch của bạn</strong>
-        </span>
         <form
           className="header-search"
-          action="/#danh-muc"
+          method="get"
+          action="/items"
           role="search"
           key={searchParams.toString()}
         >
-          <label className="sr-only" htmlFor="search-category">
-            Danh mục
-          </label>
-          <select
-            name="category"
-            id="search-category"
-            defaultValue={searchParams.get("category") ?? ""}
-          >
-            <option value="">Tất cả</option>
-            <option value="camera">Máy ảnh</option>
-            <option value="outdoor">Dã ngoại</option>
-            <option value="tools">Dụng cụ</option>
-          </select>
           <label className="sr-only" htmlFor="header-query">
-            Tìm danh mục thiết bị
+            Tìm thiết bị
           </label>
           <input
             id="header-query"
             name="q"
             type="search"
-            maxLength={120}
+            maxLength={100}
             defaultValue={searchParams.get("q") ?? ""}
-            placeholder="Bạn cần gì cho kế hoạch tiếp theo?"
+            placeholder="Tìm thiết bị bạn cần"
           />
-          <button type="submit" aria-label="Tìm danh mục">
+          <button type="submit" aria-label="Tìm thiết bị">
             <Icon name="search" />
           </button>
         </form>
@@ -94,34 +76,13 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           )}
         </div>
         <button
+          type="button"
           className="mobile-menu-button"
           aria-label="Mở menu"
           onClick={() => drawer.current?.showModal()}
         >
           <Icon name="menu" />
         </button>
-      </div>
-      <div className="header-subbar">
-        <nav
-          className="page-width category-navigation"
-          aria-label="Điều hướng chính"
-        >
-          <button
-            className="all-categories"
-            onClick={() => drawer.current?.showModal()}
-          >
-            <Icon name="menu" size={18} />
-            Khám phá
-          </button>
-          <Link href="/?category=camera#danh-muc">Máy ảnh & quay phim</Link>
-          <Link href="/?category=outdoor#danh-muc">Cắm trại & dã ngoại</Link>
-          <Link href="/?category=tools#danh-muc">Dụng cụ & sửa chữa</Link>
-          <Link href="/#cach-hoat-dong">Cách thuê thiết bị</Link>
-          <span className="subbar-note">
-            <Icon name="shield" size={16} />
-            Rõ lịch thuê. Rõ tiền cọc.
-          </span>
-        </nav>
       </div>
       <dialog
         ref={drawer}
@@ -138,11 +99,11 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
               {user ? labels[user.role] : "Khám phá cùng GearLoop"}
             </h2>
           </div>
-          <button aria-label="Đóng menu" onClick={close}>
+          <button type="button" aria-label="Đóng menu" onClick={close}>
             <Icon name="close" />
           </button>
         </div>
-        <nav aria-label="Menu tài khoản" className="drawer-content">
+        <nav aria-label="Điều hướng chính" className="drawer-content">
           <Link href="/" onClick={close}>
             Trang chủ
             <Icon name="arrow" size={16} />
@@ -169,13 +130,9 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
                     <Icon name="arrow" size={16} />
                   </Link>
                 ) : (
-                  <span
-                    className="upcoming-link"
-                    key={item.href}
-                    aria-disabled="true"
-                  >
+                  <span className="upcoming-link" key={item.href}>
                     {item.label}
-                    <small>Sắp có</small>
+                    <small>Coming soon</small>
                   </span>
                 ),
               )}

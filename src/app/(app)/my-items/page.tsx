@@ -23,6 +23,8 @@ const statusLabel: Record<string, { label: string; variant: "success" | "default
 function formatVnd(amount: number): string {
   return `${amount.toLocaleString("vi-VN")} ₫`;
 }
+const primaryLinkClass =
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]";
 
 export default async function MyItemsPage() {
   const user = await getCurrentUser();
@@ -32,10 +34,11 @@ export default async function MyItemsPage() {
 
   if (user.role !== "OWNER") {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <Card>
-          <CardContent className="py-8 text-center">
-            <p className="text-sm font-medium text-red-700">
+      <div className="page-width py-6 md:py-10">
+        <Card className="mx-auto max-w-3xl">
+          <CardContent className="space-y-3 py-8">
+            <h1 className="text-xl font-semibold text-[var(--color-text-main)]">Thiết bị của tôi</h1>
+            <p role="alert" className="text-sm font-medium text-red-700">
               {errorMessage("ERR-USR-008")}
             </p>
           </CardContent>
@@ -47,37 +50,36 @@ export default async function MyItemsPage() {
   const items = await listOwnerItems(user);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Thiết bị của tôi</h1>
-          <p className="text-sm text-slate-600">
+    <div className="page-width py-6 md:py-10">
+      <div className="mx-auto max-w-4xl space-y-4 md:space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--color-text-main)]">
+            Thiết bị của tôi
+          </h1>
+          <p className="text-sm text-[var(--color-text-muted)]">
             Quản lý các tin cho thuê bạn đã đăng lên GearLoop.
           </p>
         </div>
-        <Link
-          href="/items/new"
-          className="inline-flex h-10 items-center justify-center rounded-md bg-emerald-800 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-900"
-        >
-          + Đăng tin mới
-        </Link>
-      </div>
+        {items.length > 0 && (
+          <Link href="/items/new" className={primaryLinkClass}>
+            Đăng tin mới
+          </Link>
+        )}
+      </header>
 
       {items.length === 0 ? (
         <EmptyState
           title="Bạn chưa có thiết bị nào"
           description="Đăng thiết bị đầu tiên kèm giá thuê, mức cọc và khung ngày rảnh để bắt đầu cho thuê."
           action={
-            <Link
-              href="/items/new"
-              className="inline-flex h-10 items-center justify-center rounded-md bg-emerald-800 px-4 text-sm font-medium text-white hover:bg-emerald-900"
-            >
-              + Đăng tin mới
+            <Link href="/items/new" className={primaryLinkClass}>
+              Đăng tin mới
             </Link>
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2">
           {items.map((item) => {
             const status = statusLabel[item.status] ?? {
               label: item.status,
@@ -87,53 +89,58 @@ export default async function MyItemsPage() {
             const depositPercent = item.depositPolicy?.percent ?? 0;
 
             return (
-              <Card key={item.id}>
+              <Card key={item.id} className="min-w-0">
                 <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle>{item.title}</CardTitle>
-                    <Badge variant={status.variant}>{status.label}</Badge>
+                  <div className="flex items-start justify-between gap-3">
+                    <CardTitle className="leading-snug">{item.title}</CardTitle>
+                    <Badge variant={status.variant} className="shrink-0">
+                      {status.label}
+                    </Badge>
                   </div>
-                  <p className="text-xs text-slate-500">{item.category.name}</p>
+                  <p className="text-xs text-[var(--color-text-muted)]">{item.category.name}</p>
                 </CardHeader>
-                <CardContent className="space-y-2 text-sm text-slate-700">
+                <CardContent className="space-y-4 text-sm text-[var(--color-text-main)]">
                   {item.description && (
-                    <p className="line-clamp-2 text-slate-600">
+                    <p className="line-clamp-2 leading-relaxed text-[var(--color-text-muted)]">
                       {item.description}
                     </p>
                   )}
-                  <div className="grid grid-cols-2 gap-2 pt-2 text-xs text-slate-600">
-                    <div>
-                      Giá thuê/ngày:{" "}
-                      <strong className="text-slate-900">
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--color-border-subtle)] pt-4 text-xs">
+                    <div className="min-w-0">
+                      <dt className="text-[var(--color-text-muted)]">Giá thuê/ngày</dt>
+                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
                         {formatVnd(basePrice)}
-                      </strong>
+                      </dd>
                     </div>
-                    <div>
-                      Mức cọc:{" "}
-                      <strong className="text-slate-900">
+                    <div className="min-w-0">
+                      <dt className="text-[var(--color-text-muted)]">Mức cọc</dt>
+                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
                         {depositPercent}%
-                      </strong>{" "}
-                      ({formatVnd(item.replacementValueVnd)})
+                        <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
+                          Giá trị thay thế: {formatVnd(item.replacementValueVnd)}
+                        </span>
+                      </dd>
                     </div>
                     <div>
-                      Số ảnh:{" "}
-                      <strong className="text-slate-900">
+                      <dt className="text-[var(--color-text-muted)]">Số ảnh</dt>
+                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
                         {item.photos.length}
-                      </strong>
+                      </dd>
                     </div>
                     <div>
-                      Lịch đã tạo:{" "}
-                      <strong className="text-slate-900">
+                      <dt className="text-[var(--color-text-muted)]">Lịch đã tạo</dt>
+                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
                         {item._count.calendarDays} ngày
-                      </strong>
+                      </dd>
                     </div>
-                  </div>
+                  </dl>
                 </CardContent>
               </Card>
             );
           })}
         </div>
       )}
+    </div>
     </div>
   );
 }

@@ -117,73 +117,79 @@ export function BookingRequestForm({
           Chọn khung ngày cần thuê để giữ lịch và tạm giữ tiền cọc.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4 text-sm">
+      <CardContent className="flex flex-col gap-5 text-sm">
         {viewerState === "guest" ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-slate-600 leading-relaxed">
+          <div className="flex flex-col gap-4">
+            <p className="leading-6 text-[var(--color-text-muted)]">
               Vui lòng đăng nhập bằng tài khoản người thuê (Renter) để gửi yêu cầu đặt thuê.
             </p>
             <Link
               href="/login"
-              className="inline-flex h-10 items-center justify-center rounded-md bg-[var(--color-brand-primary)] px-4 text-sm font-semibold text-[#192c37] hover:bg-[var(--color-brand-hover)]"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
             >
               Đăng nhập để đặt thuê
             </Link>
           </div>
         ) : viewerState === "non_renter" ? (
-          <p className="rounded-md border border-slate-200 bg-slate-50 p-3 text-slate-600 leading-relaxed">
+          <p className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4 leading-6 text-[var(--color-text-muted)]">
             Chỉ tài khoản vai trò Người thuê (Renter) mới có thể tạo yêu cầu đặt thuê thiết bị.
           </p>
         ) : createdBooking ? (
-          <div className="flex flex-col gap-3 rounded-md border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-950">
-            <p className="font-semibold">Đã gửi yêu cầu đặt thuê #{createdBooking.id}</p>
-            <dl className="flex flex-col gap-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-emerald-800">Trạng thái</dt>
+          <div className="flex flex-col gap-4 rounded-lg border border-[#ccdbd1] bg-[#edf4ef] p-4 text-[var(--color-navy)]">
+            <p className="font-semibold text-[var(--color-green)]">
+              Đã gửi yêu cầu đặt thuê #{createdBooking.id}
+            </p>
+            <dl className="flex flex-col gap-2 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <dt className="text-[var(--color-green)]">Trạng thái</dt>
                 <dd className="font-semibold">
                   {BOOKING_STATUS_LABELS[createdBooking.status]}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-emerald-800">Khung ngày</dt>
-                <dd className="font-medium">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <dt className="text-[var(--color-green)]">Khung ngày</dt>
+                <dd className="text-right font-medium">
                   {formatDayRange(createdBooking.startDate, createdBooking.endDate)} (
                   {createdBooking.days} ngày)
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-emerald-800">Tổng tiền thuê (snapshot)</dt>
-                <dd className="font-semibold">{formatVnd(createdBooking.totalVnd)}</dd>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <dt className="text-[var(--color-green)]">Tổng tiền thuê (snapshot)</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatVnd(createdBooking.totalVnd)}
+                </dd>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-emerald-800">Tiền cọc tạm giữ</dt>
-                <dd className="font-semibold">{formatVnd(createdBooking.depositVnd)}</dd>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <dt className="text-[var(--color-green)]">Tiền cọc tạm giữ</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatVnd(createdBooking.depositVnd)}
+                </dd>
               </div>
             </dl>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col gap-2 border-t border-[#ccdbd1] pt-4 sm:flex-row">
               <Link
                 href="/bookings"
-                className="text-xs font-semibold text-emerald-900 underline underline-offset-2"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
               >
                 Xem đơn thuê của tôi
               </Link>
               <button
                 type="button"
                 onClick={() => setCreatedBooking(null)}
-                className="text-xs font-medium text-emerald-800 hover:underline"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#ccdbd1] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50"
               >
                 Đặt khung ngày khác
               </button>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             {availabilityWindows.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-slate-700">
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-semibold text-[var(--color-navy)]">
                   Chọn nhanh khung ngày rảnh
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {availabilityWindows.slice(0, 3).map((slot) => (
                     <button
                       key={`${slot.from}-${slot.to}`}
@@ -193,7 +199,7 @@ export function BookingRequestForm({
                         setEndDate(slot.to);
                         setError(null);
                       }}
-                      className="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      className="min-h-9 rounded-lg border border-[var(--color-border-subtle)] bg-white px-3 py-2 text-xs font-medium text-[var(--color-navy)] transition-colors hover:bg-slate-50"
                     >
                       {formatDayRange(slot.from, slot.to)}
                     </button>
@@ -231,37 +237,37 @@ export function BookingRequestForm({
             />
 
             {previewPricing && (
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-600">
+              <div className="rounded-lg bg-[var(--color-bg-base)] p-4 text-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <span className="text-[var(--color-text-muted)]">
                     Ước tính tiền thuê ({previewPricing.days} ngày)
                   </span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-[var(--color-navy)] tabular-nums">
                     {formatVnd(previewPricing.totalVnd)}
                   </span>
                 </div>
-                <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <span className="text-slate-600">
+                <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
+                  <span className="text-[var(--color-text-muted)]">
                     Cọc dự kiến ({previewPricing.depositPercent}%)
                   </span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-[var(--color-navy)] tabular-nums">
                     {formatVnd(previewPricing.depositVnd)}
                   </span>
                 </div>
-                <p className="mt-2 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                <p className="mt-3 border-t border-[var(--color-border-subtle)] pt-3 leading-5 text-[var(--color-text-muted)]">
                   Số tiền chính thức được máy chủ tính và chốt snapshot khi gửi yêu cầu.
                 </p>
               </div>
             )}
 
-            <p className="text-xs leading-relaxed text-slate-500">
+            <p className="text-xs leading-5 text-[var(--color-text-muted)]">
               Điểm bàn giao cố định (PickupPoint) sẽ được chọn khi danh mục điểm bàn giao được kích hoạt trong hệ thống.
             </p>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
               >
                 {error}
               </div>
@@ -270,6 +276,7 @@ export function BookingRequestForm({
             <Button
               type="submit"
               variant="primary"
+              size="lg"
               fullWidth
               isLoading={isSubmitting}
               disabled={!startDate || !endDate}

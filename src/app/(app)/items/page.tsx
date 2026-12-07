@@ -64,7 +64,8 @@ function PaginationLink({
   disabled: boolean;
   children: ReactNode;
 }) {
-  const className = "action-link action-outline";
+  const className =
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-text-main)]";
   if (disabled) {
     return (
       <span className={`${className} opacity-50`} aria-disabled="true">
@@ -73,7 +74,7 @@ function PaginationLink({
     );
   }
   return (
-    <Link className={className} href={href}>
+    <Link className={`${className} hover:border-[var(--color-text-muted)] hover:bg-[var(--color-bg-base)]`} href={href}>
       {children}
     </Link>
   );
@@ -116,12 +117,12 @@ export default async function ItemsPage({
   ];
 
   return (
-    <section className="page-width py-10">
+    <section className="page-width py-6 md:py-10">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--color-text-main)]">
           Tin cho thuê
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
+        <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-text-muted)]">
           Khám phá thiết bị còn trống theo danh mục, mức giá và khoảng ngày bạn cần. Mỗi
           tin đều ghi rõ đơn giá theo ngày, khoản cọc và chủ đồ.
         </p>
@@ -130,9 +131,9 @@ export default async function ItemsPage({
       {error && (
         <div
           role="alert"
-          className="mt-6 flex items-start gap-3 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="mt-6 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
-          <Icon name="info" size={18} />
+          <Icon name="info" size={18} className="mt-0.5 shrink-0" />
           <p className="leading-relaxed">{error}</p>
         </div>
       )}
@@ -155,6 +156,7 @@ export default async function ItemsPage({
               label="Từ khóa"
               placeholder="Ví dụ: máy ảnh, lều trại"
               defaultValue={query.q ?? ""}
+              maxLength={100}
               fullWidth
             />
             <Select
@@ -190,10 +192,16 @@ export default async function ItemsPage({
               fullWidth
             />
             <input type="hidden" name="pageSize" value={query.pageSize} />
-            <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-1">
-              <Button type="submit">Tìm kiếm</Button>
+            <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center lg:col-span-3 lg:justify-end">
+              <Button type="submit" className="w-full sm:w-auto">
+                <Icon name="search" size={17} />
+                Tìm kiếm
+              </Button>
               {hasFilters && (
-                <Link className="text-link" href="/items">
+                <Link
+                  className="inline-flex min-h-10 items-center justify-center px-2 text-sm font-semibold text-[var(--color-text-main)] underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-amber-800 hover:decoration-amber-700"
+                  href="/items"
+                >
                   Xóa bộ lọc
                 </Link>
               )}
@@ -202,11 +210,18 @@ export default async function ItemsPage({
         </CardContent>
       </Card>
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-slate-700">
-          Có {result.total} tin cho thuê
-        </h2>
-        <p className="text-xs text-slate-500">
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-sm font-semibold text-[var(--color-text-main)]">
+            Có {result.total} tin cho thuê
+          </h2>
+          {query.q && (
+            <p className="wrap-anywhere text-sm text-[var(--color-text-muted)]">
+              Từ khóa: <span className="font-medium text-[var(--color-text-main)]">“{query.q}”</span>
+            </p>
+          )}
+        </div>
+        <p className="text-xs text-[var(--color-text-muted)]">
           Mỗi trang {result.pageSize} tin
         </p>
       </div>
@@ -214,54 +229,52 @@ export default async function ItemsPage({
       {result.items.length > 0 ? (
         <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {result.items.map((item) => (
-            <Card key={item.id} className="overflow-hidden">
-              <Link href={`/items/${item.id}`} className="block">
-                <div className="relative aspect-[16/10] w-full bg-slate-100">
-                  {item.coverPhotoUrl ? (
-                    <Image
-                      src={item.coverPhotoUrl}
-                      alt={`Ảnh minh họa cho tin ${item.title}`}
-                      width={640}
-                      height={400}
-                      sizes="(max-width: 640px) 100vw, 320px"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
-                      <Icon name="box" size={26} />
-                      <span className="text-xs">Chưa có ảnh</span>
-                    </div>
-                  )}
-                </div>
-              </Link>
+            <Card key={item.id} className="relative flex h-full min-w-0 flex-col overflow-hidden">
+              <div className="relative aspect-[16/10] w-full bg-[var(--color-bg-base)]">
+                {item.coverPhotoUrl ? (
+                  <Image
+                    src={item.coverPhotoUrl}
+                    alt={`Ảnh minh họa cho tin ${item.title}`}
+                    width={640}
+                    height={400}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 420px"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--color-text-muted)]">
+                    <Icon name="box" size={26} />
+                    <span className="text-xs">Chưa có ảnh</span>
+                  </div>
+                )}
+              </div>
               <CardHeader className="gap-2">
-                <Badge variant="info">{item.category.name}</Badge>
-                <CardTitle className="text-base">
+                <Badge variant="info" className="w-fit">{item.category.name}</Badge>
+                <CardTitle className="text-base leading-snug">
                   <Link
                     href={`/items/${item.id}`}
-                    className="hover:text-amber-700"
+                    className="wrap-anywhere after:absolute after:inset-0 hover:underline"
                   >
                     {item.title}
                   </Link>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-1.5">
-                <p className="text-lg font-semibold text-slate-900">
+              <CardContent className="flex flex-1 flex-col gap-1.5">
+                <p className="text-lg font-semibold tabular-nums text-[var(--color-text-main)]">
                   {formatVnd(item.dailyPriceVnd)}
-                  <span className="ml-1 text-xs font-normal text-slate-500">
+                  <span className="ml-1 text-xs font-normal text-[var(--color-text-muted)]">
                     Đơn giá/ngày
                   </span>
                 </p>
                 {item.depositPercent !== null && (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-[var(--color-text-muted)]">
                     {formatPercent(item.depositPercent)} cọc
                   </p>
                 )}
               </CardContent>
-              <CardFooter>
-                <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <Icon name="user" size={14} />
-                  Chủ đồ: {item.ownerName}
+              <CardFooter className="mt-auto">
+                <p className="flex min-w-0 items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+                  <Icon name="user" size={14} className="shrink-0" />
+                  <span className="wrap-anywhere">Chủ đồ: {item.ownerName}</span>
                 </p>
               </CardFooter>
             </Card>
@@ -273,7 +286,10 @@ export default async function ItemsPage({
             title="Chưa có tin nào phù hợp"
             description="Thử đổi từ khóa, chọn danh mục khác hoặc mở rộng khoảng ngày để xem thêm tin cho thuê."
             action={
-              <Link className="action-link action-primary" href="/items">
+              <Link
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]"
+                href="/items"
+              >
                 Xem tất cả tin cho thuê
               </Link>
             }
@@ -282,7 +298,7 @@ export default async function ItemsPage({
       )}
 
       <nav
-        className="mt-6 flex flex-wrap items-center gap-3"
+        className="mt-6 flex flex-wrap items-center justify-center gap-3"
         aria-label="Phân trang"
       >
         <PaginationLink
@@ -292,7 +308,7 @@ export default async function ItemsPage({
           <Icon name="arrow" size={16} className="rotate-180" />
           Trang trước
         </PaginationLink>
-        <span className="text-xs text-slate-500">
+        <span className="px-1 text-xs tabular-nums text-[var(--color-text-muted)]">
           Trang {result.page}/{totalPages}
         </span>
         <PaginationLink

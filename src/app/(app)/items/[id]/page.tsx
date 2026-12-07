@@ -44,10 +44,10 @@ function PhotoGallery({ photos, title }: { photos: PublicItemDetail["photos"]; t
       </CardHeader>
       <CardContent>
         {photos.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-10 text-center text-[var(--color-text-muted)]">
             <Icon name="camera" size={28} />
-            <p className="text-sm font-medium text-slate-700">Chưa có ảnh thực tế</p>
-            <p className="text-xs leading-relaxed text-slate-500">
+            <p className="text-sm font-medium text-[var(--color-text-main)]">Chưa có ảnh thực tế</p>
+            <p className="text-xs leading-relaxed">
               Tin đăng này chưa có ảnh thực tế của thiết bị.
             </p>
           </div>
@@ -56,15 +56,17 @@ function PhotoGallery({ photos, title }: { photos: PublicItemDetail["photos"]; t
             {photos.map((photo, index) => (
               <li
                 key={photo.id}
-                className="overflow-hidden rounded-md border border-slate-200 bg-slate-50"
+                className={`aspect-[4/3] overflow-hidden rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] ${
+                  index === 0 ? "col-span-2 sm:row-span-2" : ""
+                }`}
               >
                 <Image
                   src={photo.url}
                   alt={`Ảnh thực tế thứ ${index + 1} của ${title}`}
                   width={800}
                   height={600}
-                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 320px"
-                  className="h-auto w-full object-cover"
+                  sizes={index === 0 ? "(max-width: 640px) 100vw, 640px" : "(max-width: 640px) 50vw, 320px"}
+                  className="h-full w-full object-cover"
                 />
               </li>
             ))}
@@ -88,12 +90,12 @@ function PriceCard({
         <CardTitle>Bảng bậc giá thuê</CardTitle>
         <CardDescription>
           Đơn giá thấp nhất:{" "}
-          <strong className="font-semibold text-slate-900">{formatVnd(dailyPriceVnd)}</strong>
+          <strong className="font-semibold tabular-nums text-[var(--color-text-main)]">{formatVnd(dailyPriceVnd)}</strong>
         </CardDescription>
       </CardHeader>
       <CardContent>
         {rateTiers.length === 0 ? (
-          <p className="text-sm leading-relaxed text-slate-600">
+          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
             Chủ thiết bị chưa niêm yết giá thuê theo bậc ngày. Các khoản tiền sẽ được thống nhất khi
             gửi yêu cầu thuê.
           </p>
@@ -117,7 +119,7 @@ function PriceCard({
                 return (
                   <TableRow key={tier.id}>
                     <TableCell>{tierLabel}</TableCell>
-                    <TableCell className="text-right font-medium">
+                    <TableCell className="text-right font-medium tabular-nums">
                       {formatVnd(tier.pricePerDayVnd)}
                     </TableCell>
                   </TableRow>
@@ -145,22 +147,22 @@ function DepositCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5 text-sm">
         {deposit === null ? (
-          <p className="leading-relaxed text-slate-600">Chưa niêm yết tỷ lệ cọc.</p>
+          <p className="leading-relaxed text-[var(--color-text-muted)]">Chưa niêm yết tỷ lệ cọc.</p>
         ) : (
           <>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-slate-500">Tỷ lệ cọc</span>
-              <span className="font-semibold text-slate-900">{formatPercent(deposit.percent)}</span>
+              <span className="text-[var(--color-text-muted)]">Tỷ lệ cọc</span>
+              <span className="font-semibold tabular-nums text-[var(--color-text-main)]">{formatPercent(deposit.percent)}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-slate-500">Số tiền cọc</span>
-              <span className="font-semibold text-slate-900">{formatVnd(deposit.amountVnd)}</span>
+              <span className="text-[var(--color-text-muted)]">Số tiền cọc</span>
+              <span className="font-semibold tabular-nums text-[var(--color-text-main)]">{formatVnd(deposit.amountVnd)}</span>
             </div>
           </>
         )}
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <span className="text-slate-500">Giá trị thay thế</span>
-          <span className="font-medium text-slate-700">{formatVnd(replacementValueVnd)}</span>
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-3">
+          <span className="text-[var(--color-text-muted)]">Giá trị thay thế</span>
+          <span className="text-right font-medium tabular-nums text-[var(--color-text-main)]">{formatVnd(replacementValueVnd)}</span>
         </div>
       </CardContent>
     </Card>
@@ -181,10 +183,11 @@ function AvailabilityCard({
       <CardContent>
         {availabilityWindows.length === 0 ? (
           <EmptyState
+            className="border-0 bg-transparent p-4 sm:p-4"
             title="Hiện chưa có khung ngày nào còn trống"
             description="Hãy thử chọn khoảng ngày khác, hoặc quay lại danh sách tin để xem thiết bị khác."
             action={
-              <Link href="/items" className="text-link">
+              <Link href="/items" className="text-sm font-semibold text-[var(--color-text-main)] underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-amber-800">
                 Về danh sách tin cho thuê
               </Link>
             }
@@ -194,10 +197,10 @@ function AvailabilityCard({
             {availabilityWindows.map((slot) => (
               <li
                 key={`${slot.from}-${slot.to}`}
-                className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
+                className="flex items-center gap-2 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-3 py-2.5"
               >
-                <Icon name="calendar" size={16} />
-                <span className="font-medium text-slate-800">
+                <Icon name="calendar" size={16} className="shrink-0 text-[var(--color-text-muted)]" />
+                <span className="font-medium text-[var(--color-text-main)]">
                   {formatDayRange(slot.from, slot.to)}
                 </span>
               </li>
@@ -216,8 +219,11 @@ function OwnerCard({ owner }: { owner: PublicItemDetail["owner"] }) {
         <CardTitle>Chủ thiết bị</CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-sm font-medium text-slate-900">{owner.fullName}</p>
-        <p className="mt-3 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
+        <p className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-main)]">
+          <Icon name="user" size={18} className="text-[var(--color-text-muted)]" />
+          {owner.fullName}
+        </p>
+        <p className="mt-3 border-t border-[var(--color-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--color-text-muted)]">
           GearLoop chỉ hiển thị tên chủ thiết bị; không công khai email, số điện thoại và mọi
           thông tin liên hệ khác.
         </p>
@@ -260,7 +266,7 @@ export default async function ItemDetailPage({
   return (
     <div className="page-width py-6 md:py-10">
       <nav aria-label="Điều hướng" className="mb-5 text-sm">
-        <Link href="/items" className="text-link inline-flex items-center gap-1.5">
+        <Link href="/items" className="inline-flex min-h-8 items-center gap-1.5 font-semibold text-[var(--color-text-main)] hover:text-amber-800">
           <Icon name="arrow" size={16} className="rotate-180" />
           Danh sách tin cho thuê
         </Link>
@@ -270,43 +276,47 @@ export default async function ItemDetailPage({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="info">{detail.category.name}</Badge>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 md:text-3xl">
+        <h1 className="max-w-4xl text-2xl font-semibold tracking-[-0.02em] text-[var(--color-text-main)] md:text-3xl">
           {detail.title}
         </h1>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex flex-col gap-6">
+      <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <PhotoGallery photos={detail.photos} title={detail.title} />
-          <Card>
+          <Card className="order-2 lg:order-none">
             <CardHeader>
               <CardTitle>Mô tả chi tiết</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+              <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-main)]">
                 {description}
               </p>
             </CardContent>
           </Card>
         </div>
 
-        <aside className="flex flex-col gap-6">
-          <BookingRequestForm
-            itemId={detail.id}
-            rateTiers={detail.rateTiers}
-            replacementValueVnd={detail.replacementValueVnd}
-            depositPercent={detail.deposit?.percent ?? null}
-            availabilityWindows={detail.availabilityWindows}
-            viewerState={viewerState}
-          />
-          <PriceCard rateTiers={detail.rateTiers} dailyPriceVnd={detail.dailyPriceVnd} />
-          <DepositCard
-            deposit={detail.deposit}
-            replacementValueVnd={detail.replacementValueVnd}
-          />
-          <AvailabilityCard availabilityWindows={detail.availabilityWindows} />
-          <OwnerCard owner={detail.owner} />
-        </aside>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <div className="order-1 lg:order-none">
+            <BookingRequestForm
+              itemId={detail.id}
+              rateTiers={detail.rateTiers}
+              replacementValueVnd={detail.replacementValueVnd}
+              depositPercent={detail.deposit?.percent ?? null}
+              availabilityWindows={detail.availabilityWindows}
+              viewerState={viewerState}
+            />
+          </div>
+          <aside className="order-3 flex min-w-0 flex-col gap-4 md:gap-6 lg:order-none">
+            <PriceCard rateTiers={detail.rateTiers} dailyPriceVnd={detail.dailyPriceVnd} />
+            <DepositCard
+              deposit={detail.deposit}
+              replacementValueVnd={detail.replacementValueVnd}
+            />
+            <AvailabilityCard availabilityWindows={detail.availabilityWindows} />
+            <OwnerCard owner={detail.owner} />
+          </aside>
+        </div>
       </div>
     </div>
   );

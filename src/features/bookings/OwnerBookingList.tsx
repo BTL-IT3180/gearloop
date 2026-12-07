@@ -118,17 +118,17 @@ export function OwnerBookingList({
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`rounded-md border px-4 py-3 text-sm font-medium ${
+          className={`rounded-lg border px-4 py-3 text-sm font-medium ${
             feedback.type === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-[#ccdbd1] bg-[#edf4ef] text-[var(--color-green)]"
           }`}
         >
           {feedback.message}
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="space-y-4">
         {bookings.map((booking) => {
           const isPending =
             booking.status === "REQUESTED" || booking.status === "DEPOSIT_HELD";
@@ -138,59 +138,62 @@ export function OwnerBookingList({
           return (
             <Card key={booking.id}>
               <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <CardTitle className="break-words">
                       <Link
                         href={`/items/${booking.itemId}`}
-                        className="hover:underline"
+                        className="underline-offset-4 hover:text-[var(--color-green)] hover:underline"
                       >
                         {booking.itemTitle}
                       </Link>
                     </CardTitle>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
                       Đơn #{booking.id} · Người thuê:{" "}
-                      <strong className="text-slate-700">
+                      <strong className="font-medium text-[var(--color-navy)]">
                         {booking.renterName}
                       </strong>
                     </p>
                   </div>
-                  <Badge variant={statusVariant(booking.status)}>
+                  <Badge
+                    variant={statusVariant(booking.status)}
+                    className="w-fit shrink-0"
+                  >
                     {BOOKING_STATUS_LABELS[booking.status]}
                   </Badge>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4 text-xs text-slate-600">
-                <div className="grid grid-cols-2 gap-3">
+              <CardContent className="space-y-4 text-sm text-[var(--color-text-muted)]">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     Khung ngày:{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)]">
                       {formatDayRange(booking.startDate, booking.endDate)}
                     </strong>
-                    <span>({booking.days} ngày)</span>
+                    <span className="mt-1 block text-xs">({booking.days} ngày)</span>
                   </div>
                   <div>
                     Tổng tiền thuê:{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.totalVnd)}
                     </strong>
                   </div>
                   <div>
                     Cọc tạm giữ (HOLD):{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.heldDepositVnd)}
                     </strong>
                   </div>
                   <div>
                     Cọc đã hoàn (VOID):{" "}
-                    <strong className="block text-sm text-slate-900">
+                    <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.voidedDepositVnd)}
                     </strong>
                   </div>
                 </div>
 
                 {(isPending || isApproved) && (
-                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                  <div className="space-y-4 border-t border-[var(--color-border-subtle)] pt-4">
                     <Input
                       label={
                         isPending
@@ -210,10 +213,11 @@ export function OwnerBookingList({
                     />
 
                     {isPending ? (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                         <Button
                           variant="primary"
                           size="sm"
+                          className="min-h-10 w-full sm:w-auto"
                           isLoading={isBusy}
                           onClick={() => runAction(booking.id, "approve")}
                         >
@@ -222,6 +226,7 @@ export function OwnerBookingList({
                         <Button
                           variant="danger"
                           size="sm"
+                          className="min-h-10 w-full sm:w-auto"
                           isLoading={isBusy}
                           onClick={() => runAction(booking.id, "reject")}
                         >
@@ -229,13 +234,14 @@ export function OwnerBookingList({
                         </Button>
                       </div>
                     ) : (
-                      <div className="space-y-2">
-                        <p className="text-[11px] text-amber-800">
+                      <div className="space-y-3">
+                        <p className="text-xs leading-5 text-amber-800">
                           Lưu ý (Q6): Hủy đơn đã duyệt sẽ hoàn 100% cọc, giải phóng lịch và ghi nhận 1 strike (không thu phạt tiền mặt).
                         </p>
                         <Button
                           variant="danger"
                           size="sm"
+                          className="min-h-10 w-full sm:w-auto"
                           isLoading={isBusy}
                           onClick={() => runAction(booking.id, "cancel")}
                         >

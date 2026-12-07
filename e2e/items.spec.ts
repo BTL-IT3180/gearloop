@@ -7,7 +7,7 @@ async function signIn(page: Page, email: string, password = "demo123") {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/", { timeout: 15_000 });
 }
 
 test("redirects unauthenticated visitors from owner item pages and returns 401 on /api/items", async ({

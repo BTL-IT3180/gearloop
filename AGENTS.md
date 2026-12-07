@@ -143,6 +143,14 @@ Nếu task không yêu cầu thay đổi schema, mặc định không sửa sche
 - Không đưa secret, token, mật khẩu hoặc nội dung `.env` vào code, log, commit hay báo cáo.
 - Nếu chưa thể triển khai đúng yêu cầu, phải báo rõ phần còn thiếu thay vì tạo một bản triển khai giả.
 
+### Quy ước giao diện trong AppShell
+
+- Trang trong nhóm app phải nằm trong `AppShell` hiện có; dùng `.page-width` cho lề chung, token trong `globals.css` và primitive trong `src/components/ui` thay vì palette hay container cục bộ.
+- Mỗi trang có một `h1` và một hành động chính rõ ràng cho nhiệm vụ hiện tại; điều hướng phụ dùng liên kết thứ cấp.
+- Mọi form phải có nhãn, thứ tự field nghiệp vụ nhất quán và thao tác được bằng bàn phím; giữ thông báo lỗi, trạng thái chờ và focus nhìn thấy.
+- Tính năng đã triển khai dùng URL thật; tính năng chưa triển khai là nội dung không tương tác có chữ `Coming soon`, không dẫn đến trang khác.
+- Trang chủ và danh sách thiết bị là ví dụ bố cục chuẩn. Sau khi đổi giao diện, kiểm tra cả hành trình ở mobile và desktop (tìm kiếm, mở menu, form và điều hướng), chứ không chỉ chụp một trang riêng lẻ.
+
 ## 9. Quy trình làm việc với AI agent
 
 Mỗi issue phải được xử lý theo quy trình sau:
