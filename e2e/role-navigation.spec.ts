@@ -55,6 +55,7 @@ const accounts = [
     role: "ADMIN",
     roleLabel: "Quản trị",
     liveRoutes: [
+      { label: "Khiếu nại", path: "/disputes", heading: "Khiếu nại" },
       {
         label: "Thông báo",
         path: "/notifications",
@@ -64,7 +65,6 @@ const accounts = [
     upcoming: [
       "Người dùng",
       "Danh mục & Checklist",
-      "Phân xử khiếu nại",
       "Nhật ký hệ thống",
     ],
   },
