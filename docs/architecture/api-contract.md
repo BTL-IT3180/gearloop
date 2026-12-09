@@ -129,13 +129,17 @@ bản `PICKUP` và `RETURN` theo dữ liệu đã lưu. Thao tác bắt đầu x
 Gửi lại yêu cầu cho khiếu nại đang xem xét trả cùng trạng thái.
 
 ```
-POST /api/admin/claims/:id/resolve { amountAwardedVnd }
+POST /api/admin/claims/:id/resolve { amountAwardedVnd, reason, deductPercent? }
   1. requireRole(ADMIN)
-  2. claim phải UNDER_REVIEW; award phải ≤ booking.depositVnd (400 nếu vượt)
+  2. Claim phải UNDER_REVIEW, có đủ biên bản PICKUP/RETURN và cọc còn nguyên.
+     Lý do sau trim phải có ít nhất 10 ký tự (ERR-USR-023).
+     Award là số VND nguyên từ 0 đến mức đang giữ. Nếu gửi tỷ lệ, tỷ lệ phải
+     nằm trong [0, 100] và khớp với award sau khi làm tròn (ERR-USR-019).
   3. transaction: claim → RESOLVED (resolvedById, resolvedAt)
      + ledger: DEDUCT (award, nếu > 0) và RELEASE (deposit − award, nếu còn lại)
-     + booking → RESOLVED
-     + AuditLog với diff số tiền
+     + booking DISPUTED → RESOLVED (booking RETURNED đã có claim qua DISPUTED)
+     + AuditLog ghi lý do, tỷ lệ, số tiền và thời điểm phân xử
+     + NTF-011 cho người thuê và chủ đồ, kèm số tiền bị trừ và được hoàn
 ```
 
 Số tiền quyết định **luôn** thuộc Admin — hệ thống chỉ gợi ý từ diff hai biên
@@ -200,7 +204,7 @@ sprint, chưa tồn tại.
 | `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
 | `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
-| `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
+| `POST` | `/api/admin/claims/:id/resolve` | Admin | ✅ | Phân xử (#161). Trả `{ data: { id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd } }` |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
 `GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002/US-003

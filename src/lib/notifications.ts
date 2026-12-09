@@ -55,6 +55,7 @@ export type NotificationBookingSnapshot = {
   endDate: Date | string;
   totalVnd: number;
   depositVnd: number;
+  claims?: readonly { amountAwardedVnd: number | null }[];
   renter: { id: number; fullName: string };
   item: { id: number; title: string; status: ItemStatus };
 };
@@ -235,6 +236,10 @@ export function formatNotification(record: NotificationRecord): NotificationView
       message = booking
         ? `Quản trị viên đã hoàn tất phân xử cho lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
+      const award = booking?.claims?.[0]?.amountAwardedVnd;
+      if (booking && award != null) {
+        message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
+      }
       break;
     }
     case "NTF-012": {
