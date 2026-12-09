@@ -24,7 +24,7 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
   ADMIN: [
     { label: "Người dùng", href: "/admin/users", description: "Quản lý và khóa/mở tài khoản" },
     { label: "Danh mục & Checklist", href: "/admin/categories", description: "Cấu hình danh mục và mẫu kiểm tra đồ" },
-    { label: "Phân xử khiếu nại", href: "/admin/disputes", description: "Xem xét biên bản và xử lý cọc" },
+    { label: "Khiếu nại", href: "/disputes", description: "Xem xét biên bản nhận và trả thiết bị", enabled: true },
     { label: "Nhật ký hệ thống", href: "/admin/audit-logs", description: "Audit trail bất biến" },
   ],
 } as const;
