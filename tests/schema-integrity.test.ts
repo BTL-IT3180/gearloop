@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 // Each suite owns a disposable schema: no seed/reset/delete of shared data.
@@ -296,6 +297,51 @@ describe("DepositLedger invariants", () => {
       ? "40001" : mode === "same-event" ? "23505" : "23514";
     expect(result).toMatchObject({ status: "rejected", reason: { code: "P2010", meta: { code: sqlState } } });
     expect(await db.depositLedger.count({ where: { bookingId: booking.id, type: "RELEASE" } })).toBe(1);
+  });
+});
+
+describe("automatic deposit release locking", () => {
+  async function dueBooking() {
+    const booking = await createBooking(db, { status: "RETURNED" });
+    if (!booking.returnedAt) throw new Error("Expected database return timestamp");
+    await db.depositLedger.create({ data: entry(booking.id, "DEPOSIT_HELD", 1_000) });
+    const dueAt = new Date(booking.returnedAt.getTime() + 48 * 60 * 60 * 1_000);
+    const renter = { id: booking.renterId, role: "RENTER" } as const;
+    return { booking, readHistory: (tx: Prisma.TransactionClient) =>
+      listUserDepositHistory(renter, tx, dueAt) };
+  }
+
+  it("settles a booking once when deposit history loads concurrently", async () => {
+    const { booking, readHistory } = await dueBooking();
+    const second = await contendWithLock(readHistory, readHistory, "ReadCommitted");
+
+    expect(second).toMatchObject({ status: "fulfilled" });
+    expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
+      .toMatchObject({ status: "CLOSED" });
+    expect(await db.depositLedger.count({ where: { bookingId: booking.id, type: "RELEASE" } })).toBe(1);
+    expect(await db.notification.count({ where: { bookingId: booking.id, code: "NTF-009" } })).toBe(2);
+  });
+
+  it("rechecks for a claim that commits while deposit history waits for the booking lock", async () => {
+    const { booking, readHistory } = await dueBooking();
+    const { ownerId } = await db.item.findUniqueOrThrow({ where: { id: booking.itemId } });
+    const second = await contendWithLock(
+      (tx) => tx.damageClaim.create({
+        data: {
+          bookingId: booking.id,
+          openedById: ownerId,
+          reason: "Damaged item",
+          amountRequestedVnd: 300,
+        },
+      }),
+      readHistory,
+      "ReadCommitted",
+    );
+
+    expect(second).toMatchObject({ status: "fulfilled" });
+    expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
+      .toMatchObject({ status: "RETURNED" });
+    expect(await db.depositLedger.count({ where: { bookingId: booking.id, type: "RELEASE" } })).toBe(0);
   });
 });
 
