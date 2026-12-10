@@ -21,15 +21,17 @@ export const claimRepository = {
     });
   },
 
-  findPending(id: number, db: Prisma.TransactionClient = prisma) {
-    return db.damageClaim.findFirst({
-      where: { id, ...pendingClaim },
+  findDetail(id: number, db: Prisma.TransactionClient = prisma) {
+    return db.damageClaim.findUnique({
+      where: { id },
       select: {
         ...claimSummary,
         amountRequestedVnd: true,
+        amountAwardedVnd: true,
         booking: {
           select: {
             ...claimSummary.booking.select,
+            depositVnd: true,
             conditionReports: {
               select: {
                 phase: true, note: true, createdAt: true,
@@ -56,5 +58,32 @@ export const claimRepository = {
 
   findStatus(tx: Prisma.TransactionClient, id: number) {
     return tx.damageClaim.findUnique({ where: { id }, select: { status: true } });
+  },
+
+  findSettlementTarget(tx: Prisma.TransactionClient, id: number) {
+    return tx.damageClaim.findUnique({
+      where: { id },
+      select: {
+        status: true,
+        booking: {
+          select: {
+            id: true, renterId: true, itemId: true,
+            item: { select: { ownerId: true } },
+            conditionReports: { select: { phase: true } },
+          },
+        },
+      },
+    });
+  },
+
+  resolve(
+    tx: Prisma.TransactionClient,
+    id: number,
+    data: { amountAwardedVnd: number; resolvedById: number; resolvedAt: Date },
+  ) {
+    return tx.damageClaim.updateMany({
+      where: { id, status: "UNDER_REVIEW" },
+      data: { ...data, status: "RESOLVED" },
+    });
   },
 };

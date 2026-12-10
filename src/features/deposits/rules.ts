@@ -2,6 +2,10 @@ import type { DepositLedger } from "@prisma/client";
 
 type DepositAmount = Pick<DepositLedger, "type" | "amountVnd">;
 
+export function calculateDeductionVnd(depositVnd: number, percent: number) {
+  return Math.round(depositVnd * percent / 100);
+}
+
 export function summarizeDeposit(entries: readonly DepositAmount[]) {
   let heldVnd = 0;
   let spentVnd = 0;

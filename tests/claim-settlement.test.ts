@@ -1,0 +1,104 @@
+import type { Prisma } from "@prisma/client";
+import { describe, expect, it } from "vitest";
+import { formatNotification } from "../src/lib/notifications";
+import { notificationRepository } from "../src/server/repositories/notification.repository";
+import { resolveClaim } from "../src/server/services/claim-review.service";
+import { appendDepositEntry } from "../src/server/services/deposit-ledger.service";
+import { withDepositBooking } from "./helpers/deposit-booking";
+
+const reason = "Đã đối chiếu tình trạng thiết bị trong hai biên bản";
+
+async function settlementFixture(
+  tx: Prisma.TransactionClient,
+  { bookingId, ownerId, renterId }: { bookingId: number; ownerId: number; renterId: number },
+  bookingStatus: "RETURNED" | "DISPUTED" = "DISPUTED",
+) {
+  const admin = await tx.user.findUniqueOrThrow({
+    where: { email: "admin@gearloop.local" }, select: { id: true, role: true },
+  });
+  await tx.booking.update({ where: { id: bookingId }, data: { status: "RETURNED" } });
+  if (bookingStatus === "DISPUTED") {
+    await tx.booking.update({ where: { id: bookingId }, data: { status: "DISPUTED" } });
+  }
+  await tx.conditionReport.createMany({ data: [
+    { bookingId, reporterId: renterId, phase: "PICKUP" },
+    { bookingId, reporterId: ownerId, phase: "RETURN" },
+  ] });
+  const claim = await tx.damageClaim.create({ data: {
+    bookingId, openedById: ownerId, status: "UNDER_REVIEW", reason, amountRequestedVnd: 800,
+  } });
+  await appendDepositEntry(tx, {
+    bookingId, type: "DEPOSIT_HELD", amountVnd: 1_000, eventKey: "hold", reason: "Giữ cọc",
+  });
+  return { admin, id: claim.id };
+}
+
+describe("Admin claim settlement", () => {
+  it.each([
+    { deductPercent: 40, amountAwardedVnd: 400, amountReleasedVnd: 600, bookingStatus: "DISPUTED" as const },
+    { deductPercent: 0, amountAwardedVnd: 0, amountReleasedVnd: 1_000, bookingStatus: "RETURNED" as const },
+    { deductPercent: 100, amountAwardedVnd: 1_000, amountReleasedVnd: 0, bookingStatus: "DISPUTED" as const },
+  ])("settles $deductPercent% once from $bookingStatus", async (decision) => {
+    await withDepositBooking(async (tx, fixture) => {
+      const { bookingId, ownerId, renterId } = fixture;
+      const { admin, id } = await settlementFixture(tx, fixture, decision.bookingStatus);
+      const { deductPercent, amountAwardedVnd, amountReleasedVnd } = decision;
+      const input = { deductPercent, amountAwardedVnd, reason: `  ${reason}  ` };
+      expect(await resolveClaim(admin, String(id), input, tx))
+        .toEqual({ id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd });
+      await expect(resolveClaim(admin, String(id), input, tx)).rejects.toMatchObject({ code: "ERR-USR-018" });
+
+      const claim = await tx.damageClaim.findUniqueOrThrow({ where: { id } });
+      expect(claim).toMatchObject({ status: "RESOLVED", amountAwardedVnd, resolvedById: admin.id });
+      expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
+        .toMatchObject({ status: "RESOLVED" });
+      const ledger = await tx.depositLedger.findMany({
+        where: { bookingId, type: { not: "DEPOSIT_HELD" } }, orderBy: { id: "asc" },
+      });
+      expect(ledger).toMatchObject([
+        ...(amountAwardedVnd ? [{ type: "DEDUCT", amountVnd: amountAwardedVnd }] : []),
+        ...(amountReleasedVnd ? [{ type: "RELEASE", amountVnd: amountReleasedVnd }] : []),
+      ].map((entry) => ({ ...entry, eventKey: `claim:${id}:resolve`, createdById: admin.id })));
+      expect(await tx.auditLog.findMany({ where: { action: "claim.resolve", entityId: String(id) } }))
+        .toMatchObject([{ actorId: admin.id, detail: {
+          reason, deductPercent, amountAwardedVnd, amountReleasedVnd, resolvedAt: claim.resolvedAt?.toISOString(),
+        } }]);
+      expect(await tx.notification.findMany({
+        where: { bookingId, code: "NTF-011" }, orderBy: { userId: "asc" }, select: { userId: true },
+      })).toEqual([ownerId, renterId].sort((a, b) => a - b).map((userId) => ({ userId })));
+      const notices = await notificationRepository.listByUser(renterId, { limit: 20, unreadOnly: false }, tx);
+      expect(notices.map(formatNotification)).toContainEqual(expect.objectContaining({
+        bookingId,
+        code: "NTF-011",
+        message: expect.stringContaining(
+          `Trừ cọc ${amountAwardedVnd.toLocaleString("vi-VN")} ₫, hoàn cọc ${amountReleasedVnd.toLocaleString("vi-VN")} ₫.`,
+        ),
+      }));
+    });
+  });
+
+  it("rejects invalid decisions and non-admins without recording any settlement", async () => {
+    await withDepositBooking(async (tx, fixture) => {
+      const { admin, id } = await settlementFixture(tx, fixture);
+      const { bookingId, ownerId } = fixture;
+      const input = { amountAwardedVnd: 400, deductPercent: 40, reason };
+      await expect(resolveClaim({ id: ownerId, role: "OWNER" }, String(id), input, tx))
+        .rejects.toMatchObject({ code: "ERR-USR-008" });
+      await expect(resolveClaim(admin, String(id), { ...input, reason: "  quá ngắn " }, tx))
+        .rejects.toMatchObject({ code: "ERR-USR-023" });
+      for (const invalid of [
+        { deductPercent: -10 }, { deductPercent: 150 }, { amountAwardedVnd: -1 },
+        { amountAwardedVnd: 1_001, deductPercent: undefined }, { amountAwardedVnd: 350 },
+      ]) {
+        await expect(resolveClaim(admin, String(id), { ...input, ...invalid }, tx))
+          .rejects.toMatchObject({ code: "ERR-USR-019" });
+      }
+      expect(await tx.damageClaim.findUniqueOrThrow({ where: { id } }))
+        .toMatchObject({ status: "UNDER_REVIEW", amountAwardedVnd: null });
+      expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ status: "DISPUTED" });
+      expect(await tx.depositLedger.count({ where: { bookingId } })).toBe(1);
+      expect(await tx.auditLog.count({ where: { action: "claim.resolve", entityId: String(id) } })).toBe(0);
+      expect(await tx.notification.count({ where: { bookingId } })).toBe(0);
+    });
+  });
+});

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
-  getPendingClaim, listPendingClaims, startClaimReview,
+  getClaimDetail, listPendingClaims, startClaimReview,
 } from "../src/server/services/claim-review.service";
 import { appendDepositEntry } from "../src/server/services/deposit-ledger.service";
 import { withDepositBooking } from "./helpers/deposit-booking";
@@ -49,7 +49,7 @@ describe("Admin claim review", () => {
       const queue = await listPendingClaims(admin, tx);
       expect(queue).toEqual(expect.arrayContaining([expect.objectContaining({ id: open.id, status: "OPEN" })]));
       expect(queue.some(({ id }) => id === resolved.id)).toBe(false);
-      const detail = await getPendingClaim(admin, String(open.id), tx);
+      const detail = await getClaimDetail(admin, String(open.id), tx);
       expect(detail?.status).toBe("OPEN");
       expect(detail?.booking.conditionReports).toEqual(expect.arrayContaining([
         expect.objectContaining({ phase: "PICKUP", note: "PICKUP", entries: [expect.objectContaining({
@@ -78,7 +78,7 @@ describe("Admin claim review", () => {
     expect(() => listPendingClaims(null)).toThrow(expect.objectContaining({ code: "ERR-SYS-003" }));
     const owner = { id: 1, role: "OWNER" } as const;
     expect(() => listPendingClaims(owner)).toThrow(expect.objectContaining({ code: "ERR-USR-008" }));
-    expect(() => getPendingClaim(owner, "1")).toThrow(expect.objectContaining({ code: "ERR-USR-008" }));
+    expect(() => getClaimDetail(owner, "1")).toThrow(expect.objectContaining({ code: "ERR-USR-008" }));
     await expect(startClaimReview(owner, "1")).rejects.toMatchObject({ code: "ERR-USR-008" });
     await expect(startClaimReview({ id: 1, role: "ADMIN" }, "2147483648"))
       .rejects.toMatchObject({ code: "ERR-USR-005" });
