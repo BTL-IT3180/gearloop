@@ -88,12 +88,20 @@ export function RenterBookingList({
       if (payload.data.warning) {
         setFeedback({
           type: "warning",
-          message: `Đã hủy đơn #${bookingId}. ${payload.data.warning}`,
+          message: `Đã hủy đơn #${bookingId}. ${payload.data.warning}${
+            payload.data.rentalRefundPolicyVnd > 0
+              ? ` Khoản hoàn tiền thuê theo chính sách (mô phỏng): ${formatVnd(payload.data.rentalRefundPolicyVnd)}.`
+              : ""
+          }`,
         });
       } else {
         setFeedback({
           type: "success",
-          message: `Đã hủy đơn #${bookingId}, giải phóng lịch và hoàn 100% cọc (VOID).`,
+          message: `Đã hủy đơn #${bookingId}, giải phóng lịch và hoàn 100% cọc (RELEASE).${
+            payload.data.rentalRefundPolicyVnd > 0
+              ? ` Khoản hoàn tiền thuê theo chính sách (mô phỏng): ${formatVnd(payload.data.rentalRefundPolicyVnd)}.`
+              : ""
+          }`,
         });
       }
 
@@ -180,6 +188,26 @@ export function RenterBookingList({
                       {formatVnd(booking.totalVnd)}
                     </strong>
                   </div>
+                  {booking.voucherDiscountVnd > 0 && (
+                    <div>
+                      Giảm voucher{" "}
+                      {booking.appliedVoucherCode
+                        ? `(${booking.appliedVoucherCode})`
+                        : ""}
+                      :{" "}
+                      <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
+                        {formatVnd(booking.voucherDiscountVnd)}
+                      </strong>
+                    </div>
+                  )}
+                  {booking.rentalRefundPolicyVnd > 0 && (
+                    <div>
+                      Tiền thuê đủ điều kiện hoàn (mô phỏng):{" "}
+                      <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
+                        {formatVnd(booking.rentalRefundPolicyVnd)}
+                      </strong>
+                    </div>
+                  )}
                   <div>
                     Tiền cọc (snapshot):{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
@@ -187,18 +215,33 @@ export function RenterBookingList({
                     </strong>
                   </div>
                   <div>
-                    {booking.voidedDepositVnd > 0
-                      ? "Đã hoàn cọc (VOID):"
+                    {booking.refundedDepositVnd > 0
+                      ? "Đã hoàn cọc:"
                       : "Đã ghi sổ HOLD:"}{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(
-                        booking.voidedDepositVnd > 0
-                          ? booking.voidedDepositVnd
+                        booking.refundedDepositVnd > 0
+                          ? booking.refundedDepositVnd
                           : booking.heldDepositVnd,
                       )}
                     </strong>
                   </div>
                 </div>
+
+                {booking.issuedVoucher && (
+                  <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3">
+                    Voucher cho lượt thuê kế tiếp:{" "}
+                    <strong className="font-mono text-[var(--color-navy)]">
+                      {booking.issuedVoucher.code}
+                    </strong>
+                    <span className="mt-1 block text-xs">
+                      Giảm {booking.issuedVoucher.discountPercent}%, tự áp dụng một lần khi gửi yêu cầu kế tiếp.
+                      {booking.issuedVoucher.redeemedBookingId
+                        ? ` Đã dùng cho đơn #${booking.issuedVoucher.redeemedBookingId}.`
+                        : " Chưa dùng."}
+                    </span>
+                  </div>
+                )}
 
                 {canCancel && (
                   <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-4">

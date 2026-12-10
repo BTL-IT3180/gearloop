@@ -94,12 +94,23 @@ export function OwnerBookingList({
       } else if (action === "reject") {
         setFeedback({
           type: "success",
-          message: `Đã từ chối đơn #${bookingId}, giải phóng lịch và hoàn cọc (VOID).`,
+          message: `Đã từ chối đơn #${bookingId}, giải phóng lịch và hoàn cọc (RELEASE).`,
         });
       } else {
+        if (!("booking" in payload.data)) {
+          setFeedback({
+            type: "error",
+            message: "Phản hồi hủy đơn không hợp lệ.",
+          });
+          return;
+        }
         setFeedback({
           type: "success",
-          message: `Đã hủy đơn #${bookingId} đã duyệt: hoàn 100% cọc, giải phóng lịch và ghi nhận strike (Q6).`,
+          message: `Đã hủy đơn #${bookingId} đã duyệt: hoàn 100% cọc, giải phóng lịch và ghi nhận strike (Q6).${
+            payload.data.rentalRefundPolicyVnd > 0
+              ? ` Khoản hoàn tiền thuê theo chính sách (mô phỏng): ${formatVnd(payload.data.rentalRefundPolicyVnd)}.`
+              : ""
+          } Voucher giảm 10% cho lượt kế tiếp đã được cấp.`,
         });
       }
 
@@ -191,11 +202,19 @@ export function OwnerBookingList({
                     </strong>
                   </div>
                   <div>
-                    Cọc đã hoàn (VOID):{" "}
+                    Cọc đã hoàn:{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
-                      {formatVnd(booking.voidedDepositVnd)}
+                      {formatVnd(booking.refundedDepositVnd)}
                     </strong>
                   </div>
+                  {booking.rentalRefundPolicyVnd > 0 && (
+                    <div>
+                      Tiền thuê đủ điều kiện hoàn (mô phỏng):{" "}
+                      <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
+                        {formatVnd(booking.rentalRefundPolicyVnd)}
+                      </strong>
+                    </div>
+                  )}
                 </div>
 
                 {(isPending || isApproved) && (

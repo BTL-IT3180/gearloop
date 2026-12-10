@@ -348,6 +348,8 @@ describe("automatic deposit release locking", () => {
 describe("Booking values and history", () => {
   it.each([
     { totalVnd: -1 }, { depositVnd: -1 },
+    { rentalRefundPolicyVnd: -1 }, { rentalRefundPolicyVnd: 3_001 },
+    { voucherDiscountVnd: -1 }, { voucherDiscountVnd: 3_001 },
     { startDate: endDate, endDate: startDate },
   ])("rejects invalid booking data: %j", async (changes) => {
     await rollbackTest(async (tx) => {
@@ -359,6 +361,20 @@ describe("Booking values and history", () => {
     await rollbackTest(async (tx) => {
       const booking = await createBooking(tx, { endDate: startDate, totalVnd: 0, depositVnd: 0 });
       expect(booking.endDate).toEqual(startDate);
+    });
+  });
+
+  it.each([0, 101])("rejects voucher discount outside 1..100: %i", async (discountPercent) => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx);
+      await expect(tx.rentalVoucher.create({
+        data: {
+          code: `GL-${randomUUID().replaceAll("-", "")}`,
+          recipientId: renterId,
+          sourceBookingId: booking.id,
+          discountPercent,
+        },
+      })).rejects.toThrow(/PostgresError \{ code: "23514"/);
     });
   });
 

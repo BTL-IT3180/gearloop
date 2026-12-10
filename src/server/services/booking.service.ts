@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   Prisma,
   type BookingStatus,
@@ -44,7 +45,15 @@ export type BookingView = {
   totalVnd: number;
   depositVnd: number;
   heldDepositVnd: number;
-  voidedDepositVnd: number;
+  refundedDepositVnd: number;
+  rentalRefundPolicyVnd: number;
+  voucherDiscountVnd: number;
+  appliedVoucherCode: string | null;
+  issuedVoucher: {
+    code: string;
+    discountPercent: number;
+    redeemedBookingId: number | null;
+  } | null;
   createdAt: string;
 };
 
@@ -53,6 +62,8 @@ export type CancelBookingResult = {
   within48h: boolean;
   warning: string | null;
   ownerStrikeRecorded: boolean;
+  rentalRefundPolicyVnd: number;
+  voucherIssued: boolean;
 };
 
 const PENDING_OWNER_DECISION_STATUSES: readonly BookingStatus[] = [
@@ -67,19 +78,23 @@ const PRE_PICKUP_CANCELLABLE_STATUSES: readonly BookingStatus[] = [
 ];
 
 const CANCELLATION_48H_MS = 48 * 60 * 60 * 1000;
+const CANCELLATION_VOUCHER_DISCOUNT_PERCENT = 10;
 
 function toRbacSession(actor: BookingActor | null | undefined) {
   return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
 }
 
-function formatBookingView(record: BookingDetailRecord): BookingView {
+function formatBookingView(
+  record: BookingDetailRecord,
+  includeVoucherCodes = false,
+): BookingView {
   const startDate = record.startDate.toISOString().slice(0, 10);
   const endDate = record.endDate.toISOString().slice(0, 10);
   const heldDepositVnd = record.ledgerEntries
     .filter((entry) => entry.type === "DEPOSIT_HELD")
     .reduce((sum, entry) => sum + entry.amountVnd, 0);
-  const voidedDepositVnd = record.ledgerEntries
-    .filter((entry) => entry.type === "VOID")
+  const refundedDepositVnd = record.ledgerEntries
+    .filter((entry) => entry.type === "RELEASE" || entry.type === "VOID")
     .reduce((sum, entry) => sum + entry.amountVnd, 0);
 
   return {
@@ -97,7 +112,20 @@ function formatBookingView(record: BookingDetailRecord): BookingView {
     totalVnd: record.totalVnd,
     depositVnd: record.depositVnd,
     heldDepositVnd,
-    voidedDepositVnd,
+    refundedDepositVnd,
+    rentalRefundPolicyVnd: record.rentalRefundPolicyVnd,
+    voucherDiscountVnd: record.voucherDiscountVnd,
+    appliedVoucherCode: includeVoucherCodes
+      ? (record.appliedVoucher?.code ?? null)
+      : null,
+    issuedVoucher:
+      includeVoucherCodes && record.voucherIssued
+        ? {
+            code: record.voucherIssued.code,
+            discountPercent: record.voucherIssued.discountPercent,
+            redeemedBookingId: record.voucherIssued.redeemedBookingId,
+          }
+        : null,
     createdAt: record.createdAt.toISOString(),
   };
 }
@@ -203,14 +231,40 @@ export async function createBookingRequest(
           throw new AppError("ERR-USR-004");
         }
 
+        const voucher = await bookingRepository.findNextAvailableVoucher(
+          tx,
+          renter.id,
+        );
+        const voucherDiscountVnd =
+          voucher && pricing.totalVnd > 0
+            ? Math.floor((pricing.totalVnd * voucher.discountPercent) / 100)
+            : 0;
+        const totalVnd = pricing.totalVnd - voucherDiscountVnd;
+
         const created = await bookingRepository.createBooking(tx, {
           itemId: item.id,
           renterId: renter.id,
           startDate: startDateObj,
           endDate: endDateObj,
-          totalVnd: pricing.totalVnd,
+          totalVnd,
           depositVnd: pricing.depositVnd,
         });
+
+        if (voucher && voucherDiscountVnd > 0) {
+          const redeemed = await bookingRepository.redeemVoucher(tx, {
+            voucherId: voucher.id,
+            bookingId: created.id,
+            redeemedAt: new Date(),
+          });
+          if (redeemed !== 1) {
+            throw new AppError("ERR-SYS-002");
+          }
+          await bookingRepository.attachVoucherToBooking(tx, {
+            bookingId: created.id,
+            voucherId: voucher.id,
+            discountVnd: voucherDiscountVnd,
+          });
+        }
 
         const reservedCount = await bookingRepository.reserveFreeCalendarDays(tx, {
           itemId: item.id,
@@ -254,7 +308,9 @@ export async function createBookingRequest(
             days,
             pricePerDayVnd: pricing.pricePerDayVnd,
             depositPercent: pricing.depositPercent,
-            totalVnd: pricing.totalVnd,
+            totalVndBeforeVoucher: pricing.totalVnd,
+            voucherDiscountVnd,
+            totalVnd,
             depositVnd: pricing.depositVnd,
             status: "DEPOSIT_HELD",
           },
@@ -276,7 +332,7 @@ export async function createBookingRequest(
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
 
-    return formatBookingView(createdBooking);
+    return formatBookingView(createdBooking, true);
   } catch (error) {
     if (error instanceof AppError) {
       throw error;
@@ -298,7 +354,7 @@ export async function listRenterBookings(
   const db = options?.db ?? prisma;
   const renter = await assertActiveActor(actor, db, "RENTER");
   const records = await bookingRepository.listBookingsByRenter(renter.id, db);
-  return records.map(formatBookingView);
+  return records.map((record) => formatBookingView(record, true));
 }
 
 /**
@@ -311,7 +367,7 @@ export async function listOwnerBookings(
   const db = options?.db ?? prisma;
   const owner = await assertActiveActor(actor, db, "OWNER");
   const records = await bookingRepository.listBookingsByOwner(owner.id, db);
-  return records.map(formatBookingView);
+  return records.map((record) => formatBookingView(record));
 }
 
 /**
@@ -411,7 +467,7 @@ export async function approveBookingRequest(
 
 /**
  * E2-F3 (US-007): Owner từ chối yêu cầu thuê đang chờ duyệt (DEPOSIT_HELD/REQUESTED → CANCELLED),
- * giải phóng lịch FREE, VOID toàn bộ cọc HOLD còn giữ, ghi AuditLog (không phạt) và phát NTF-003.
+ * giải phóng lịch FREE, RELEASE toàn bộ cọc HOLD, ghi AuditLog (không phạt) và phát NTF-003.
  */
 export async function rejectBookingRequest(
   actor: BookingActor | null | undefined,
@@ -460,16 +516,27 @@ export async function rejectBookingRequest(
             bookingId: booking.id,
           });
 
-        const remainingDeposit = summarizeDeposit(booking.ledgerEntries).balanceVnd;
-        if (remainingDeposit > 0) {
+        const { heldVnd, balanceVnd } = summarizeDeposit(booking.ledgerEntries);
+        if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) {
+          throw new AppError("ERR-SYS-001");
+        }
+        if (heldVnd > 0) {
           await appendDepositEntry(tx, {
             bookingId: booking.id,
-            type: "VOID",
-            amountVnd: remainingDeposit,
-            eventKey: `booking:${booking.id}:reject:void`,
+            type: "RELEASE",
+            amountVnd: heldVnd,
+            eventKey: `booking:${booking.id}:reject:release`,
             reason: "Hoàn cọc do chủ thiết bị từ chối yêu cầu thuê",
             createdById: owner.id,
           });
+        }
+
+        if (booking.appliedVoucherId !== null) {
+          const restoredVoucher =
+            await bookingRepository.releaseVoucherForBooking(tx, booking.id);
+          if (restoredVoucher !== 1) {
+            throw new AppError("ERR-SYS-001");
+          }
         }
 
         await bookingRepository.createAuditLog(tx, {
@@ -483,7 +550,7 @@ export async function rejectBookingRequest(
             status: "CANCELLED",
             reason,
             releasedCalendarDays: releasedDays,
-            voidedDepositVnd: remainingDeposit,
+            releasedDepositVnd: heldVnd,
           },
         });
 
@@ -517,10 +584,10 @@ export async function rejectBookingRequest(
 
 /**
  * E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (trước PICKED_UP).
- * - Renter: hủy đơn của mình ở REQUESTED/DEPOSIT_HELD/APPROVED; hoàn 100% cọc HOLD (VOID),
+ * - Renter: hủy đơn của mình ở REQUESTED/DEPOSIT_HELD/APPROVED; hoàn 100% cọc HOLD (RELEASE),
  *   nhả lịch FREE, trả cảnh báo nếu hủy APPROVED trong vòng ≤48h (Q5, không chặn), phát NTF-005.
- * - Owner: hủy đơn APPROVED thuộc thiết bị của mình; hoàn 100% cọc HOLD (VOID), nhả lịch FREE,
- *   ghi AuditLog strike (Q6, không phạt tiền mặt hay tạo voucher), phát NTF-006.
+ * - Owner: hủy đơn APPROVED thuộc thiết bị của mình; hoàn 100% cọc HOLD (RELEASE), nhả lịch FREE,
+ *   ghi AuditLog strike theo Q6 và phát NTF-006.
  */
 export async function cancelBookingBeforePickup(
   actor: BookingActor | null | undefined,
@@ -564,6 +631,13 @@ export async function cancelBookingBeforePickup(
           current.role === "RENTER" &&
           booking.status === "APPROVED" &&
           booking.startDate.getTime() - now.getTime() <= CANCELLATION_48H_MS;
+        const rentalRefundPolicyVnd =
+          current.role === "OWNER" ||
+          (current.role === "RENTER" &&
+            booking.status === "APPROVED" &&
+            !within48h)
+            ? booking.totalVnd
+            : 0;
 
         const warning = within48h
           ? "Bạn hủy trong vòng 48 giờ trước ngày nhận đồ. Theo chính sách hiện hành (Q5), cọc vẫn được hoàn 100% và thao tác hủy không bị chặn."
@@ -584,13 +658,16 @@ export async function cancelBookingBeforePickup(
             bookingId: booking.id,
           });
 
-        const remainingDeposit = summarizeDeposit(booking.ledgerEntries).balanceVnd;
-        if (remainingDeposit > 0) {
+        const { heldVnd, balanceVnd } = summarizeDeposit(booking.ledgerEntries);
+        if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) {
+          throw new AppError("ERR-SYS-001");
+        }
+        if (heldVnd > 0) {
           await appendDepositEntry(tx, {
             bookingId: booking.id,
-            type: "VOID",
-            amountVnd: remainingDeposit,
-            eventKey: `booking:${booking.id}:cancel:void`,
+            type: "RELEASE",
+            amountVnd: heldVnd,
+            eventKey: `booking:${booking.id}:cancel:release`,
             reason:
               current.role === "OWNER"
                 ? "Hoàn 100% cọc do chủ thiết bị hủy lượt thuê đã duyệt"
@@ -599,7 +676,46 @@ export async function cancelBookingBeforePickup(
           });
         }
 
+        if (booking.appliedVoucherId !== null) {
+          const restoredVoucher =
+            await bookingRepository.releaseVoucherForBooking(tx, booking.id);
+          if (restoredVoucher !== 1) {
+            throw new AppError("ERR-SYS-001");
+          }
+        }
+
+        if (rentalRefundPolicyVnd > 0) {
+          await bookingRepository.setRentalRefundPolicy(tx, {
+            bookingId: booking.id,
+            amountVnd: rentalRefundPolicyVnd,
+          });
+          await bookingRepository.createAuditLog(tx, {
+            actorId: current.id,
+            action: "booking.rent_refund_policy",
+            entity: "Booking",
+            entityId: String(booking.id),
+            detail: {
+              amountVnd: rentalRefundPolicyVnd,
+              percent: 100,
+              simulated: true,
+              reason:
+                current.role === "OWNER"
+                  ? "Owner hủy booking đã duyệt"
+                  : "Renter hủy booking trước giờ nhận trên 48 giờ",
+            },
+          });
+        }
+
+        let voucherIssued = false;
         if (current.role === "OWNER") {
+          const voucherCode = `GL-${randomUUID().replaceAll("-", "").toUpperCase()}`;
+          const voucher = await bookingRepository.issueRentalVoucher(tx, {
+            code: voucherCode,
+            recipientId: booking.renterId,
+            sourceBookingId: booking.id,
+            discountPercent: CANCELLATION_VOUCHER_DISCOUNT_PERCENT,
+          });
+          voucherIssued = true;
           await bookingRepository.createAuditLog(tx, {
             actorId: current.id,
             action: "booking.cancel_by_owner",
@@ -612,7 +728,10 @@ export async function cancelBookingBeforePickup(
               strike: true,
               reason,
               releasedCalendarDays: releasedDays,
-              voidedDepositVnd: remainingDeposit,
+              releasedDepositVnd: heldVnd,
+              rentalRefundPolicyVnd,
+              voucherId: voucher.id,
+              voucherDiscountPercent: voucher.discountPercent,
             },
           });
           await bookingRepository.createAuditLog(tx, {
@@ -645,7 +764,8 @@ export async function cancelBookingBeforePickup(
               within48h,
               reason,
               releasedCalendarDays: releasedDays,
-              voidedDepositVnd: remainingDeposit,
+              releasedDepositVnd: heldVnd,
+              rentalRefundPolicyVnd,
             },
           });
           await emitNotification(tx, {
@@ -666,6 +786,8 @@ export async function cancelBookingBeforePickup(
           within48h,
           warning,
           ownerStrikeRecorded: current.role === "OWNER",
+          rentalRefundPolicyVnd,
+          voucherIssued,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
