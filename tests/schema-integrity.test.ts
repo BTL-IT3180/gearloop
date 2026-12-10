@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
+import { resolveClaim, startClaimReview } from "../src/server/services/claim-review.service";
 
 // Each suite owns a disposable schema: no seed/reset/delete of shared data.
 const schema = `e0_f1_t3_${randomUUID().replaceAll("-", "")}`;
@@ -522,5 +523,55 @@ describe("Booking CANCELLED and Notification constraints", () => {
       await expect(tx.$executeRaw`DELETE FROM "User" WHERE id = ${user.id}`)
         .rejects.toMatchObject({ code: "P2010", meta: { code: "23503" } });
     });
+  });
+});
+
+describe("claim settlement locking", () => {
+  it("commits only the first Admin's decision when a second Admin resolves the same claim", async () => {
+    const [firstAdmin, secondAdmin] = await Promise.all(["first", "second"].map((name) =>
+      db.user.create({
+        data: { email: `${name}@settlement.test`, passwordHash: "unused-test-hash", fullName: name, role: "ADMIN" },
+        select: { id: true, role: true },
+      }),
+    ));
+    const booking = await createBooking(db, { status: "RETURNED" });
+    const { ownerId } = await db.item.findUniqueOrThrow({ where: { id: booking.itemId } });
+    const claim = await db.damageClaim.create({
+      data: { bookingId: booking.id, openedById: ownerId, reason: "Damaged item", amountRequestedVnd: 800 },
+    });
+    await db.conditionReport.createMany({ data: [
+      { bookingId: booking.id, phase: "PICKUP", reporterId: renterId },
+      { bookingId: booking.id, phase: "RETURN", reporterId: ownerId },
+    ] });
+    await db.depositLedger.create({ data: entry(booking.id, "DEPOSIT_HELD", 1_000) });
+
+    const claimId = String(claim.id);
+    await db.$transaction((tx) => startClaimReview(firstAdmin, claimId, tx));
+    const decision = { amountAwardedVnd: 400, deductPercent: 40, reason: "First Admin recorded the damage" };
+    const second = await contendWithLock(
+      (tx) => resolveClaim(firstAdmin, claimId, decision, tx),
+      (tx) => resolveClaim(secondAdmin, claimId, {
+        amountAwardedVnd: 0, deductPercent: 0, reason: "Second Admin chose a full refund",
+      }, tx),
+      "ReadCommitted",
+    );
+
+    expect(second).toMatchObject({ status: "rejected", reason: { status: 409, code: "ERR-USR-018" } });
+    expect(await db.damageClaim.findUniqueOrThrow({ where: { id: claim.id } }))
+      .toMatchObject({ status: "RESOLVED", amountAwardedVnd: 400, resolvedById: firstAdmin.id });
+    expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
+      .toMatchObject({ status: "RESOLVED" });
+    expect(await db.depositLedger.findMany({
+      where: { bookingId: booking.id, type: { not: "DEPOSIT_HELD" } }, orderBy: { id: "asc" },
+    })).toMatchObject([
+      { type: "DEDUCT", amountVnd: 400, createdById: firstAdmin.id },
+      { type: "RELEASE", amountVnd: 600, createdById: firstAdmin.id },
+    ]);
+    expect(await db.auditLog.findMany({ where: { action: "claim.resolve", entityId: claimId } }))
+      .toMatchObject([{ actorId: firstAdmin.id, detail: decision }]);
+    expect(await db.notification.findMany({
+      where: { bookingId: booking.id, code: "NTF-011" }, select: { userId: true },
+      orderBy: { userId: "asc" },
+    })).toEqual([ownerId, renterId].sort((a, b) => a - b).map((userId) => ({ userId })));
   });
 });

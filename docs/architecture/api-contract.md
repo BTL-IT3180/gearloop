@@ -146,6 +146,10 @@ Số tiền quyết định **luôn** thuộc Admin — hệ thống chỉ gợi
 bản, không tự quyết (không AI, đúng giới hạn môn học). Quy tắc sổ cọc chi tiết
 xem mục 7 và [ADR-004](./adrs/004-deposit-ledger.md).
 
+Hai yêu cầu phân xử cùng một lượt thuê được xử lý tuần tự. Chỉ quyết định
+đầu tiên được ghi. Yêu cầu phân xử trùng trả `409 ERR-USR-018`, không ghi
+thêm vào sổ cọc, nhật ký hay thông báo.
+
 ## 7. Quy tắc sổ cọc (DepositLedger)
 
 - Ledger dùng số tiền **dương** (Int VND) và `eventKey` ổn định do server tạo,
