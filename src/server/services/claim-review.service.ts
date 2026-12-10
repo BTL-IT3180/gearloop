@@ -12,19 +12,19 @@ import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
 import { emitNotifications } from "./notification.service";
 
-function requireAdmin(actor: ServiceActor | null | undefined) {
+export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   if (!actor) throw unauthorized();
   requireRole({ user: { id: String(actor.id), role: actor.role } }, "ADMIN");
   return actor.id;
 }
 
 export function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
-  requireAdmin(actor);
+  requireClaimAdmin(actor);
   return claimRepository.listPending(tx);
 }
 
 export function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
-  requireAdmin(actor);
+  requireClaimAdmin(actor);
   const id = claimIdSchema.safeParse(rawId);
   return id.success ? claimRepository.findDetail(id.data, tx) : null;
 }
@@ -34,7 +34,7 @@ export async function startClaimReview(
   rawId: string,
   tx?: Prisma.TransactionClient,
 ) {
-  const actorId = requireAdmin(actor);
+  const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
 
   async function startReview(db: Prisma.TransactionClient) {
@@ -62,7 +62,7 @@ export async function resolveClaim(
   input: unknown,
   tx?: Prisma.TransactionClient,
 ) {
-  const actorId = requireAdmin(actor);
+  const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
   const { amountAwardedVnd, deductPercent, reason } = parseValidatedInput(claimDecisionSchema, input, {
     defaultCode: "ERR-USR-019",
@@ -125,5 +125,5 @@ export async function resolveClaim(
     return { id, status: "RESOLVED" as const, amountAwardedVnd, amountReleasedVnd };
   }
 
-  return tx ? settle(tx) : prisma.$transaction(settle);
+  return tx ? settle(tx) : prisma.$transaction(settle, { isolationLevel: "ReadCommitted" });
 }
