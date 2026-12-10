@@ -124,6 +124,12 @@ gian được ghi UTC.
 
 ## 6. Xét khiếu nại (S3)
 
+Hàng đợi `/disputes` cho Admin hiển thị các khiếu nại `OPEN` và
+`UNDER_REVIEW` từ `DamageClaim`. Trang chi tiết hiển thị cạnh nhau hai biên
+bản `PICKUP` và `RETURN` theo dữ liệu đã lưu. Thao tác bắt đầu xem xét đổi
+`OPEN` thành `UNDER_REVIEW` và ghi audit `claim.start_review` một lần.
+Gửi lại yêu cầu cho khiếu nại đang xem xét trả cùng trạng thái.
+
 ```
 POST /api/admin/claims/:id/resolve { amountAwardedVnd }
   1. requireRole(ADMIN)
@@ -195,6 +201,7 @@ sprint, chưa tồn tại.
 | `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy đơn trước `PICKED_UP` (`CANCELLED` + giải phóng lịch + `VOID` 100% cọc + Q5/Q6 + `NTF-005`/`NTF-006`, US-008) |
 | `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
 | `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
+| `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
 | `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải

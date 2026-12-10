@@ -1,0 +1,82 @@
+import Image from "next/image";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
+import { formatVnd } from "@/features/items/format";
+import { getCurrentUser } from "@/lib/auth";
+import { getPendingClaim } from "@/server/services/claim-review.service";
+
+export const dynamic = "force-dynamic";
+
+type Report = NonNullable<Awaited<ReturnType<typeof getPendingClaim>>>["booking"]["conditionReports"][number];
+
+const dateTime = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function photoSource(value: string | null) {
+  if (value && (/^\/(?![\\/])[^\\]*$/.test(value)
+    || (/^https?:\/\//i.test(value) && URL.canParse(value)))) return value;
+  return null;
+}
+
+function ReportCard({ title, report }: { title: string; report?: Report }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {report && <time dateTime={report.createdAt.toISOString()}>{dateTime.format(report.createdAt)}</time>}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!report && <p>Chưa có biên bản.</p>}
+        {report?.note && <p className="whitespace-pre-wrap break-words">{report.note}</p>}
+        <ul className="space-y-3">
+          {report?.entries.map((entry) => {
+            const src = photoSource(entry.photoUrl);
+            return (
+              <li key={entry.id} className="space-y-2 border-t border-slate-200 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{entry.labelSnapshot}</span>
+                  <Badge variant={entry.state === "OK" ? "success" : "warning"}>
+                    {entry.state === "OK" ? "Đạt" : "Có vấn đề"}
+                  </Badge>
+                </div>
+                {entry.note && <p className="whitespace-pre-wrap break-words">{entry.note}</p>}
+                {src && (
+                  <Image src={src} alt={`Ảnh ${entry.labelSnapshot}`} width={480} height={320}
+                    className="h-auto max-h-72 w-full rounded-lg object-contain" referrerPolicy="no-referrer" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default async function DisputePage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "ADMIN") notFound();
+  const claim = await getPendingClaim(user, (await params).id);
+  if (!claim) notFound();
+
+  const { conditionReports, item, id: bookingId } = claim.booking;
+  return (
+    <div className="page-width space-y-6 py-8">
+      <Link href="/disputes" className="text-sm font-semibold underline">Danh sách khiếu nại</Link>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
+        <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
+        <p className="whitespace-pre-wrap break-words">{claim.reason}</p>
+        {claim.status === "OPEN" ? <ReviewClaimButton claimId={claim.id} /> : <Badge variant="info">Đang xem xét</Badge>}
+      </div>
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <ReportCard title="Biên bản nhận đồ" report={conditionReports.find(({ phase }) => phase === "PICKUP")} />
+        <ReportCard title="Biên bản trả đồ" report={conditionReports.find(({ phase }) => phase === "RETURN")} />
+      </div>
+    </div>
+  );
+}

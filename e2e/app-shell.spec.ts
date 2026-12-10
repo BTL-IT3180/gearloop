@@ -228,7 +228,7 @@ test("ignores role preview cookies without a real login", async ({
     page.getByRole("heading", { name: "Khám phá cùng GearLoop" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Phân xử khiếu nại", { exact: true }),
+    page.getByRole("link", { name: "Khiếu nại", exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
