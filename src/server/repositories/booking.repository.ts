@@ -199,7 +199,7 @@ export const bookingRepository = {
   async createAuditLog(
     tx: Prisma.TransactionClient,
     data: {
-      actorId: number;
+      actorId: number | null;
       action: string;
       entity: string;
       entityId: string;
