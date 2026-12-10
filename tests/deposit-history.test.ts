@@ -1,9 +1,29 @@
+import type { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
 import { appendDepositEntry } from "../src/server/services/deposit-ledger.service";
 import { withDepositBooking } from "./helpers/deposit-booking";
 
-describe("read-only deposit history", () => {
+async function returnBookingWithHold(tx: Prisma.TransactionClient, bookingId: number) {
+  await appendDepositEntry(tx, {
+    bookingId,
+    type: "DEPOSIT_HELD",
+    amountVnd: 1_000,
+    eventKey: "hold",
+    reason: "Deposit history test",
+  });
+  const { returnedAt } = await tx.booking.update({
+    where: { id: bookingId },
+    data: { status: "RETURNED" },
+    select: { returnedAt: true },
+  });
+  if (!returnedAt) throw new Error("Expected database return timestamp");
+  return returnedAt;
+}
+
+const CLAIM_WINDOW_MS = 48 * 60 * 60 * 1_000;
+
+describe("deposit history", () => {
   it("shows the participants the same balance and latest entries first", async () => {
     await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
       const entry = { bookingId, reason: "Deposit history test" };
@@ -58,4 +78,66 @@ describe("read-only deposit history", () => {
         .rejects.toMatchObject({ code: "ERR-USR-008" });
     });
   });
+
+  it("releases the full hold at the 48-hour boundary and records one settlement across repeated reads", async () => {
+    await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
+      const returnedAt = await returnBookingWithHold(tx, bookingId);
+      const dueAt = new Date(returnedAt.getTime() + CLAIM_WINDOW_MS);
+      const renter = { id: renterId, role: "RENTER" } as const;
+
+      const before = await listUserDepositHistory(renter, tx, new Date(dueAt.getTime() - 1));
+      expect(before.find((booking) => booking.bookingId === bookingId)?.balanceVnd).toBe(1_000);
+      await listUserDepositHistory({ id: ownerId, role: "RENTER" }, tx, dueAt);
+      expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
+        .toMatchObject({ status: "RETURNED" });
+
+      const atDeadline = await listUserDepositHistory(renter, tx, dueAt);
+      const ownerRead = await listUserDepositHistory({ id: ownerId, role: "OWNER" }, tx, dueAt);
+      const view = atDeadline.find((booking) => booking.bookingId === bookingId);
+      expect(view).toEqual(ownerRead.find((booking) => booking.bookingId === bookingId));
+      expect(view).toMatchObject({
+        balanceVnd: 0,
+        entries: [
+          { type: "RELEASE", amountVnd: 1_000 },
+          { type: "DEPOSIT_HELD", amountVnd: 1_000 },
+        ],
+      });
+      expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
+        .toMatchObject({ status: "CLOSED", returnedAt });
+      expect(await tx.depositLedger.findMany({ where: { bookingId, type: "RELEASE" } }))
+        .toMatchObject([{ amountVnd: 1_000, createdById: null }]);
+      expect(await tx.auditLog.findMany({
+        where: { action: "ledger.auto_release", entity: "Booking", entityId: String(bookingId) },
+      })).toMatchObject([{ actorId: null, detail: { amountVnd: 1_000 } }]);
+      expect(await tx.notification.findMany({
+        where: { bookingId },
+        select: { userId: true, code: true },
+        orderBy: { userId: "asc" },
+      })).toEqual([ownerId, renterId].sort((a, b) => a - b).map((userId) => ({
+        userId, code: "NTF-009",
+      })));
+    });
+  });
+
+  it.each(["OPEN", "UNDER_REVIEW", "RESOLVED"] as const)(
+    "leaves the held deposit intact if a %s claim exists",
+    async (status) => {
+      await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
+        const returnedAt = await returnBookingWithHold(tx, bookingId);
+        await tx.damageClaim.create({
+          data: { bookingId, openedById: ownerId, status, reason: "Damaged item", amountRequestedVnd: 300 },
+        });
+
+        const history = await listUserDepositHistory(
+          { id: renterId, role: "RENTER" },
+          tx,
+          new Date(returnedAt.getTime() + CLAIM_WINDOW_MS + 1),
+        );
+        expect(history.find((booking) => booking.bookingId === bookingId)?.balanceVnd).toBe(1_000);
+        expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
+          .toMatchObject({ status: "RETURNED" });
+        expect(await tx.notification.count({ where: { bookingId } })).toBe(0);
+      });
+    },
+  );
 });
