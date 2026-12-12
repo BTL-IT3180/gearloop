@@ -1,0 +1,224 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui";
+import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
+import { ConditionReportView } from "@/features/bookings/ConditionReportView";
+import { formatDayRange, formatVnd } from "@/features/items/format";
+import { getCurrentUser } from "@/lib/auth";
+import { errorMessage } from "@/lib/error-catalog";
+import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
+import { AppError } from "@/server/errors";
+import { getBookingHandoverDetail } from "@/server/services/condition-report.service";
+
+export const dynamic = "force-dynamic";
+
+const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function formatIsoVn(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return vnDateTimeFormatter.format(date);
+}
+
+function statusVariant(
+  status: string,
+): "success" | "warning" | "danger" | "info" | "default" {
+  switch (status) {
+    case "APPROVED":
+    case "CLOSED":
+    case "RESOLVED":
+      return "success";
+    case "REQUESTED":
+    case "DEPOSIT_HELD":
+    case "RETURN_PENDING":
+      return "warning";
+    case "PICKED_UP":
+    case "RETURNED":
+      return "info";
+    case "CANCELLED":
+    case "DISPUTED":
+      return "danger";
+    default:
+      return "default";
+  }
+}
+
+export default async function BookingHandoverPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { id } = await params;
+
+  let detail;
+  try {
+    detail = await getBookingHandoverDetail(user, id);
+  } catch (error) {
+    if (error instanceof AppError) {
+      if (error.code === "ERR-USR-008" || error.code === "ERR-USR-011") {
+        return (
+          <div className="page-width max-w-xl py-8 sm:py-10">
+            <Card>
+              <CardContent className="py-6">
+                <p role="alert" className="text-sm font-medium text-red-700">
+                  {error.message}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        );
+      }
+      if (error.code === "ERR-USR-004" || error.code === "ERR-USR-005") {
+        notFound();
+      }
+    }
+    throw error;
+  }
+
+  const { booking, checklistTemplate, pickupReport, returnReport } = detail;
+  const backHref =
+    user.role === "OWNER"
+      ? "/requests"
+      : user.role === "ADMIN"
+        ? "/disputes"
+        : "/bookings";
+  const backLabel =
+    user.role === "OWNER"
+      ? "Quay lại yêu cầu thuê"
+      : user.role === "ADMIN"
+        ? "Quay lại hàng đợi khiếu nại"
+        : "Quay lại đơn thuê của tôi";
+
+  return (
+    <div className="page-width max-w-4xl space-y-6 py-8 sm:py-10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <Link
+            href={backHref}
+            className="text-sm font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+          >
+            ← {backLabel}
+          </Link>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-navy)]">
+            Biên bản giao nhận · Đơn #{booking.id}
+          </h1>
+          <p className="mt-1 text-sm leading-6 text-[var(--color-text-muted)]">
+            {booking.itemTitle} · {booking.categoryName}
+          </p>
+        </div>
+
+        <Badge
+          variant={statusVariant(booking.status)}
+          className="w-fit shrink-0"
+        >
+          {BOOKING_STATUS_LABELS[booking.status]}
+        </Badge>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Thông tin lượt thuê</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 text-sm text-[var(--color-text-muted)]">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              Khung ngày thuê
+              <strong className="mt-1 block text-[var(--color-navy)]">
+                {formatDayRange(booking.startDate, booking.endDate)}
+              </strong>
+              <span className="text-xs">({booking.days} ngày)</span>
+            </div>
+            <div>
+              Người thuê
+              <strong className="mt-1 block text-[var(--color-navy)]">
+                {booking.renterName}
+              </strong>
+            </div>
+            <div>
+              Chủ thiết bị
+              <strong className="mt-1 block text-[var(--color-navy)]">
+                {booking.ownerName}
+              </strong>
+            </div>
+            <div>
+              Cọc đang giữ (snapshot)
+              <strong className="mt-1 block text-[var(--color-navy)] tabular-nums">
+                {formatVnd(booking.depositVnd)}
+              </strong>
+            </div>
+          </div>
+
+          {booking.returnedAt && (
+            <div className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
+              Đã xác nhận trả đồ lúc{" "}
+              <strong>{formatIsoVn(booking.returnedAt)}</strong>. Nếu không có
+              khiếu nại trong{" "}
+              <strong>{booking.claimWindowHours} giờ</strong> (đến{" "}
+              <strong>
+                {booking.autoReleaseDeadlineAt
+                  ? formatIsoVn(booking.autoReleaseDeadlineAt)
+                  : "—"}
+              </strong>
+              ), hệ thống sẽ tự động hoàn cọc (RELEASE).
+            </div>
+          )}
+
+          {!detail.canSubmitPickup &&
+            !detail.canSubmitReturn &&
+            !pickupReport &&
+            !returnReport && (
+              <p className="rounded-lg bg-[var(--color-bg-base)] px-4 py-3 text-xs leading-5 text-[var(--color-text-muted)]">
+                {booking.status === "REQUESTED" ||
+                booking.status === "DEPOSIT_HELD"
+                  ? errorMessage("ERR-USR-016")
+                  : "Lượt thuê hiện chưa có biên bản giao nhận nào."}
+              </p>
+            )}
+        </CardContent>
+      </Card>
+
+      {detail.canSubmitPickup && (
+        <ConditionReportForm
+          bookingId={booking.id}
+          phase="PICKUP"
+          itemTitle={booking.itemTitle}
+          checklistTemplate={checklistTemplate}
+        />
+      )}
+
+      {detail.canSubmitReturn && (
+        <ConditionReportForm
+          bookingId={booking.id}
+          phase="RETURN"
+          itemTitle={booking.itemTitle}
+          checklistTemplate={checklistTemplate}
+        />
+      )}
+
+      {(pickupReport || returnReport) && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          {pickupReport && <ConditionReportView report={pickupReport} />}
+          {returnReport && <ConditionReportView report={returnReport} />}
+        </div>
+      )}
+    </div>
+  );
+}
