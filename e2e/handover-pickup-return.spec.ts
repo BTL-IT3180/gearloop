@@ -78,10 +78,16 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     ).toBeVisible();
 
     // Kiểm tra gate: bấm gửi khi chưa điền checklist -> ERR-USR-013
-    await page
-      .getByRole("button", { name: "Xác nhận nhận đồ", exact: true })
-      .click();
-    await expect(page.getByRole("alert")).toContainText(
+    const pickupSubmit = page.getByRole("button", {
+      name: "Xác nhận nhận đồ",
+      exact: true,
+    });
+    const pickupForm = page.locator("form").filter({ has: pickupSubmit });
+    await expect(
+      pickupForm.getByLabel("Thời điểm chụp ảnh thực tế"),
+    ).not.toHaveValue("");
+    await pickupSubmit.click();
+    await expect(pickupForm.getByRole("alert")).toContainText(
       "Vui lòng hoàn thành biên bản tình trạng thiết bị trước khi tiếp tục.",
     );
 
@@ -119,10 +125,10 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
       uploadJson.data!.url,
     );
 
-    await page
-      .getByRole("button", { name: "Xác nhận nhận đồ", exact: true })
-      .click();
-    await expect(page.getByText("Biên bản nhận đồ (PICKUP)")).toBeVisible({
+    await pickupSubmit.click();
+    await expect(
+      page.getByText("Biên bản nhận đồ (PICKUP)", { exact: true }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByText("Đang thuê", { exact: true })).toBeVisible();
@@ -139,7 +145,18 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     await expect(page).toHaveURL(`/bookings/${bookingId}/handover`);
 
     // Biên bản PICKUP đã khóa hiển thị song song để Owner đối chiếu
-    await expect(page.getByText("Biên bản nhận đồ (PICKUP)")).toBeVisible();
+    await expect(
+      page.getByText("Biên bản nhận đồ (PICKUP)", { exact: true }),
+    ).toBeVisible();
+
+    const returnSubmit = page.getByRole("button", {
+      name: "Xác nhận đã nhận lại đồ",
+      exact: true,
+    });
+    const returnForm = page.locator("form").filter({ has: returnSubmit });
+    await expect(
+      returnForm.getByLabel("Thời điểm chụp ảnh thực tế"),
+    ).not.toHaveValue("");
 
     // Owner điền RETURN: mục đầu NOT_OK + ghi chú + upload PNG mới
     for (let i = 0; i < checklistItems.length; i++) {
@@ -178,11 +195,11 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
       uploadedFilenames.push(returnUploadJson.data.filename);
     }
 
-    await page
-      .getByRole("button", { name: "Xác nhận đã nhận lại đồ", exact: true })
-      .click();
+    await returnSubmit.click();
 
-    await expect(page.getByText("Biên bản trả đồ (RETURN)")).toBeVisible({
+    await expect(
+      page.getByText("Biên bản trả đồ (RETURN)", { exact: true }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByText("Đã trả đồ", { exact: true })).toBeVisible();
