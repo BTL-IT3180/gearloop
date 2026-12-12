@@ -134,6 +134,13 @@ export function OwnerBookingList({
           const isPending =
             booking.status === "REQUESTED" || booking.status === "DEPOSIT_HELD";
           const isApproved = booking.status === "APPROVED";
+          const isPickedUp = booking.status === "PICKED_UP";
+          const canViewHandover =
+            booking.status === "RETURN_PENDING" ||
+            booking.status === "RETURNED" ||
+            booking.status === "CLOSED" ||
+            booking.status === "DISPUTED" ||
+            booking.status === "RESOLVED";
           const isBusy = busyId === booking.id;
 
           return (
@@ -255,6 +262,28 @@ export function OwnerBookingList({
                         </Button>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {isPickedUp && (
+                  <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                    <Link
+                      href={`/bookings/${booking.id}/handover`}
+                      className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                    >
+                      Xác nhận trả đồ
+                    </Link>
+                  </div>
+                )}
+
+                {canViewHandover && (
+                  <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                    <Link
+                      href={`/bookings/${booking.id}/handover`}
+                      className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-bg-base)] sm:w-auto"
+                    >
+                      Xem biên bản giao nhận
+                    </Link>
                   </div>
                 )}
               </CardContent>
