@@ -122,6 +122,12 @@ ghi `AuditLog("ledger.auto_release", actorId=null)`, chuyển booking sang
 gán hoặc sửa lại. Các cập nhật booking/ledger sau đó không dịch mốc này. Mốc thời
 gian được ghi UTC.
 
+### 5.1. Giao nhận & biên bản tình trạng thiết bị (US-010 / US-011)
+
+- **Upload ảnh thực tế (`POST /api/uploads/condition-photos`):** nhận `multipart/form-data` (`file` + `capturedAt`), kiểm tra user `RENTER`/`OWNER` đang hoạt động, kiểm tra kích thước ≤ 5 MB, MIME `image/jpeg`/`image/png` khớp magic bytes và `capturedAt` ISO-8601 hợp lệ (không vượt quá hiện tại + 10 phút), lưu ảnh và trả URL `/api/uploads/condition-photos/:filename` (phục vụ qua `GET` yêu cầu đăng nhập, `X-Content-Type-Options: nosniff`). Không thu thập hay lưu tọa độ GPS (E-R6).
+- **Nhận đồ (`POST /api/bookings/:id/pickup`, `RENTER`):** trong transaction `Serializable`, kiểm tra quyền sở hữu `booking.renterId`, kiểm tra trạng thái nguồn `APPROVED` (sai trạng thái → `ERR-USR-016`), kiểm tra đủ toàn bộ mục checklist theo danh mục, ghi chú bắt buộc khi chọn `NOT_OK`, `1..10` ảnh hợp lệ và `capturedAt` (thiếu/sai → `ERR-USR-013`). Chuyển `APPROVED → PICKED_UP`, lưu `ConditionReport(PICKUP)` bất biến (trigger DB snapshot `labelSnapshot`/`requiredSnapshot`), ghi `AuditLog("booking.pickup")` và phát `NTF-007` cho Owner.
+- **Trả đồ (`POST /api/bookings/:id/return`, `OWNER`):** trong transaction `Serializable`, kiểm tra quyền sở hữu `item.ownerId`, kiểm tra trạng thái nguồn `PICKED_UP` (sai trạng thái → `ERR-USR-017`), kiểm tra đầy đủ `ConditionReport(RETURN)` tương tự (`ERR-USR-013`). Chuyển `PICKED_UP → RETURNED` (trigger `Booking_check_links` tự ghi `returnedAt` UTC một lần để làm mốc `claim_window_hours`), lưu `ConditionReport(RETURN)` bất biến, ghi `AuditLog("booking.return")` và phát `NTF-008` cho Renter.
+
 ## 6. Xét khiếu nại (S3)
 
 Hàng đợi `/disputes` cho Admin hiển thị các khiếu nại `OPEN` và
@@ -199,7 +205,11 @@ sprint, chưa tồn tại.
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
 | `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `VOID` cọc + `NTF-003`, US-007) |
 | `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy đơn trước `PICKED_UP` (`CANCELLED` + giải phóng lịch + `VOID` 100% cọc + Q5/Q6 + `NTF-005`/`NTF-006`, US-008) |
-| `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
+| `GET` | `/api/bookings/:id/handover` | Renter/Owner/Admin | ✅ | Chi tiết giao nhận, checklist theo danh mục và biên bản `PICKUP`/`RETURN` (chính chủ đơn/thiết bị hoặc Admin chỉ đọc) |
+| `POST` | `/api/bookings/:id/pickup` | Renter | ✅ | Hoàn thành biên bản `PICKUP` + chuyển `APPROVED → PICKED_UP` + `NTF-007` (US-010) |
+| `POST` | `/api/bookings/:id/return` | Owner | ✅ | Hoàn thành biên bản `RETURN` + chuyển `PICKED_UP → RETURNED` (DB tự ghi `returnedAt`) + `NTF-008` (US-011) |
+| `POST` | `/api/uploads/condition-photos` | Renter/Owner | ✅ | Tải ảnh biên bản (JPG/PNG ≤ 5MB, khớp magic bytes + `capturedAt`), trả `/api/uploads/condition-photos/:filename` |
+| `GET` | `/api/uploads/condition-photos/:filename` | đã đăng nhập | ✅ | Đọc ảnh biên bản đã tải lên (`X-Content-Type-Options: nosniff`) |
 | `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
 | `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
