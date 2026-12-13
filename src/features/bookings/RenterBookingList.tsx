@@ -131,6 +131,14 @@ export function RenterBookingList({
             booking.status === "REQUESTED" ||
             booking.status === "DEPOSIT_HELD" ||
             booking.status === "APPROVED";
+          const canConfirmPickup = booking.status === "APPROVED";
+          const canViewHandover =
+            booking.status === "PICKED_UP" ||
+            booking.status === "RETURN_PENDING" ||
+            booking.status === "RETURNED" ||
+            booking.status === "CLOSED" ||
+            booking.status === "DISPUTED" ||
+            booking.status === "RESOLVED";
           const nearStartWarning = isWithin48Hours(booking);
           const isBusy = busyId === booking.id;
 
@@ -207,15 +215,36 @@ export function RenterBookingList({
                         Cảnh báo (Q5): Lịch nhận đồ còn ≤ 48 giờ. Bạn vẫn có thể hủy và được hoàn 100% cọc.
                       </p>
                     )}
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      className="min-h-10 w-full sm:w-auto"
-                      isLoading={isBusy}
-                      onClick={() => handleCancel(booking.id)}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                      {canConfirmPickup && (
+                        <Link
+                          href={`/bookings/${booking.id}/handover`}
+                          className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                        >
+                          Xác nhận nhận đồ
+                        </Link>
+                      )}
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        className="min-h-10 w-full sm:w-auto"
+                        isLoading={isBusy}
+                        onClick={() => handleCancel(booking.id)}
+                      >
+                        Hủy đơn
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {canViewHandover && (
+                  <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                    <Link
+                      href={`/bookings/${booking.id}/handover`}
+                      className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-bg-base)] sm:w-auto"
                     >
-                      Hủy đơn
-                    </Button>
+                      Xem biên bản giao nhận
+                    </Link>
                   </div>
                 )}
               </CardContent>
