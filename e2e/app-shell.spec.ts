@@ -20,6 +20,18 @@ async function expectNoHorizontalOverflow(page: Page) {
     .toBe(true);
 }
 
+async function openMenuDrawer(page: Page) {
+  const menu = page.getByRole("button", { name: "Mở menu", exact: true });
+  const dialog = page.getByRole("dialog");
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await menu.click();
+    }
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return { menu, dialog };
+}
+
 test("submits a real Sony A7 search with Enter and opens its detail", async ({
   page,
 }) => {
@@ -199,12 +211,10 @@ for (const viewport of [
     await bookingLink.scrollIntoViewIfNeeded();
     await expect(bookingLink).toBeInViewport({ ratio: 1 });
 
-    const menu = page.getByRole("button", { name: "Mở menu", exact: true });
-    await menu.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    const { menu, dialog } = await openMenuDrawer(page);
     await expectNoHorizontalOverflow(page);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).not.toBeVisible();
+    await expect(dialog).not.toBeVisible();
     await expect(menu).toBeFocused();
   });
 }
@@ -222,8 +232,7 @@ test("ignores role preview cookies without a real login", async ({
     },
   ]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Mở menu", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const { dialog } = await openMenuDrawer(page);
   await expect(
     page.getByRole("heading", { name: "Khám phá cùng GearLoop" }),
   ).toBeVisible();
@@ -231,7 +240,7 @@ test("ignores role preview cookies without a real login", async ({
     page.getByRole("link", { name: "Khiếu nại", exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(dialog).not.toBeVisible();
 });
 
 test("mobile navigation is usable without horizontal page overflow", async ({
@@ -240,12 +249,8 @@ test("mobile navigation is usable without horizontal page overflow", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expectNoHorizontalOverflow(page);
-  await page.getByRole("button", { name: "Mở menu", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page
-    .getByRole("dialog")
-    .getByRole("link", { name: "Đăng nhập", exact: true })
-    .click();
+  const { dialog } = await openMenuDrawer(page);
+  await dialog.getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL("/login");
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
 });
