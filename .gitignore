@@ -21,3 +21,6 @@ test-results/
 
 #test db
 .env.test
+
+# local condition report uploads
+.uploads/
