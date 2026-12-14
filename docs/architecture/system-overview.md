@@ -26,7 +26,8 @@ Trình duyệt (Next.js App Router)
 Nguyên tắc mirror từ template MedBook: **mỗi tầng chỉ gọi tầng ngay dưới nó**.
 Route nhận request, Service giữ nghiệp vụ + transaction, Repository giữ toàn
 bộ query. Quyết định và hợp đồng từng tầng chi tiết ở
-[ADR-006](./adrs/006-layered-architecture.md).
+[ADR-006](./adrs/006-layered-architecture.md). Xem thêm đối chiếu MVC và các mẫu thiết kế tại
+[./design-patterns.md](./design-patterns.md).
 
 ## 2. Hợp đồng từng tầng
 
