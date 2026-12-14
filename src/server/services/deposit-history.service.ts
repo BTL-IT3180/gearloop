@@ -9,12 +9,10 @@ import {
   listDepositBookings,
   listDueDepositBookings,
 } from "../repositories/deposit-history.repository";
+import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
 import { emitNotifications } from "./notification.service";
-
-const DEFAULT_CLAIM_WINDOW_HOURS = 48;
-const HOUR_MS = 60 * 60 * 1_000;
 
 async function releaseDueDeposit(
   tx: Prisma.TransactionClient,
@@ -74,12 +72,9 @@ export async function listUserDepositHistory(
 
   const scope = actor.role === "OWNER" ? { item: { ownerId: actor.id } } : { renterId: actor.id };
   const policy = await bookingRepository.findPolicyValue(tx ?? prisma, "claim_window_hours");
-  const claimWindowHours = policy ? Number(policy.value) : DEFAULT_CLAIM_WINDOW_HOURS;
+  const claimWindowHours = getClaimWindowHours(policy?.value);
   const cutoff = new Date(now.getTime() - claimWindowHours * HOUR_MS);
-  if (!Number.isSafeInteger(claimWindowHours) || claimWindowHours < 1
-    || Number.isNaN(cutoff.getTime())) {
-    throw new AppError("ERR-SYS-001");
-  }
+  if (Number.isNaN(cutoff.getTime())) throw new AppError("ERR-SYS-001");
 
   const eligibility: Prisma.BookingWhereInput = {
     ...scope,

@@ -398,8 +398,9 @@ stateDiagram-v2
     PICKED_UP --> RETURN_PENDING : Renter trả
     RETURN_PENDING --> RETURNED : Owner ghi biên bản RETURN
     RETURNED --> CLOSED : hết claim_window_hours không claim<br/>→ ledger RELEASE tự động
-    RETURNED --> DISPUTED : có biên bản NOT_OK → claim
-    DISPUTED --> RESOLVED : Admin xét<br/>→ ledger DEDUCT hoặc RELEASE
+    RETURNED --> RETURNED : Owner hoặc Renter mở claim từ mục RETURN NOT_OK<br/>→ giữ cọc
+    RETURNED --> RESOLVED : Admin phân xử claim<br/>→ ledger DEDUCT và/hoặc RELEASE
+    DISPUTED --> RESOLVED : Admin phân xử booking đã ở DISPUTED
     CANCELLED --> [*]
     CLOSED --> [*]
     RESOLVED --> [*]
@@ -422,8 +423,8 @@ trong luồng hiện tại và không triển khai trạng thái `EXPIRED` (Q3).
 | `APPROVED` | `CANCELLED` | Renter hoặc Owner (trước `PICKED_UP`) | Lịch `kind = FREE`, `bookingId = NULL`; ghi `RELEASE` toàn bộ HOLD còn nguyên khi > 0; hủy sau `PICKED_UP` → `ERR-USR-007` |
 | `APPROVED` | `PICKED_UP` | Owner | Phải có biên bản `PICKUP` đầy đủ mục required |
 | `RETURNED` | `CLOSED` | **Hệ thống** (timer) | Không claim trong `claim_window_hours` → `RELEASE` |
-| `RETURNED` | `DISPUTED` | Owner hoặc Renter | Claim mới chỉ khi biên bản RETURN có `NOT_OK` |
-| `DISPUTED` | `RESOLVED` | Admin | Award ≤ `depositVnd` (vượt → `ERR-USR-019`); ghi `DEDUCT` + phần nhả lại |
+| `RETURNED` | `RETURNED` | Owner hoặc Renter của booking | Mở claim trong cửa sổ Q4, dẫn chiếu mục `NOT_OK` của biên bản `RETURN` và giữ nguyên HOLD |
+| `RETURNED` / `DISPUTED` | `RESOLVED` | Admin | Claim `OPEN` hoặc `UNDER_REVIEW`; award ≤ số cọc đang giữ (vượt → `ERR-USR-019`); ghi `DEDUCT` và phần nhả lại nếu tương ứng dương |
 | `CANCELLED` / `CLOSED` | bất kỳ | **Không ai** | Trạng thái kết thúc |
 | `RESOLVED` | bất kỳ | **Không ai trong luồng hiện tại** | Kết thúc phân xử claim |
 
@@ -443,6 +444,7 @@ Ba điều cần nhớ:
 stateDiagram-v2
     [*] --> OPEN : mở từ biên bản RETURN có NOT_OK
     OPEN --> UNDER_REVIEW : Admin nhận xét
+    OPEN --> RESOLVED : Admin chốt quyết định trực tiếp
     UNDER_REVIEW --> RESOLVED : chốt award ≤ deposit
 ```
 

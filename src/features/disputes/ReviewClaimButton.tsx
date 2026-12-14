@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui";
 import type { ApiFailure } from "@/lib/api-response";
@@ -10,7 +9,6 @@ export function ReviewClaimButton({ claimId, openDetail = false }: {
   claimId: number;
   openDetail?: boolean;
 }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -25,9 +23,9 @@ export function ReviewClaimButton({ claimId, openDetail = false }: {
           return;
         }
         if (openDetail) {
-          router.push(`/disputes/${claimId}`);
+          window.location.assign(`/disputes/${claimId}`);
         } else {
-          router.refresh();
+          window.location.reload();
         }
       } catch {
         setError(errorMessage("ERR-SYS-001"));

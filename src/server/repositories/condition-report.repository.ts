@@ -50,6 +50,11 @@ export const bookingHandoverSelect = {
       amountVnd: true,
     },
   },
+  claims: {
+    take: 1,
+    orderBy: [{ resolvedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+    select: { id: true, status: true, amountRequestedVnd: true, amountAwardedVnd: true },
+  },
   conditionReports: {
     orderBy: { createdAt: "asc" as const },
     select: {

@@ -83,6 +83,8 @@ export function NotificationCenter({
     items.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
   const bookingListPath =
     userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
+  const claimHref = selected && (selected.code === "NTF-010" || selected.code === "NTF-011") &&
+    !selected.href.startsWith("/notifications?") ? selected.href : null;
 
   async function markRead(item: NotificationView) {
     setSelectedId(item.id);
@@ -333,7 +335,14 @@ export function NotificationCenter({
                     )}
                   </div>
                 )}
-                {bookingListPath && selected.bookingSummary && (
+                {claimHref ? (
+                  <Link
+                    href={claimHref}
+                    className="inline-flex min-h-10 items-center font-semibold text-[var(--color-green)] underline underline-offset-4"
+                  >
+                    Xem khiếu nại
+                  </Link>
+                ) : bookingListPath && selected.bookingSummary && (
                   <a
                     href={`${bookingListPath}#${bookingListAnchor(selected.bookingSummary.id)}`}
                     className="inline-flex min-h-10 items-center font-semibold text-[var(--color-green)] underline underline-offset-4"

@@ -7,7 +7,7 @@ import {
   approveBookingRequest,
   createBookingRequest,
 } from "../src/server/services/booking.service";
-import { getPendingClaim } from "../src/server/services/claim-review.service";
+import { getClaimDetail } from "../src/server/services/claim-review.service";
 import {
   confirmBookingPickup,
   confirmBookingReturn,
@@ -527,7 +527,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
     expect(adminRead.pickupReport).not.toBeNull();
   });
 
-  it("AC-010-04 & AC-011-04: ghi nhận lỗi có sẵn (PICKUP NOT_OK) và hư hỏng mới (RETURN NOT_OK), liên thông getPendingClaim", async () => {
+  it("AC-010-04 & AC-011-04: ghi nhận lỗi có sẵn (PICKUP NOT_OK) và hư hỏng mới (RETURN NOT_OK) để phân xử", async () => {
     const approved = await createApprovedBooking("2030-07-20", "2030-07-21");
 
     await confirmBookingPickup(
@@ -569,12 +569,16 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       },
     });
 
-    const pendingDetail = await getPendingClaim(
+    const pendingDetail = await getClaimDetail(
       { id: adminUserId, role: "ADMIN" },
       String(claim.id),
       db,
     );
     expect(pendingDetail?.booking.conditionReports).toHaveLength(2);
+    expect(pendingDetail?.capturedAtByPhase).toEqual({
+      PICKUP: "2030-07-10T09:20:00.000Z",
+      RETURN: "2030-07-10T09:25:00.000Z",
+    });
     expect(pendingDetail?.booking.conditionReports[0].phase).toBe("PICKUP");
     expect(pendingDetail?.booking.conditionReports[1].phase).toBe("RETURN");
     expect(

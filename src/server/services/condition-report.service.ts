@@ -1,6 +1,7 @@
 import {
   Prisma,
   type BookingStatus,
+  type ClaimStatus,
   type PrismaClient,
   type ReportItemState,
   type ReportPhase,
@@ -18,11 +19,9 @@ import {
   type BookingHandoverRecord,
   type DbClient,
 } from "../repositories/condition-report.repository";
+import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { isConcurrencyConflict, type BookingActor } from "./booking.service";
 import { emitNotification } from "./notification.service";
-
-const DEFAULT_CLAIM_WINDOW_HOURS = 48;
-const HOUR_MS = 60 * 60 * 1000;
 
 export type ChecklistTemplateItemView = {
   id: number;
@@ -81,6 +80,8 @@ export type BookingHandoverDetailView = {
   returnReport: ConditionReportView | null;
   canSubmitPickup: boolean;
   canSubmitReturn: boolean;
+  claim: { id: number; status: ClaimStatus; amountRequestedVnd: number; amountAwardedVnd: number | null } | null;
+  canOpenClaim: boolean;
 };
 
 function toRbacSession(actor: BookingActor | null | undefined) {
@@ -119,21 +120,12 @@ async function assertActiveHandoverActor(
   return { id: userRecord.id, role: userRecord.role };
 }
 
-function resolveClaimWindowHours(rawValue: string | undefined): number {
-  const parsed =
-    rawValue !== undefined ? Number(rawValue) : DEFAULT_CLAIM_WINDOW_HOURS;
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    return DEFAULT_CLAIM_WINDOW_HOURS;
-  }
-  return parsed;
-}
-
 type CapturedAtByPhase = {
   PICKUP?: string | null;
   RETURN?: string | null;
 };
 
-function extractCapturedAtByPhase(
+export function extractCapturedAtByPhase(
   logs: readonly { action: string; detail: Prisma.JsonValue | null }[],
 ): CapturedAtByPhase {
   const result: CapturedAtByPhase = {};
@@ -146,7 +138,7 @@ function extractCapturedAtByPhase(
       continue;
     }
     const rawCapturedAt = (log.detail as Record<string, unknown>).capturedAt;
-    if (typeof rawCapturedAt !== "string") {
+    if (typeof rawCapturedAt !== "string" || Number.isNaN(Date.parse(rawCapturedAt))) {
       continue;
     }
     if (log.action === "booking.pickup" && result.PICKUP === undefined) {
@@ -204,7 +196,8 @@ function formatHandoverDetailView(
   const returnReport = returnRaw
     ? formatConditionReport(returnRaw, capturedAtByPhase.RETURN ?? null)
     : null;
-  const { heldVnd } = summarizeDeposit(record.ledgerEntries);
+  const { heldVnd, balanceVnd } = summarizeDeposit(record.ledgerEntries);
+  const [claim = null] = record.claims;
   const autoReleaseDeadlineAt = record.returnedAt
     ? new Date(
         record.returnedAt.getTime() + claimWindowHours * HOUR_MS,
@@ -251,6 +244,12 @@ function formatHandoverDetailView(
       record.item.ownerId === actor.id &&
       record.status === "PICKED_UP" &&
       !returnReport,
+    claim,
+    canOpenClaim:
+      actor.role !== "ADMIN" && record.status === "RETURNED" && !claim &&
+      autoReleaseDeadlineAt !== null && Date.now() < Date.parse(autoReleaseDeadlineAt) &&
+      heldVnd === record.depositVnd && balanceVnd === heldVnd && pickupReport !== null &&
+      (returnReport?.entries.some(({ state }) => state === "NOT_OK") ?? false),
   };
 }
 
@@ -289,13 +288,10 @@ export async function getBookingHandoverDetail(
   }
 
   const [policy, auditLogs] = await Promise.all([
-    db.policySetting.findUnique({
-      where: { key: "claim_window_hours" },
-      select: { value: true },
-    }),
+    bookingRepository.findPolicyValue(db, "claim_window_hours"),
     conditionReportRepository.findHandoverAuditLogs(db, bookingId),
   ]);
-  const claimWindowHours = resolveClaimWindowHours(policy?.value);
+  const claimWindowHours = getClaimWindowHours(policy?.value);
 
   return formatHandoverDetailView(
     record,
@@ -401,7 +397,7 @@ export async function confirmBookingPickup(
         return formatHandoverDetailView(
           detail,
           renter,
-          resolveClaimWindowHours(policy?.value),
+          getClaimWindowHours(policy?.value),
           {
             ...capturedAtByPhase,
             PICKUP: capturedAtByPhase.PICKUP ?? parsed.capturedAt,
@@ -488,7 +484,7 @@ export async function confirmBookingReturn(
         if (!detail || !detail.returnedAt) {
           throw new AppError("ERR-SYS-001");
         }
-        const claimWindowHours = resolveClaimWindowHours(policy?.value);
+        const claimWindowHours = getClaimWindowHours(policy?.value);
 
         await bookingRepository.createAuditLog(tx, {
           actorId: owner.id,
