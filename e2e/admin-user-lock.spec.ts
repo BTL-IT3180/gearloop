@@ -20,10 +20,15 @@ test("admin can lock and unlock user accounts with audit + NTF-012 and locked lo
       select: { id: true },
     });
 
-    // 1. Renter truy cập /admin bị từ chối (404)
+    // 1. Renter truy cập /admin bị từ chối (NotFound + API trả 403 ERR-USR-008)
     await signIn(page, "an@gearloop.local");
-    const nonAdminResponse = await page.goto("/admin");
-    expect(nonAdminResponse?.status()).toBe(404);
+    await page.goto("/admin");
+    await expect(
+      page.getByRole("heading", { name: "Trang bạn tìm không có ở đây." }),
+    ).toBeVisible();
+    const nonAdminApiRes = await page.request.get("/api/admin/users");
+    expect(nonAdminApiRes.status()).toBe(403);
+    expect((await nonAdminApiRes.json()).code).toBe("ERR-USR-008");
 
     // 2. Đăng xuất Renter, đăng nhập Admin và vào /admin -> chuyển tới /admin/users
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();

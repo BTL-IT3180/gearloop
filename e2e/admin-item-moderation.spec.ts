@@ -33,10 +33,24 @@ test("admin can suspend/restore items, block public access, and inspect immutabl
     });
     targetItemId = item.id;
 
-    // 1. Renter truy cập /admin/items và /admin/audit-logs bị chặn (404)
+    // 1. Renter truy cập /admin/items và /admin/audit-logs bị chặn (NotFound + API 403)
     await signIn(page, "an@gearloop.local");
-    expect((await page.goto("/admin/items"))?.status()).toBe(404);
-    expect((await page.goto("/admin/audit-logs"))?.status()).toBe(404);
+    await page.goto("/admin/items");
+    await expect(
+      page.getByRole("heading", { name: "Trang bạn tìm không có ở đây." }),
+    ).toBeVisible();
+    await page.goto("/admin/audit-logs");
+    await expect(
+      page.getByRole("heading", { name: "Trang bạn tìm không có ở đây." }),
+    ).toBeVisible();
+
+    const itemsApiRes = await page.request.get("/api/admin/items");
+    expect(itemsApiRes.status()).toBe(403);
+    expect((await itemsApiRes.json()).code).toBe("ERR-USR-008");
+
+    const auditsApiRes = await page.request.get("/api/admin/audit-logs");
+    expect(auditsApiRes.status()).toBe(403);
+    expect((await auditsApiRes.json()).code).toBe("ERR-USR-008");
 
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
     await expect(page).toHaveURL("/");
@@ -60,9 +74,14 @@ test("admin can suspend/restore items, block public access, and inspect immutabl
     await expect(itemCard).toContainText("Bị tạm khóa");
     await expect(itemCard).toContainText(suspendReason);
 
-    // 3. Trang công khai /items/:id trả 404 khi tin đang bị tạm ẩn
-    const hiddenDetailRes = await page.goto(`/items/${targetItemId}`);
-    expect(hiddenDetailRes?.status()).toBe(404);
+    // 3. Trang công khai /items/:id hiển thị 404 và API trả 404 ERR-USR-004 khi tin đang bị tạm ẩn
+    await page.goto(`/items/${targetItemId}`);
+    await expect(
+      page.getByRole("heading", { name: "Trang bạn tìm không có ở đây." }),
+    ).toBeVisible();
+    const hiddenApiRes = await page.request.get(`/api/items/${targetItemId}`);
+    expect(hiddenApiRes.status()).toBe(404);
+    expect((await hiddenApiRes.json()).code).toBe("ERR-USR-004");
 
     // 4. Admin bỏ ẩn tin đăng và xác minh hiển thị lại
     await page.goto("/admin/items");
@@ -75,8 +94,10 @@ test("admin can suspend/restore items, block public access, and inspect immutabl
       .click();
 
     await expect(suspendedCard).toContainText("Đang mở");
-    const restoredDetailRes = await page.goto(`/items/${targetItemId}`);
-    expect(restoredDetailRes?.status()).toBe(200);
+    await page.goto(`/items/${targetItemId}`);
+    await expect(
+      page.getByRole("heading", { name: item.title, level: 1 }),
+    ).toBeVisible();
 
     // 5. Nhật ký kiểm toán ghi nhận đủ thao tác
     await page.goto("/admin/audit-logs");
