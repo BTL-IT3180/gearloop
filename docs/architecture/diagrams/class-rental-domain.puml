@@ -1,0 +1,120 @@
+@startuml
+!pragma layout smetana
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FAFAFA
+skinparam nodesep 45
+skinparam ranksep 55
+hide circle
+hide empty members
+title GearLoop | Rental domain
+
+abstract class User {
+  fullName : String
+  email : String
+  isActive : Boolean
+  +markNotificationsRead()
+}
+class Administrator {
+  +lockAccount(user, reason)
+  +unlockAccount(user, reason)
+  +suspendItem(item, reason)
+  +restoreItem(item, reason)
+}
+class Owner {
+  +publishItem()
+  +reviseTerms(item)
+  +approve(booking)
+  +reject(booking)
+}
+class Renter {
+  +requestBooking(item, start, end)
+  +cancelBeforePickup(booking)
+}
+User <|-- Administrator
+User <|-- Owner
+User <|-- Renter
+
+class Category {
+  name : String
+}
+class Item {
+  title : String
+  replacementValueVnd : Integer
+  status : ItemStatus
+  +isAvailable(start, end) : Boolean
+  +quoteRent(days) : Integer
+  +archive()
+}
+class RateTier {
+  minDays : Integer
+  maxDays : Integer [0..1]
+  pricePerDayVnd : Integer
+  +covers(days) : Boolean
+}
+class DepositPolicy {
+  percent : Integer {20..50}
+  +depositFor(replacementValueVnd) : Integer
+}
+class PolicySetting {
+  key : String
+  value : String
+}
+class CalendarDay {
+  date : Date
+  kind : CalendarDayKind
+  +reserve(booking)
+  +release()
+  +block()
+}
+class Booking {
+  startDate : Date
+  endDate : Date
+  status : BookingStatus
+  totalVnd : Integer {readOnly}
+  depositVnd : Integer {readOnly}
+  returnedAt : DateTime [0..1]
+  +rentalDays() : Integer
+  +heldBalanceVnd() : Integer
+  +closeIfUnclaimed(now)
+}
+class DepositLedger <<append-only entry>> {
+  type : LedgerEntryType
+  amountVnd : Integer {positive}
+  eventKey : String
+  reason : String
+  createdAt : DateTime
+  +balanceEffectVnd() : Integer
+}
+class Notification {
+  code : String
+  createdAt : DateTime
+  readAt : DateTime [0..1]
+  +markRead()
+}
+
+Owner "1" -- "0..*" Item : owns
+Renter "1" -- "0..*" Booking : requests
+Category "1" -right- "0..*" Item : classifies
+Item "1" -right- "0..*" Booking : rented through
+Item "1" *-- "0..*" RateTier
+Item "1" *-- "0..1" DepositPolicy
+Item "1" *-- "0..*" CalendarDay
+Booking "0..1" -- "0..*" CalendarDay : occupies
+Booking "1" -- "0..*" DepositLedger : records
+User "0..1" -- "0..*" DepositLedger : creates
+User "1" -- "0..*" Notification : receives
+Booking "0..1" -- "0..*" Notification : booking context
+Item "0..1" -- "0..*" Notification : item context
+DepositPolicy ..> PolicySetting : deposit_cap_percent
+Booking ..> PolicySetting : claim_window_hours
+
+legend bottom
+  User specializations represent mutually exclusive roles on one account.
+  Rental dates are inclusive. Only BOOKED days reference a booking for the same item.
+  Rates may change, but rental and deposit totals are fixed at booking creation.
+endlegend
+@enduml

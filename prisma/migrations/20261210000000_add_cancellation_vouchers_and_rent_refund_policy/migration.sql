@@ -6,7 +6,7 @@ ALTER TABLE "Booking"
     ADD CONSTRAINT "Booking_rental_refund_policy_nonnegative_check"
         CHECK ("rentalRefundPolicyVnd" >= 0 AND "rentalRefundPolicyVnd" <= "totalVnd"),
     ADD CONSTRAINT "Booking_voucher_discount_nonnegative_check"
-        CHECK ("voucherDiscountVnd" >= 0 AND "voucherDiscountVnd" <= "totalVnd");
+        CHECK ("voucherDiscountVnd" >= 0);
 
 CREATE TABLE "RentalVoucher" (
     "id" SERIAL NOT NULL,

@@ -1,0 +1,106 @@
+@startuml
+!pragma layout smetana
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #FAFAFA
+skinparam nodesep 45
+skinparam ranksep 55
+hide circle
+hide empty members
+title GearLoop | Handover evidence and damage claims
+
+abstract class User {
+  fullName : String
+  isActive : Boolean
+}
+class Renter {
+  +confirmPickup(booking, report)
+  +openClaim(booking, reason, amount)
+}
+class Owner {
+  +confirmReturn(booking, report)
+  +openClaim(booking, reason, amount)
+}
+class Administrator {
+  +startReview(claim)
+  +resolve(claim, awardVnd, reason)
+}
+User <|-- Renter
+User <|-- Owner
+User <|-- Administrator
+
+class Booking <<shared concept>> {
+  status : BookingStatus
+  depositVnd : Integer {readOnly}
+  returnedAt : DateTime [0..1]
+  +confirmPickup(report)
+  +confirmReturn(report)
+  +heldBalanceVnd() : Integer
+  +resolveClaim(claim)
+}
+class ConditionReport <<immutable>> {
+  phase : ReportPhase
+  note : String [0..1]
+  createdAt : DateTime
+  +containsDamage() : Boolean
+}
+class ConditionReportEntry <<immutable>> {
+  labelSnapshot : String {readOnly}
+  requiredSnapshot : Boolean {readOnly}
+  state : ReportItemState
+  note : String [0..1]
+  photoUrl : String [0..1]
+}
+class ChecklistTemplateItem {
+  label : String
+  required : Boolean
+  +appliesTo(category) : Boolean
+}
+class DamageClaim {
+  status : ClaimStatus
+  reason : String
+  amountRequestedVnd : Integer
+  amountAwardedVnd : Integer [0..1]
+  resolvedAt : DateTime [0..1]
+  +startReview()
+  +resolve(awardVnd, reason)
+}
+class DepositLedger <<append-only entry>> {
+  type : LedgerEntryType
+  amountVnd : Integer {positive}
+  eventKey : String
+  reason : String
+  createdAt : DateTime
+  +signedAmountVnd() : Integer
+}
+class AuditLog <<append-only entry>> {
+  action : String
+  entity : String
+  detail : JSON [0..1]
+  createdAt : DateTime
+}
+
+Renter "1" -- "0..*" Booking : requests
+Booking "1" -- "0..2" ConditionReport : one per phase
+ConditionReport "1" *-- "0..*" ConditionReportEntry : evidence entries
+ChecklistTemplateItem "1" -- "0..*" ConditionReportEntry : templates
+User "1" -- "0..*" ConditionReport : submits
+Booking "1" -- "0..*" DamageClaim : concerns
+User "1" -- "0..*" DamageClaim : opens
+Administrator "0..1" -- "0..*" DamageClaim : resolves
+Booking "1" -- "0..*" DepositLedger : financial history
+User "0..1" -- "0..*" DepositLedger : creates
+User "0..1" -- "0..*" AuditLog : performs
+DamageClaim ..> ConditionReport : uses both phases
+DamageClaim ..> DepositLedger : settlement entries
+
+legend bottom
+  Only the booking's Renter (PICKUP) and item's Owner (RETURN) report and may open a claim.
+  Each report has at most one entry per checklist template item and immutable snapshots.
+  Claim resolution changes RETURNED to RESOLVED and writes at most one DEDUCT and one RELEASE.
+  NULL creator or actor means an automatic system action; NULL resolver means unresolved.
+endlegend
+@enduml

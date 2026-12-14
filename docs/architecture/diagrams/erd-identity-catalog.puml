@@ -1,0 +1,135 @@
+@startuml
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam linetype ortho
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #4A4A4A
+  FontColor #1A1A1A
+  AttributeFontColor #1A1A1A
+}
+skinparam note {
+  BackgroundColor #FAFAFA
+  BorderColor #777777
+  FontColor #222222
+}
+skinparam ArrowColor #555555
+hide circle
+left to right direction
+
+title Identity and Catalog - Entity-Relationship View
+
+note as ScopeNote
+Scope: accounts, revoked sessions, categories, checklist templates,
+items, photos, rate tiers, deposit policies, and operational settings.
+This is the home view for every entity shown; no cross-view references are used.
+end note
+
+entity "User" as User {
+  * id : Int [PK]
+  * email : String [UK]
+  * passwordHash : String
+  * fullName : String
+  * role : Role = RENTER
+  * isActive : Boolean = true
+  * createdAt : DateTime
+  * updatedAt : DateTime
+}
+
+entity "RevokedAuthSession" as RevokedAuthSession {
+  * id : String (UUID) [PK]
+  * revokedAt : DateTime
+}
+
+entity "Category" as Category {
+  * id : Int [PK]
+  * name : String [UK]
+  o description : String?
+}
+
+entity "ChecklistTemplateItem" as ChecklistTemplateItem {
+  * id : Int [PK]
+  * categoryId : Int [FK]
+  * label : String
+  * required : Boolean = true
+}
+
+entity "Item" as Item {
+  * id : Int [PK]
+  * ownerId : Int [FK]
+  * categoryId : Int [FK]
+  * title : String
+  o description : String?
+  * replacementValueVnd : Int
+  * status : ItemStatus = ACTIVE
+  * createdAt : DateTime
+  * updatedAt : DateTime
+}
+
+entity "ItemPhoto" as ItemPhoto {
+  * id : Int [PK]
+  * itemId : Int [FK]
+  * url : String
+  * isBaseline : Boolean = false
+}
+
+entity "RateTier" as RateTier {
+  * id : Int [PK]
+  * itemId : Int [FK; UK(itemId,minDays)]
+  * minDays : Int [UK(itemId,minDays)]
+  o maxDays : Int?
+  * pricePerDayVnd : Int
+}
+
+entity "DepositPolicy" as DepositPolicy {
+  * id : Int [PK]
+  * itemId : Int [FK; UK]
+  * percent : Int
+}
+
+entity "PolicySetting" as PolicySetting {
+  * key : String [PK]
+  * value : String
+  o note : String?
+  * updatedAt : DateTime
+}
+
+User ||--o{ Item : "owns (ownerId)"
+Category ||--o{ Item : "classifies (categoryId)"
+Category ||--o{ ChecklistTemplateItem : "defines (categoryId)"
+Item ||--o{ ItemPhoto : "has photos (itemId)"
+Item ||--o{ RateTier : "has rates (itemId)"
+Item ||--o| DepositPolicy : "has policy (itemId)"
+
+note bottom of User
+Role: ADMIN | OWNER | RENTER.
+email is unique.
+end note
+
+note bottom of RevokedAuthSession
+Independent revocation registry; there is no foreign key to User.
+end note
+
+note bottom of Item
+ItemStatus: ACTIVE | ARCHIVED | SUSPENDED.
+end note
+
+note bottom of RateTier
+UK (itemId, minDays); maxDays NULL means no upper bound.
+Database checks enforce valid, nonnegative, non-overlapping ranges.
+end note
+
+note bottom of DepositPolicy
+itemId is unique, so each Item has at most one DepositPolicy.
+end note
+
+note bottom of PolicySetting
+Independent key/value settings; there is no foreign key to DepositPolicy.
+Operational keys include claim_window_hours, deposit_cap_percent,
+and suspension_threshold.
+end note
+
+@enduml

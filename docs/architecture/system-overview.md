@@ -1,5 +1,7 @@
 # GearLoop — Tổng quan kiến trúc hệ thống
 
+**Diagrams:** [Index](./diagrams/README.md) · [System components](./diagrams/component-system.svg) · [Local Docker deployment](./diagrams/deployment-local-docker.svg).
+
 Mô tả kiến trúc 3 tầng Route → Service → Repository → Prisma theo ADR-006, và phân biệt rõ **hiện trạng đã có trong repo** với **kế hoạch chưa triển khai**.
 
 Nguồn: adrs/001, 002, 004, 005, 006, 007; README.md; tài liệu CI/CD trước đợt tái cấu trúc (`cicd.md` mục 3 — đã hợp nhất, xem git history); cây `src/` thực tế kiểm tra ngày 12/11/2026; [./api-contract.md](./api-contract.md); [./database-design.md](./database-design.md).

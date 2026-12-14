@@ -1,0 +1,167 @@
+@startuml
+' US-010 and US-011: two implemented handovers for one booking.
+title Pickup and return with immutable condition evidence
+skinparam defaultFontName DejaVu Sans
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+
+actor "Renter" as Renter
+actor "Owner" as Owner
+boundary "POST /api/uploads/\ncondition-photos" as Upload
+boundary "POST /api/bookings/:id/pickup" as PickupRoute
+boundary "POST /api/bookings/:id/return" as ReturnRoute
+control "ConditionReportService\nconfirmBookingPickup /\nconfirmBookingReturn" as Service
+entity "ConditionReportRepository" as Reports
+entity "BookingRepository" as Bookings
+control "NotificationService\nemitNotification" as Notify
+database "Prisma Client" as DBClient
+database "PostgreSQL" as DB
+collections "Validated photo storage" as Photos
+
+== Optional photo upload before either report submission ==
+Renter -> Upload : multipart { file, capturedAt } (same contract for Owner)
+Upload -> Upload : require active RENTER/OWNER;\nvalidate <= 5 MB, JPEG/PNG MIME + magic bytes,\nvalid capturedAt not beyond now + 10 minutes
+alt Invalid image, type, size, or timestamp
+  Upload --> Renter : reject upload; no usable photo URL
+else Valid evidence image
+  Upload -> Photos : store validated JPG/PNG
+  Photos --> Upload : stored filename
+  Upload --> Renter : /api/uploads/condition-photos/:filename
+end
+note over Renter, Photos
+  Photo evidence and timestamps are required; no GPS coordinates are collected.
+  A valid upload alone does not change Booking status or create a report.
+end note
+
+== 1. Renter confirms pickup (Booking initially APPROVED) ==
+Renter -> PickupRoute : POST { capturedAt, note,\nentries: every category checklist item with OK/NOT_OK and photoUrl }
+PickupRoute -> Service : confirmBookingPickup(renter, bookingId, input)
+Service -> Bookings : findUserById(renter.id)
+Bookings -> DBClient : user.findUnique()
+DBClient -> DB : SELECT active account and current role
+DB --> Service : active RENTER
+Service -> Service : requireRole(RENTER); parseBookingId
+
+group Service-owned Serializable pickup transaction
+  Service -> DBClient : $transaction(tx, Serializable)
+  DBClient -> DB : BEGIN ISOLATION LEVEL SERIALIZABLE
+  Service -> Reports : findBookingForHandover(tx, bookingId)
+  Reports -> DBClient : booking.findUnique(...include item, reports, checklist)
+  DBClient -> DB : SELECT Booking, item.ownerId, category checklist,\nand any existing ConditionReports
+  DB --> Service : current handover aggregate
+  Service -> Service : requireOwnership(booking.renterId = session user)
+
+  alt Caller does not own this booking
+    Service -> Service : throw AppError(ERR-USR-008)
+    DBClient -> DB : ROLLBACK
+    Service --> PickupRoute : 403 ERR-USR-008; no report or status change
+  else Status is not APPROVED or PICKUP report already exists
+    Service -> Service : throw AppError(ERR-USR-016)
+    DBClient -> DB : ROLLBACK
+    Service --> PickupRoute : 409 ERR-USR-016; no report or status change
+  else Incomplete/invalid evidence
+    Service -> Service : parseConditionReportInput rejects missing checklist entries,\nmissing notes for NOT_OK, invalid capturedAt/photo URL,\nor photo count outside 1..10
+    Service --> PickupRoute : 400 ERR-USR-013
+    DBClient -> DB : ROLLBACK; Booking remains APPROVED, no report saved
+  else Ownership, state, and complete evidence are valid
+    Service -> Bookings : transitionBookingStatus(tx, APPROVED, PICKED_UP)
+    Bookings -> DBClient : booking.updateMany(id, status = APPROVED)
+    DBClient -> DB : conditional UPDATE to PICKED_UP; require one row
+    Service -> Reports : createConditionReport(tx, PICKUP, renter, parsed input)
+    Reports -> DBClient : conditionReport.create(...entries)
+    DBClient -> DB : INSERT immutable PICKUP report and entries;\nDB trigger snapshots labelSnapshot / requiredSnapshot
+    Service -> Bookings : createAuditLog(tx, booking.pickup)
+    Bookings -> DBClient : auditLog.create()
+    DBClient -> DB : INSERT capturedAt, report id, previous/new status,\nentry, NOT_OK, and photo counts
+    Service -> Notify : emitNotification(tx, Owner, NTF-007)
+    Notify -> DBClient : notificationRepository.create(tx)
+    DBClient -> DB : INSERT NTF-007 for item.ownerId in same transaction
+    Service -> Reports : reload handover and policy/audit data for response
+    Reports -> DBClient : booking.findUnique(...)
+    DBClient -> DB : SELECT PICKED_UP view and immutable report
+    DBClient -> DB : COMMIT pickup
+    DB --> Service : report, status, audit, and NTF-007 committed together
+    Service --> PickupRoute : handover view, status PICKED_UP
+    PickupRoute --> Renter : { data: handover }
+  end
+end
+
+alt Serialization failure, concurrent duplicate, or conditional update conflict
+  DB --> DBClient : serialization/unique error or zero-row transition
+  DBClient -> DB : ROLLBACK all pickup writes
+  DBClient --> Service : conflict
+  Service --> PickupRoute : 409 ERR-SYS-002
+  PickupRoute --> Renter : retry; no partial report, audit, or notification
+end
+
+== 2. Owner confirms return (same Booking now PICKED_UP) ==
+Owner -> ReturnRoute : POST { capturedAt, note,\nentries: complete OK/NOT_OK checklist and evidence photos }
+ReturnRoute -> Service : confirmBookingReturn(owner, bookingId, input)
+Service -> Bookings : findUserById(owner.id)
+Bookings -> DBClient : user.findUnique()
+DBClient -> DB : SELECT active account and current role
+DB --> Service : active OWNER
+Service -> Service : requireRole(OWNER); parseBookingId
+
+group Service-owned Serializable return transaction
+  Service -> DBClient : $transaction(tx, Serializable)
+  DBClient -> DB : BEGIN ISOLATION LEVEL SERIALIZABLE
+  Service -> Reports : findBookingForHandover(tx, bookingId)
+  Reports -> DBClient : booking.findUnique(...include item, reports, checklist)
+  DBClient -> DB : SELECT Booking, item.ownerId, category checklist,\nand existing PICKUP/RETURN reports
+  DB --> Service : current handover aggregate
+  Service -> Service : requireOwnership(booking.item.ownerId = session user)
+
+  alt Caller is not the item Owner
+    Service -> Service : throw AppError(ERR-USR-008)
+    DBClient -> DB : ROLLBACK
+    Service --> ReturnRoute : 403 ERR-USR-008; no report or status change
+  else Status is not PICKED_UP or RETURN report already exists
+    Service -> Service : throw AppError(ERR-USR-017)
+    DBClient -> DB : ROLLBACK
+    Service --> ReturnRoute : 409 ERR-USR-017; no report or status change
+  else Incomplete/invalid return evidence
+    Service -> Service : parseConditionReportInput rejects incomplete checklist,\nmissing NOT_OK note, invalid timestamp/photo,\nor photo count outside 1..10
+    Service --> ReturnRoute : 400 ERR-USR-013
+    DBClient -> DB : ROLLBACK; Booking remains PICKED_UP, no report saved
+  else Ownership, state, and complete evidence are valid
+    Service -> Bookings : transitionBookingStatus(tx, PICKED_UP, RETURNED)
+    Bookings -> DBClient : booking.updateMany(id, status = PICKED_UP)
+    DBClient -> DB : conditional UPDATE to RETURNED; require one row
+    DB -> DB : Booking_check_links trigger writes returnedAt once in UTC\n(application and client never assign returnedAt)
+    Service -> Reports : createConditionReport(tx, RETURN, owner, parsed input)
+    Reports -> DBClient : conditionReport.create(...entries)
+    DBClient -> DB : INSERT immutable RETURN report and entries\nwith checklist label/required snapshots
+    Service -> Reports : reload booking and claim_window_hours policy
+    Reports -> DBClient : booking.findUnique(...returnedAt)
+    DBClient -> DB : SELECT persisted returnedAt and report
+    DB --> Service : returnedAt; verify it is non-null
+    Service -> Bookings : createAuditLog(tx, booking.return)
+    Bookings -> DBClient : auditLog.create()
+    DBClient -> DB : INSERT capturedAt, returnedAt, claimWindowHours,\nreport id, and previous/new status
+    Service -> Notify : emitNotification(tx, Renter, NTF-008)
+    Notify -> DBClient : notificationRepository.create(tx)
+    DBClient -> DB : INSERT NTF-008 for booking.renterId in same transaction
+    DBClient -> DB : COMMIT return
+    DB --> Service : status, returnedAt, report, audit, and NTF-008 committed
+    Service --> ReturnRoute : handover view, status RETURNED,\nautoReleaseDeadlineAt = returnedAt + claimWindowHours (default 48h)
+    ReturnRoute --> Owner : { data: handover }
+  end
+end
+
+alt Serialization failure, concurrent duplicate, or conditional update conflict
+  DB --> DBClient : serialization/unique error or zero-row transition
+  DBClient -> DB : ROLLBACK all return writes
+  DBClient --> Service : conflict
+  Service --> ReturnRoute : 409 ERR-SYS-002
+  ReturnRoute --> Owner : retry; no report, returnedAt change, audit, or notification
+end
+
+note over Service, DB
+  NOT_OK with notes/photos is valid evidence and still permits the handover.
+  No DEDUCT or RELEASE occurs here. After the claim window, a participant's
+  deposit-history read may reconcile RETURNED to CLOSED; this is not a cron job.
+end note
+@enduml

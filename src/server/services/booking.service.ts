@@ -248,6 +248,8 @@ export async function createBookingRequest(
           endDate: endDateObj,
           totalVnd,
           depositVnd: pricing.depositVnd,
+          voucherDiscountVnd,
+          appliedVoucherId: voucherDiscountVnd > 0 ? voucher?.id ?? null : null,
         });
 
         if (voucher && voucherDiscountVnd > 0) {
@@ -259,11 +261,6 @@ export async function createBookingRequest(
           if (redeemed !== 1) {
             throw new AppError("ERR-SYS-002");
           }
-          await bookingRepository.attachVoucherToBooking(tx, {
-            bookingId: created.id,
-            voucherId: voucher.id,
-            discountVnd: voucherDiscountVnd,
-          });
         }
 
         const reservedCount = await bookingRepository.reserveFreeCalendarDays(tx, {

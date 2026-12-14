@@ -1,5 +1,7 @@
 # GearLoop — Mô hình dữ liệu
 
+**Diagrams:** [Index](./diagrams/README.md) · [Identity and catalog ERD](./diagrams/erd-identity-catalog.svg) · [Rental transaction ERD](./diagrams/erd-rental-transaction.svg) · [Handover and administration ERD](./diagrams/erd-handover-administration.svg).
+
 Tài liệu mô tả 19 bảng, các cột nghiệp vụ chính, quan hệ giữa các bảng và
 vòng đời dữ liệu. Danh sách field đầy đủ nằm trong schema Prisma.
 
@@ -477,7 +479,9 @@ stateDiagram-v2
   số tiền 0.
   Số dư = DEPOSIT_HELD − RELEASE − DEDUCT − VOID. Trigger serialize ghi cọc,
   chặn chi vượt số dư và sửa/xóa bút toán. Trigger Booking chặn mọi thay đổi
-  `totalVnd` và `depositVnd` từ lúc tạo booking, kể cả chưa có ledger. Xem
+  `totalVnd`, `depositVnd`, `voucherDiscountVnd` và `appliedVoucherId` từ lúc
+  tạo booking, kể cả chưa có ledger. Voucher được gắn ngay lúc INSERT Booking;
+  luồng đặt không cập nhật lại các snapshot này. Xem
   [ADR-004](./adrs/004-deposit-ledger.md) và
   [ADR-009](./adrs/009-cancellation-deposit-release.md).
   `eventKey` là khóa sự kiện ổn định do server tạo, giữ nguyên khi retry; cùng

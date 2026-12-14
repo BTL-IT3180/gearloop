@@ -98,6 +98,8 @@ export const bookingRepository = {
       endDate: Date;
       totalVnd: number;
       depositVnd: number;
+      voucherDiscountVnd: number;
+      appliedVoucherId: number | null;
     },
   ) {
     return tx.booking.create({
@@ -109,6 +111,8 @@ export const bookingRepository = {
         status: "REQUESTED",
         totalVnd: data.totalVnd,
         depositVnd: data.depositVnd,
+        voucherDiscountVnd: data.voucherDiscountVnd,
+        appliedVoucherId: data.appliedVoucherId,
       },
       select: { id: true },
     });
@@ -148,27 +152,6 @@ export const bookingRepository = {
       data: { redeemedBookingId: null, redeemedAt: null },
     });
     return result.count;
-  },
-
-  async attachVoucherToBooking(
-    tx: Prisma.TransactionClient,
-    params: {
-      bookingId: number;
-      voucherId: number;
-      discountVnd: number;
-      rentalRefundPolicyVnd?: number;
-    },
-  ) {
-    return tx.booking.update({
-      where: { id: params.bookingId },
-      data: {
-        appliedVoucherId: params.voucherId,
-        voucherDiscountVnd: params.discountVnd,
-        ...(params.rentalRefundPolicyVnd === undefined
-          ? {}
-          : { rentalRefundPolicyVnd: params.rentalRefundPolicyVnd }),
-      },
-    });
   },
 
   async setRentalRefundPolicy(

@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam activityBackgroundColor #F5F5F5
+skinparam activityDiamondBackgroundColor white
+title GearLoop | Pickup and return (US-010, US-011)
+
+start
+partition "Pickup at the agreed point | Renter" {
+  :Renter inspects the item, records existing defects\nand submits the PICKUP checklist and photos;
+  if (Active session for this booking's Renter?) then (no)
+    :Deny pickup without changes;
+    stop
+  endif
+  if (APPROVED and no PICKUP report?) then (no)
+    :Reject pickup (ERR-USR-016);
+    stop
+  endif
+  :Check every category entry for OK or NOT_OK,\na note for each NOT_OK, 1–10 valid JPG/PNG\nphotos in total and a valid capturedAt;
+  if (Evidence complete?) then (no)
+    :Reject report (ERR-USR-013)\nKeep APPROVED;
+    stop
+  endif
+  :Conditionally move APPROVED → PICKED_UP\nand save the read-only PICKUP report\nwith checklist snapshots;
+  :Append booking.pickup audit with capturedAt\nand notify Owner (NTF-007);
+  if (Serializable transaction committed?) then (no)
+    :Roll back this pickup attempt,\nincluding audit and notification;
+    stop
+  endif
+}
+partition "Return at the agreed point | Owner" {
+  :Owner inspects the returned item against PICKUP\nand submits the RETURN checklist and photos;
+  if (Active session for this item's Owner?) then (no)
+    :Deny return without changes;
+    stop
+  endif
+  if (PICKED_UP and no RETURN report?) then (no)
+    :Reject return (ERR-USR-017);
+    stop
+  endif
+  :Check every category entry for OK or NOT_OK,\na note for each NOT_OK, 1–10 valid JPG/PNG\nphotos in total and a valid capturedAt;
+  if (Evidence complete?) then (no)
+    :Reject report (ERR-USR-013)\nKeep PICKED_UP;
+    stop
+  endif
+  :Conditionally move PICKED_UP → RETURNED\nDatabase trigger sets returnedAt once in UTC;
+  :Save the read-only RETURN report with snapshots,\nappend booking.return audit with capturedAt\nand notify Renter (NTF-008);
+  if (Serializable transaction committed?) then (no)
+    :Roll back this return attempt,\nincluding audit and notification;
+    stop
+  endif
+}
+:Use returnedAt + 48 hours as the claim deadline\nand earliest automatic release without a claim;
+if (Any RETURN entry marked NOT_OK?) then (yes)
+  :Allow either party to request a claim\nwithin the window (US-012);
+else (no)
+  :No damage claim is eligible;
+endif
+:Keep the deposit held pending settlement (US-009);
+stop
+@enduml

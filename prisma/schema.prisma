@@ -122,18 +122,18 @@ model ChecklistTemplateItem {
 }
 
 model Item {
-  id                  Int        @id @default(autoincrement())
-  ownerId             Int
-  categoryId          Int
-  title               String
-  description         String?
-  replacementValueVnd Int // giá trị thay thế — nền tính cọc
-  status              ItemStatus @default(ACTIVE)
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  id                   Int        @id @default(autoincrement())
+  ownerId              Int
+  categoryId           Int
+  title                String
+  description          String?
+  replacementValueVnd  Int // giá trị thay thế — nền tính cọc
+  status               ItemStatus @default(ACTIVE)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
 
-  owner         User           @relation(fields: [ownerId], references: [id])
-  category      Category       @relation(fields: [categoryId], references: [id])
+  owner         User            @relation(fields: [ownerId], references: [id])
+  category      Category        @relation(fields: [categoryId], references: [id])
   photos        ItemPhoto[]
   rateTiers     RateTier[]
   depositPolicy DepositPolicy?
@@ -221,7 +221,7 @@ model Booking {
   notifications   Notification[]
   voucherIssued   RentalVoucher? @relation("VoucherSource")
   voucherRedeemed RentalVoucher? @relation("VoucherRedemption")
-  appliedVoucher  RentalVoucher? @relation("VoucherApplied", fields: [appliedVoucherId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  appliedVoucher  RentalVoucher? @relation("VoucherApplied", fields: [appliedVoucherId], references: [id], onDelete: Restrict)
 
   @@unique([id, itemId]) // Đích khóa ngoại ghép của CalendarDay, không được trỏ khác thiết bị.
   @@index([renterId])
@@ -238,9 +238,9 @@ model RentalVoucher {
   redeemedAt        DateTime?
   createdAt         DateTime  @default(now())
 
-  recipient       User      @relation(fields: [recipientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sourceBooking   Booking   @relation("VoucherSource", fields: [sourceBookingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  redeemedBooking Booking?  @relation("VoucherRedemption", fields: [redeemedBookingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recipient       User      @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  sourceBooking   Booking   @relation("VoucherSource", fields: [sourceBookingId], references: [id], onDelete: Restrict)
+  redeemedBooking Booking?  @relation("VoucherRedemption", fields: [redeemedBookingId], references: [id], onDelete: Restrict)
   appliedBookings Booking[] @relation("VoucherApplied")
 
   @@index([recipientId, redeemedBookingId, createdAt])
@@ -263,16 +263,16 @@ model ConditionReport {
 }
 
 model ConditionReportEntry {
-  id              Int             @id @default(autoincrement())
-  reportId        Int
-  checklistItemId Int
-  labelSnapshot   String // Nội dung checklist tại lúc lập biên bản, không phụ thuộc mẫu đang sửa.
+  id               Int             @id @default(autoincrement())
+  reportId         Int
+  checklistItemId  Int
+  labelSnapshot    String // Nội dung checklist tại lúc lập biên bản, không phụ thuộc mẫu đang sửa.
   requiredSnapshot Boolean
   state            ReportItemState
   note             String?
   photoUrl         String?
 
-  report        ConditionReport      @relation(fields: [reportId], references: [id])
+  report        ConditionReport       @relation(fields: [reportId], references: [id])
   checklistItem ChecklistTemplateItem @relation(fields: [checklistItemId], references: [id])
 
   // Mỗi mục checklist chỉ ghi MỘT lần trong mỗi biên bản.
@@ -293,7 +293,7 @@ model DamageClaim {
 
   booking  Booking @relation(fields: [bookingId], references: [id])
   openedBy User    @relation("ClaimOpener", fields: [openedById], references: [id])
-  resolvedBy User?   @relation("ClaimResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
+  resolvedBy User?  @relation("ClaimResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
   @@index([status])
