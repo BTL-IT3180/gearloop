@@ -1535,9 +1535,11 @@ Mọi lỗi người dùng giữ dữ liệu nhập, không làm đổi trạng 
 | ERR-SYS-002 | Xung đột đồng thời | Thao tác không thể hoàn thành do xung đột dữ liệu. Vui lòng thử lại. Mã lỗi: ERR-SYS-002. |
 | ERR-SYS-003 | Phiên đăng nhập hết hạn | Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại. Mã lỗi: ERR-SYS-003. |
 
-# Phụ lục C — Truy vết Story → Rule → AC
+# Phụ lục C — Truy vết Story → Rule → AC & Ma trận Truy vết Code/Test (Traceability Matrix)
 
-AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyên mã nguồn; mọi `BR` duy nhất trong namespace story. Số AC mỗi story tính theo ID duy nhất, không tính lần lặp tham chiếu.
+AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyên mã nguồn; mọi `BR` duy nhất trong namespace story. Số AC mỗi story tính theo ID duy nhất, không tính lần lặp tham chiếu (**tổng đủ 95/95 AC** sau khi bổ sung 6 AC còn thiếu: `AC-004-06`, `AC-004-07`, `AC-005-04`, `AC-005-05`, `AC-005-06`, `AC-010-06`).
+
+## C.1 Truy vết Story → Rule → AC (95 AC)
 
 | Story | Rule | AC |
 |---|---|---|
@@ -1555,8 +1557,8 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-003 | BR-003-03 | AC-003-02 |
 | US-003 | BR-003-04 | AC-003-04, AC-003-05, AC-003-06 |
 | US-003 | E-R9 | AC-003-06, AC-003-08 |
-| US-004 | BR-004-01 | AC-004-01, AC-004-03 |
-| US-004 | BR-004-02, E-R1 | AC-004-02 |
+| US-004 | BR-004-01 | AC-004-01, AC-004-03, **AC-004-07** |
+| US-004 | BR-004-02, E-R1 | AC-004-02, **AC-004-06**, **AC-004-07** |
 | US-004 | BR-004-03, E-R8 | AC-004-04 |
 | US-004 | BR-004-04, E-R9 | AC-004-05 |
 | US-005 | BR-005-01, E-R1 | AC-005-01, AC-005-02, AC-005-07 |
@@ -1564,10 +1566,7 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-005 | BR-005-03, E-R2 | AC-005-01, AC-005-07 |
 | US-005 | BR-005-04 `[ĐỀ XUẤT]` | AC-005-09 `[ĐỀ XUẤT]` |
 | US-005 | BR-005-05, E-R8 | AC-005-10 |
-| US-005 | BR-005-06 `[CẦN XÁC NHẬN]` | AC-005-03 |
-| US-008 | BR-008-01, BR-008-03 | AC-008-05 |
-| US-010 | BR-010-01 | AC-010-03, AC-010-05 |
-| US-010 | BR-010-04 | AC-010-01, AC-010-05 |
+| US-005 | BR-005-06 `[CẦN XÁC NHẬN]` & Validation §6 (`ERR-USR-002`/`003`/`022`), E-R9 | AC-005-03, **AC-005-04**, **AC-005-05**, **AC-005-06** |
 | US-006 | BR-006-01 | AC-006-01, AC-006-02 |
 | US-006 | BR-006-02 | AC-006-02 |
 | US-006 | BR-006-03 `[CẦN XÁC NHẬN]` | AC-006-03 |
@@ -1576,9 +1575,9 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-007 | BR-007-03 `[ĐỀ XUẤT]` | AC-007-04 `[ĐỀ XUẤT]` |
 | US-007 | BR-007-04 | AC-007-01, AC-007-02, AC-007-05 |
 | US-007 | BR-007-05, E-R5 | AC-007-07 |
-| US-008 | BR-008-01, E-R2/E-R3 | AC-008-01, AC-008-04 |
+| US-008 | BR-008-01, E-R2/E-R3 | AC-008-01, AC-008-04, AC-008-05 |
 | US-008 | BR-008-02 `[ĐỀ XUẤT]` | AC-008-02, AC-008-03 `[ĐỀ XUẤT]` |
-| US-008 | BR-008-03 | AC-008-04 |
+| US-008 | BR-008-03 | AC-008-04, AC-008-05 |
 | US-008 | BR-008-04, E-R5 | AC-008-06, AC-008-07 |
 | US-009 | BR-009-01, E-R2 | AC-009-01 |
 | US-009 | BR-009-02, BR-009-10 `[CẦN XÁC NHẬN]`, E-R4 | AC-009-02 |
@@ -1589,10 +1588,10 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-009 | BR-009-07, E-R5 | AC-009-07 |
 | US-009 | BR-009-08, E-R2 | AC-009-08, AC-009-09 |
 | US-009 | BR-009-09, E-R2 | AC-009-08, AC-009-09, AC-009-10, AC-009-11 |
-| US-010 | BR-010-01, E-R3 | AC-010-01, AC-010-02 |
-| US-010 | BR-010-02, E-R6 | AC-010-01 |
+| US-010 | BR-010-01, E-R3 | AC-010-01, AC-010-02, AC-010-03, AC-010-05 |
+| US-010 | BR-010-02, E-R6 | AC-010-01, **AC-010-06** |
 | US-010 | BR-010-03, E-R6/E-R7 | AC-010-04 |
-| US-010 | BR-010-04, E-R8 | AC-010-01 |
+| US-010 | BR-010-04, E-R8 | AC-010-01, AC-010-05 |
 | US-011 | BR-011-01 | AC-011-01, AC-011-03 |
 | US-011 | BR-011-02, E-R3 | AC-011-01, AC-011-02 |
 | US-011 | BR-011-03, E-R6 | AC-011-04 |
@@ -1610,6 +1609,108 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-013 | BR-013-03, E-R7 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-05 |
 | US-013 | BR-013-04 `[CẦN XÁC NHẬN]` | AC-013-06, AC-013-07 |
 | US-013 | BR-013-06 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-08 |
+
+## C.2 Ma trận Truy vết Code & Test đầy đủ (95/95 AC — đối chiếu `main` @ `15d8051`)
+
+Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) sang mã nguồn thực tế trong `src/` và kiểm thử trong `tests/` · `e2e/` (CI run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807)).
+
+| AC-ID | Story | Rule | Mã nguồn thực tế (`src/`) | Kiểm thử tương ứng (`tests/` · `e2e/`) | Trạng thái thực tế |
+|---|---|---|---|---|---|
+| AC-001-01 | US-001 | BR-001-01 | `src/features/auth/auth.ts`, `credentials.ts`, `src/lib/auth.ts`, `src/app/(auth)/login/page.tsx` | `src/features/auth/credentials.test.ts`, `src/lib/rbac.test.ts`, `e2e/auth.spec.ts`, `e2e/role-navigation.spec.ts` | Đạt (CI PASS) |
+| AC-001-02 | US-001 | BR-001-02 | `src/features/auth/actions.ts`, `auth.ts`, `session-token.ts`, `src/server/repositories/auth-session.ts` | `src/features/auth/session-token.test.ts`, `e2e/auth.spec.ts`, `e2e/app-shell.spec.ts` | Đạt (CI PASS) |
+| AC-001-03 | US-001 | BR-001-03 | `src/features/auth/credentials.ts`, `LoginForm.tsx`, `src/lib/validation/auth.ts`, `error-catalog.ts` | `src/features/auth/credentials.test.ts`, `locked-account.test.ts`, `tests/api-contract.test.ts`, `e2e/auth.spec.ts` | Đạt (CI PASS) |
+| AC-001-04 | US-001 | BR-001-04, E-R9 | `src/features/auth/credentials.ts`, `session-token.ts`, `LoginForm.tsx` | `src/features/auth/locked-account.test.ts`, `e2e/auth-account.spec.ts` | Đạt (CI PASS) |
+| AC-001-05 | US-001 | BR-001-05 | `src/features/auth/auth.ts` (`maxAge: 8 * 3600`), `session-token.ts`, `src/server/middleware/requireRole.ts` | `src/features/auth/session-token.test.ts`, `e2e/session-expiry.spec.ts` | Đạt (CI PASS) |
+| AC-001-06 | US-001 | BR-001-01 | `src/lib/rbac.ts`, `src/server/middleware/requireRole.ts` | `src/lib/rbac.test.ts`, `tests/api-contract.test.ts`, `e2e/role-navigation.spec.ts` | Đạt (CI PASS) |
+| AC-002-01 | US-002 | BR-002-01..03 | `src/app/api/items/route.ts`, `src/server/services/item.service.ts`, `item.repository.ts`, `src/app/(app)/items/new/page.tsx`, `CreateItemForm.tsx` | `tests/items-create.test.ts`, `tests/smoke.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-002-02 | US-002 | BR-002-01 | `src/lib/validation/item.ts` (`parseCreateItemInput`), `src/features/items/CreateItemForm.tsx` | `tests/items-create.test.ts`, `tests/api-contract.test.ts` | Đạt (CI PASS) |
+| AC-002-03 | US-002 | BR-002-01 | `src/lib/validation/item.ts` (`ERR-USR-006`) | `tests/items-create.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-002-04 | US-002 | BR-002-02 | `src/lib/validation/item.ts`, `src/server/services/item.service.ts` (`ERR-USR-014`) | `tests/items-create.test.ts` | Đạt (CI PASS) |
+| AC-002-05 | US-002 | BR-002-03 | `src/lib/validation/item.ts`, `src/lib/validation/date-range.ts` (`ERR-USR-002`/`003`) | `tests/items-create.test.ts`, `tests/api-contract.test.ts` | Đạt (CI PASS) |
+| AC-002-06 | US-002 | BR-002-03 | `src/lib/validation/item.ts` (`expandAvailabilityRanges`), `src/server/repositories/item.repository.ts` | `tests/items-create.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-002-07 | US-002 | BR-002-03 | `src/lib/validation/item.ts` (kiểm tra chồng lấn khung ngày) | `tests/items-create.test.ts` | Đạt (CI PASS) |
+| AC-002-08 | US-002 | BR-002-04 | `src/app/api/items/route.ts`, `src/server/services/item.service.ts` (`requireRole(..., "OWNER")`) | `tests/items-create.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-01 | US-003 | BR-003-01 | `src/app/api/items/mine/route.ts`, `src/server/services/item.service.ts` (`listOwnerItems`, `getMyItems`), `src/app/(app)/my-items/page.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-02 | US-003 | BR-003-02, BR-003-03 | `src/app/api/items/mine/[id]/route.ts`, `src/server/services/item.service.ts` (`updateItem`), `item.repository.ts` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-03 | US-003 | BR-003-02 | `src/server/services/item.service.ts`, `prisma/migrations/*_harden_booking_history` | `tests/item-management.test.ts`, `tests/bookings-integration.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-003-04 | US-003 | BR-003-04 | `src/app/api/items/mine/[id]/route.ts`, `src/server/services/item.service.ts`, `OwnerItemVisibilityControls.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-05 | US-003 | BR-003-04 | `src/server/services/item.service.ts` (`countActiveBookings` → `ERR-USR-020`), `item.repository.ts` | `tests/item-management.test.ts` | Đạt (CI PASS) |
+| AC-003-06 | US-003 | BR-003-04, E-R9 | `src/server/services/item.service.ts`, `OwnerItemVisibilityControls.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-07 | US-003 | BR-003-01 | `src/server/services/item.service.ts` (`requireOwnership`) | `tests/item-management.test.ts` | Đạt (CI PASS) |
+| AC-003-08 | US-003 | E-R9 | `src/server/services/item.service.ts` (`item.status === "SUSPENDED"` → `403`) | `tests/item-management.test.ts` | Đạt (CI PASS) |
+| AC-004-01 | US-004 | BR-004-01 | `src/app/api/items/search/route.ts`, `public-item-service.ts`, `public-item-repository.ts`, `src/app/(app)/items/page.tsx` | `tests/public-item-repository.test.ts`, `public-item-service.test.ts`, `items-api-route.test.ts`, `e2e/app-shell.spec.ts` | Đạt (CI PASS) |
+| AC-004-02 | US-004 | BR-004-02, E-R1 | `src/server/repositories/public-item-repository.ts`, `public-item-service.ts` | `tests/public-item-repository.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-004-03 | US-004 | BR-004-01 | `src/server/repositories/public-item-repository.ts`, `public-item-service.ts`, `src/app/(app)/items/page.tsx` | `tests/public-item-repository.test.ts`, `public-item-service.test.ts`, `public-listing-page.test.ts` | Đạt (CI PASS) |
+| AC-004-04 | US-004 | BR-004-03, E-R8 | `src/server/services/public-item-service.ts`, `src/app/(app)/items/[id]/page.tsx` | `tests/public-item-repository.test.ts`, `public-item-service.test.ts`, `items-api-route.test.ts` | Đạt phần ảnh/giá/cọc/lịch; **thiếu `PickupPoint`** |
+| AC-004-05 | US-004 | BR-004-04, E-R9 | `src/app/api/items/[id]/route.ts`, `public-item-service.ts`, `public-item-repository.ts` (`ERR-USR-004`) | `tests/public-item-repository.test.ts`, `public-item-service.test.ts`, `items-api-route.test.ts` | Đạt (CI PASS) |
+| **AC-004-06** *(mới bổ sung)* | US-004 | BR-004-02 | `src/lib/validation/item-search.ts`, `src/app/api/items/search/route.ts`, `src/app/(app)/items/page.tsx` | `tests/item-search-validation.test.ts`, `tests/items-api-route.test.ts`, `tests/public-listing-page.test.ts` | Đạt (CI PASS) |
+| **AC-004-07** *(mới bổ sung)* | US-004 | BR-004-01, BR-004-02 | `src/server/services/public-item-service.ts`, `src/app/(app)/items/page.tsx` (`EmptyState`) | `tests/public-item-service.test.ts`, `tests/public-listing-page.test.ts`, `e2e/app-shell.spec.ts` | Đạt (CI PASS) |
+| AC-005-01 | US-005 | BR-005-01..03, E-R1, E-R2 | `src/app/api/bookings/route.ts`, `src/server/services/booking.service.ts` (`createBookingRequest`), `booking.repository.ts`, `BookingRequestForm.tsx` | `tests/bookings-integration.test.ts`, `tests/bookings-route.test.ts`, `e2e/renter-booking-journey.spec.ts` | Đạt (CI PASS) |
+| AC-005-02 | US-005 | BR-005-01, E-R1 | `src/server/services/booking.service.ts` (`reserveFreeCalendarDays` → `ERR-USR-001`), `booking.repository.ts` | `tests/bookings-integration.test.ts`, `tests/bookings-route.test.ts` | Đạt (CI PASS) |
+| AC-005-03 | US-005 | BR-005-06 | `src/lib/validation/booking.ts` (`parseCreateBookingInput` → `ERR-USR-002`) | `tests/bookings-validation.test.ts`, `tests/bookings-route.test.ts` | Đạt (CI PASS) |
+| **AC-005-04** *(mới bổ sung)* | US-005 | Validation §6 | `src/lib/validation/booking.ts` (`parseCreateBookingInput` → `ERR-USR-003`) | `tests/bookings-validation.test.ts`, `tests/bookings-route.test.ts` | Đạt (CI PASS) |
+| **AC-005-05** *(mới bổ sung)* | US-005 | E-R9 | `src/server/services/booking.service.ts` (`item.status !== "ACTIVE" \|\| !item.owner.isActive` → `ERR-USR-004`) | `tests/bookings-integration.test.ts`, `tests/bookings-route.test.ts` | Đạt (CI PASS) |
+| **AC-005-06** *(mới bổ sung)* | US-005 | BR-005-06 / Q11 | `src/server/services/booking.service.ts` (`item.ownerId === renter.id` → `ERR-USR-022`) | `tests/bookings-integration.test.ts`, `tests/bookings-route.test.ts` | Đạt (CI PASS) |
+| AC-005-07 | US-005 | BR-005-01, BR-005-03, E-R1, E-R2 | `src/server/services/booking.service.ts` (`Serializable` + `isConcurrencyConflict` → `ERR-SYS-002`) | `tests/bookings-integration.test.ts` | Đạt (CI PASS) |
+| AC-005-08 | US-005 | BR-005-02 | `src/server/services/booking.service.ts` (`resolveBookingPricing` + snapshot `totalVnd`/`depositVnd`) | `tests/bookings-integration.test.ts`, `tests/bookings-validation.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-005-09 | US-005 | BR-005-04 | — (Không triển khai `EXPIRED` 24h) | — | Bỏ theo **Q3** (chốt 30/11/2026) |
+| AC-005-10 | US-005 | BR-005-05, E-R8 | — (`PickupPoint` chưa có model trong `prisma/schema.prisma`) | — | Chưa triển khai (thiếu `PickupPoint`) |
+| AC-006-01 | US-006 | BR-006-01 | `src/server/services/booking.service.ts` (`emitNotification` `NTF-001`), `notification.service.ts`, `src/lib/notifications.ts` | `tests/notifications.test.ts`, `tests/bookings-integration.test.ts`, `e2e/notifications.spec.ts` | Đạt (CI PASS) |
+| AC-006-02 | US-006 | BR-006-01, BR-006-02 | `src/app/api/notifications/**`, `src/app/(app)/notifications/page.tsx`, `NotificationBell.tsx`, `NotificationCenter.tsx` | `tests/notifications.test.ts`, `e2e/notifications.spec.ts` | Đạt (CI PASS) |
+| AC-006-03 | US-006 | BR-006-03 | `src/lib/notifications.ts` (dựng nội dung động theo trạng thái hiện thời), `notification.service.ts` | `tests/notifications.test.ts`, `e2e/notifications.spec.ts` | Đạt (CI PASS) |
+| AC-007-01 | US-007 | BR-007-01, BR-007-04 | `src/app/api/bookings/[id]/approve/route.ts`, `booking.service.ts` (`approveBookingRequest`), `OwnerBookingList.tsx` | `tests/bookings-lifecycle.test.ts`, `e2e/booking-status-controls.spec.ts` | Đạt (CI PASS) |
+| AC-007-02 | US-007 | BR-007-02, BR-007-04 | `src/app/api/bookings/[id]/reject/route.ts`, `booking.service.ts` (`rejectBookingRequest` + `RELEASE` theo ADR-009) | `tests/bookings-lifecycle.test.ts`, `e2e/booking-status-controls.spec.ts` | Đạt (CI PASS) |
+| AC-007-03 | US-007 | BR-007-01, BR-007-02 | `src/server/services/booking.service.ts` (`ERR-USR-009`) | `tests/bookings-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-007-04 | US-007 | BR-007-03 | — (Không triển khai `EXPIRED` 24h / `ERR-USR-015`) | — | Bỏ theo **Q3** (chốt 30/11/2026) |
+| AC-007-05 | US-007 | BR-007-04 | `src/server/services/booking.service.ts` (`assertActiveActor` + `requireOwnership` → `ERR-USR-008`) | `tests/bookings-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-007-06 | US-007 | BR-007-01, BR-007-02 | `src/server/services/booking.service.ts` (`Serializable` + `transitionBookingStatusFromAny` → `ERR-SYS-002`) | `tests/bookings-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-007-07 | US-007 | BR-007-05, E-R5 | `src/server/services/booking.service.ts` (`cancelBookingBeforePickup`, `RentalVoucher`, `owner.cancellation_strike`) | `tests/bookings-lifecycle.test.ts` | Đạt theo **Q6 + ADR-010** (CI PASS) |
+| AC-008-01 | US-008 | BR-008-01, E-R2 | `src/app/api/bookings/[id]/cancel/route.ts`, `booking.service.ts` (`cancelBookingBeforePickup`), `RenterBookingList.tsx` | `tests/bookings-lifecycle.test.ts`, `e2e/booking-status-controls.spec.ts` | Đạt (CI PASS) |
+| AC-008-02 | US-008 | BR-008-02 | `src/server/services/booking.service.ts` (`rentalRefundPolicyVnd = totalVnd`, `RELEASE` cọc, `NTF-005`) | `tests/bookings-lifecycle.test.ts` | Đạt theo **Q5 + ADR-010** (CI PASS) |
+| AC-008-03 | US-008 | BR-008-02 | `src/server/services/booking.service.ts` (`within48h` cảnh báo không chặn + `RELEASE` 100% cọc) | `tests/bookings-lifecycle.test.ts`, `e2e/booking-status-controls.spec.ts` | Đạt theo **Q5** (CI PASS) |
+| AC-008-04 | US-008 | BR-008-01, BR-008-03 | `src/server/services/booking.service.ts` (`PRE_PICKUP_CANCELLABLE_STATUSES` → `ERR-USR-007`) | `tests/bookings-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-008-05 | US-008 | BR-008-01, BR-008-03 | `src/server/services/booking.service.ts` (`requireOwnership` → `ERR-USR-008`) | `tests/bookings-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-008-06 | US-008 | BR-008-04, E-R5 | `src/server/services/booking.service.ts` (`RELEASE` cọc + `rentalRefundPolicyVnd` + `RentalVoucher` + strike + `NTF-006`) | `tests/bookings-lifecycle.test.ts`, `e2e/booking-status-controls.spec.ts` | Đạt theo **Q6 + ADR-010** (CI PASS) |
+| AC-008-07 | US-008 | BR-008-04, E-R5 | `src/server/services/booking.service.ts` (không thu phạt tiền mặt 10%/30%) | `tests/bookings-lifecycle.test.ts` | Đạt theo **Q6** (không phạt tiền mặt) |
+| AC-009-01 | US-009 | BR-009-01, E-R2 | `src/server/services/booking.service.ts`, `deposit-ledger.service.ts` (`DEPOSIT_HELD`) | `tests/bookings-integration.test.ts`, `tests/deposit-ledger.test.ts`, `tests/schema-integrity.test.ts` | Đạt theo **Q1** (% giá trị thay thế, CI PASS) |
+| AC-009-02 | US-009 | BR-009-02, BR-009-10, E-R4 | `src/server/services/deposit-history.service.ts` (`releaseDueDeposit` sau 48h `returnedAt`, `NTF-009`, `CLOSED`) | `tests/deposit-history.test.ts`, `tests/handover-lifecycle.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-009-03 | US-009 | BR-009-03, E-R2 | `src/server/services/booking.service.ts` (`rejectBookingRequest` → `RELEASE`) | `tests/bookings-lifecycle.test.ts` | Đạt theo **ADR-009** (CI PASS) |
+| AC-009-04 | US-009 | BR-009-04 | — (Không triển khai `EXPIRED` 24h / `NTF-004`) | — | Bỏ theo **Q3** (chốt 30/11/2026) |
+| AC-009-05 | US-009 | BR-009-05, E-R2 | `src/server/services/booking.service.ts` (`cancelBookingBeforePickup` >48h → `RELEASE` + `rentalRefundPolicyVnd`) | `tests/bookings-lifecycle.test.ts` | Đạt theo **ADR-009/010** (CI PASS) |
+| AC-009-06 | US-009 | BR-009-06, E-R2 | `src/server/services/booking.service.ts` (`within48h` → `RELEASE` 100% cọc) | `tests/bookings-lifecycle.test.ts` | Đạt theo **Q5 + ADR-009** (CI PASS) |
+| AC-009-07 | US-009 | BR-009-07, E-R5 | `src/server/services/booking.service.ts` (Owner cancel → `RELEASE` + `RentalVoucher` + strike) | `tests/bookings-lifecycle.test.ts` | Đạt theo **Q6 + ADR-009/010** (CI PASS) |
+| AC-009-08 | US-009 | BR-009-08, BR-009-09, E-R2 | `src/server/services/deposit-ledger.service.ts`, `src/features/deposits/rules.ts` (hạ tầng `DEDUCT`+`RELEASE`) | `tests/deposit-ledger.test.ts`, `tests/deposit-history.test.ts`, `tests/schema-integrity.test.ts` | Đạt tầng Ledger/DB; **thiếu API `resolve` của US-012** |
+| AC-009-09 | US-009 | BR-009-08, BR-009-09, E-R2 | `src/server/services/deposit-ledger.service.ts` | `tests/deposit-ledger.test.ts`, `tests/schema-integrity.test.ts` | Đạt tầng Ledger/DB; **thiếu API `resolve` của US-012** |
+| AC-009-10 | US-009 | BR-009-09, E-R2 | `src/server/services/deposit-ledger.service.ts`, `prisma/migrations/20261101000000_*` | `tests/deposit-ledger.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-009-11 | US-009 | BR-009-09, E-R2 | `src/server/services/deposit-history.service.ts`, `deposit-ledger.service.ts` (`lockDepositBooking`) | `tests/schema-integrity.test.ts` (`contendWithLock`) | Đạt (CI PASS) |
+| AC-010-01 | US-010 | BR-010-01, BR-010-02, BR-010-04, E-R3, E-R6 | `src/app/api/bookings/[id]/pickup/route.ts`, `condition-report.service.ts` (`confirmBookingPickup`), `ConditionReportForm.tsx`, `/bookings/[id]/handover` | `tests/handover-lifecycle.test.ts`, `tests/handover-routes.test.ts`, `e2e/handover-pickup-return.spec.ts` | Đạt (CI PASS; chưa có `PickupPoint`) |
+| AC-010-02 | US-010 | BR-010-01, E-R3 | `src/lib/validation/condition-report.ts` (`ERR-USR-013`), `condition-report.service.ts` | `tests/handover-lifecycle.test.ts`, `tests/condition-report-validation.test.ts`, `e2e/handover-pickup-return.spec.ts` | Đạt (CI PASS) |
+| AC-010-03 | US-010 | BR-010-01 | `src/server/services/condition-report.service.ts` (`record.status !== "APPROVED"` → `ERR-USR-016`) | `tests/handover-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-010-04 | US-010 | BR-010-03, E-R6 | `src/server/services/condition-report.service.ts`, `ConditionReportView.tsx` | `tests/handover-lifecycle.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-010-05 | US-010 | BR-010-01, BR-010-04 | `src/server/services/condition-report.service.ts` (`assertActiveHandoverActor` + `requireOwnership` → `ERR-USR-008`) | `tests/handover-lifecycle.test.ts` | Đạt (CI PASS) |
+| **AC-010-06** *(mới bổ sung)* | US-010 | BR-010-02, E-R6 | `src/lib/validation/condition-report.ts` (`validateConditionPhotoFile`, `parseCapturedAt`), `upload.service.ts`, `src/app/api/uploads/condition-photos/route.ts` | `tests/condition-report-validation.test.ts`, `tests/upload-service.test.ts`, `tests/handover-routes.test.ts` | Đạt (CI PASS) |
+| AC-011-01 | US-011 | BR-011-01, BR-011-02, BR-011-04, E-R3 | `src/app/api/bookings/[id]/return/route.ts`, `condition-report.service.ts` (`confirmBookingReturn`), `NTF-008` | `tests/handover-lifecycle.test.ts`, `tests/handover-routes.test.ts`, `e2e/handover-pickup-return.spec.ts` | Đạt (CI PASS) |
+| AC-011-02 | US-011 | BR-011-02, E-R3 | `src/lib/validation/condition-report.ts` (`ERR-USR-013`), `condition-report.service.ts` | `tests/handover-lifecycle.test.ts`, `tests/condition-report-validation.test.ts` | Đạt (CI PASS) |
+| AC-011-03 | US-011 | BR-011-01 | `src/server/services/condition-report.service.ts` (`record.status !== "PICKED_UP"` → `ERR-USR-017`) | `tests/handover-lifecycle.test.ts`, `tests/handover-routes.test.ts` | Đạt (CI PASS) |
+| AC-011-04 | US-011 | BR-011-03, E-R6 | `src/server/services/condition-report.service.ts`, `ConditionReportView.tsx`, `claim-review.service.ts` | `tests/handover-lifecycle.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-011-05 | US-011 | BR-011-04, E-R4 | `src/server/services/deposit-history.service.ts`, `condition-report.service.ts` (`autoReleaseDeadlineAt`) | `tests/handover-lifecycle.test.ts`, `tests/deposit-history.test.ts` | Đạt (CI PASS) |
+| AC-011-06 | US-011 | BR-011-05 | `src/server/services/condition-report.service.ts` (`OWNER` + `requireOwnership` → `ERR-USR-008`) | `tests/handover-lifecycle.test.ts` | Đạt (CI PASS) |
+| AC-012-01 | US-012 | BR-012-03, BR-012-08, E-R3, E-R6 | `src/app/(app)/disputes/page.tsx`, `disputes/[id]/page.tsx`, `src/app/api/admin/claims/[id]/review/route.ts`, `claim-review.service.ts`, `claim.repository.ts`, `ReviewClaimButton.tsx` | `tests/claim-review.test.ts` | Đạt phần đối chiếu & `OPEN -> UNDER_REVIEW` (CI PASS) |
+| AC-012-02 | US-012 | BR-012-01, BR-012-02, BR-012-08, E-R2 | `src/server/services/deposit-ledger.service.ts` (hạ tầng `DEDUCT`/`RELEASE`), chưa có `resolve` route | `tests/deposit-ledger.test.ts` (một phần ledger) | **Chưa triển khai** endpoint `resolve` (`GAP-S3-01`) |
+| AC-012-03 | US-012 | BR-012-01..03, BR-012-08, E-R2 | Chưa có endpoint `resolve` | — | **Chưa triển khai** (`GAP-S3-01`) |
+| AC-012-04 | US-012 | BR-012-04, E-R7 | Chưa có endpoint `resolve` (`AuditLog` append-only đã có ở DB) | `tests/schema-integrity.test.ts` (bất biến `AuditLog`) | **Chưa triển khai** nghiệp vụ (`GAP-S3-01`) |
+| AC-012-05 | US-012 | BR-012-01 | `src/server/services/claim-review.service.ts` (`ERR-USR-018` cho `startClaimReview`) | `tests/claim-review.test.ts` (`startClaimReview` trên `RESOLVED`) | Đạt cho `review`; **chưa có** cho `resolve` |
+| AC-012-06 | US-012 | BR-012-05 | `src/server/utils/claim-validation.ts` (`parseClaimResolution`) | — | Chưa gắn route `resolve` (`GAP-S3-01`) |
+| AC-012-07 | US-012 | BR-012-07, E-R4 | `src/server/services/deposit-history.service.ts` (`claims: { none: {} }`) | `tests/deposit-history.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
+| AC-012-08 | US-012 | BR-012-01, BR-012-02, BR-012-08, E-R2 | Chưa có endpoint `resolve` | — | **Chưa triển khai** (`GAP-S3-01`) |
+| AC-013-01 | US-013 | BR-013-01, BR-013-03, BR-013-06, E-R9 | Nền `User.isActive` + `credentials.ts` (`ERR-USR-011`) + `NTF-012`; chưa có API/UI Admin khóa | `src/features/auth/locked-account.test.ts`, `e2e/auth-account.spec.ts` (phần từ chối đăng nhập) | **Chưa triển khai** API/UI Admin (`GAP-S3-02`) |
+| AC-013-02 | US-013 | BR-013-01, BR-013-03, BR-013-06, E-R9 | Chưa có API/UI Admin mở khóa | — | **Chưa triển khai** (`GAP-S3-02`) |
+| AC-013-03 | US-013 | BR-013-02, BR-013-03, BR-013-06, E-R9 | Nền `ItemStatus.SUSPENDED` + `public-item-repository.ts` + `item.service.ts` (`403`) + `NTF-013`; chưa có API/UI Admin ẩn tin | `tests/item-management.test.ts` (`AC-003-08`), `public-item-service.test.ts` | **Chưa triển khai** API/UI Admin (`GAP-S3-02`) |
+| AC-013-04 | US-013 | BR-013-02, BR-013-03, BR-013-06, E-R9 | Chưa có API/UI Admin bỏ ẩn | — | **Chưa triển khai** (`GAP-S3-02`) |
+| AC-013-05 | US-013 | BR-013-03, E-R7 | Nền `AuditLog` append-only + FK `User` `RESTRICT` (`prisma/schema.prisma`) | `tests/schema-integrity.test.ts` | Đạt tầng DB; chưa có API Admin (`GAP-S3-02`) |
+| AC-013-06 | US-013 | BR-013-04 | `ERR-USR-024` đã mở khóa trong `error-catalog.ts`; chưa có API/UI Admin | — | **Chưa triển khai** (`GAP-S3-02`) |
+| AC-013-07 | US-013 | BR-013-04, E-R9 | `ERR-USR-020` đã có; chưa có API/UI Admin ẩn tin | — | **Chưa triển khai** (`GAP-S3-02`) |
+| AC-013-08 | US-013 | BR-013-06 | `src/lib/rbac.ts`, `requireRole.ts`, `src/app/(app)/disputes/page.tsx` | `src/lib/rbac.test.ts`, `tests/claim-review.test.ts` | Đạt tầng guard; chưa có route `/admin/*` (`GAP-S3-02`) |
 
 # Phụ lục D — Câu hỏi mở và mâu thuẫn cần nhóm quyết định
 

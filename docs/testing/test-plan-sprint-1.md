@@ -50,39 +50,39 @@ Quan hệ với hai tài liệu testing đã có: `test-strategy.md` giữ **tri
 
 ## 4. Ánh xạ Acceptance Criteria (US-001 → US-004)
 
-Cột **Suite hiện có** khớp `test-cases.md` §1–§2. **Trạng thái** dùng đúng 3 nhãn: `Đã có`, `Cần viết khi feature lên`, `Lỗ hổng`. Vì chỉ `GET /api/health` tồn tại (`api-contract.md` §8), toàn bộ AC tính năng cần route lên mới test được end-to-end; hiện chỉ kiểm thử được tầng đã có.
+Cột **Suite hiện có** và **Trạng thái** đã được cập nhật đối chiếu theo code/test thực tế trên nhánh `main` (`15d8051`, CI run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807)). Nhãn giữ đúng 3 mức: `Đã có`, `Cần viết khi feature lên`, `Lỗ hổng`.
 
-| AC-ID | Kết quả mong đợi (ngắn) | Test case dự kiến | Mức test | Suite hiện có (nếu có) | Trạng thái | Phụ thuộc Qx |
+| AC-ID | Kết quả mong đợi (ngắn) | Test case dự kiến | Mức test | Suite hiện có (cập nhật 14/12/2026) | Trạng thái | Phụ thuộc Qx |
 | --- | --- | --- | --- | --- | --- | --- |
-| AC-001-01 | Đăng nhập tài khoản mẫu, phiên mang đúng 1 vai, đúng phạm vi dữ liệu | TC-001-01-1 (login happy path), TC-001-01-2 (phiên mang role) | `API`+`E2E` | `tests/api-contract.test.ts` (guard `requireRole` cho phép role phù hợp — một phần); `tests/smoke.test.ts` (6 user/3 vai — một phần) | Cần viết khi feature lên | — |
-| AC-001-02 | Đăng xuất chấm dứt hiệu lực phiên ngay | TC-001-02-1 (logout → cookie cũ bị từ chối) | `API`+`E2E` | — | Cần viết khi feature lên | — |
-| AC-001-03 | Sai định danh hoặc sai mật khẩu → `ERR-USR-010`, không lộ tài khoản tồn tại | TC-001-03-1 (2 nhánh cùng phản hồi chung) | `HB`+`API` | `tests/api-contract.test.ts` (`schema dùng chung`: 5 input login sai dùng thông điệp catalog; `response API`: ERR-USR-010 → 401 — một phần) | Cần viết khi feature lên | — |
-| AC-001-04 | Tài khoản bị khóa → từ chối, `ERR-USR-011` | TC-001-04-1 (fixture `isActive=false` → 403) | `HB`+`API` | `tests/api-contract.test.ts` (`response API`: ERR-USR-011 → 403 — một phần) | Cần viết khi feature lên | — (fixture khóa; E-R9/US-013) |
-| AC-001-05 | Phiên hết hạn → thu hồi, `ERR-SYS-003` | TC-001-05-1 (đăng nhập → phiên hết hạn → 401 và yêu cầu đăng nhập lại) | `API`+`E2E` | [`e2e/session-expiry.spec.ts`](../../e2e/session-expiry.spec.ts) | Playwright kiểm tra với đồng hồ máy chủ thử nghiệm | Q12 đã chốt: 8 giờ (ADR-008) |
-| AC-001-06 | Thao tác trái vai bị chặn, dữ liệu không đổi, `ERR-USR-008` | TC-001-06-1 (RENTER gọi hành động OWNER/ADMIN) | `HB`+`API` | `tests/api-contract.test.ts` (`guard hiện có dùng catalog`: sai role → ERR-USR-008/403 — một phần) | Cần viết khi feature lên | — |
-| AC-002-01 | Tạo tin thành công, chuyển sang trạng thái mở (OPEN), công khai cho Renter | TC-002-01-1 (tạo tin đủ trường + ≥1 khung rảnh) | `API`+`E2E` | `tests/smoke.test.ts` (item có tier + cọc + ảnh — một phần); `tests/schema-integrity.test.ts` (`RateTier ranges` — một phần) | Cần viết khi feature lên | **Q1, Q7, Q11** |
-| AC-002-02 | Thiếu trường bắt buộc/không có ảnh → `ERR-USR-005`, giữ dữ liệu đã nhập | TC-002-02-1 (thiếu từng trường) | `HB`+`API` | `tests/api-contract.test.ts` (`catalog B4`: định dạng danh sách trường bằng nhãn — một phần) | Cần viết khi feature lên | Q7 |
-| AC-002-03 | Giá thuê/ngày ≤ 0 → `ERR-USR-006` | TC-002-03-1 (giá 0/âm) | `HB`+`DB` | `tests/schema-integrity.test.ts` (`RateTier ranges`: giá âm bị CHECK 23514 — một phần) | **Lỗ hổng** | **Q1** (mã 006 pending) |
-| AC-002-04 | Tỷ lệ cọc ngoài dải → `ERR-USR-014` | TC-002-04-1 (cọc < 20% / > 50%) | `HB`+`API` | — (seed có `deposit_cap_percent=50`; chưa thấy case dải 20–50% trong `test-cases.md`) | **Lỗ hổng** | **Q1, Q7** (mã 014 pending) |
-| AC-002-05 | Khung rảnh quá khứ → `ERR-USR-002`; ngày kết thúc < bắt đầu → `ERR-USR-003` | TC-002-05-1 (đảo ngược), TC-002-05-2 (bắt đầu trong quá khứ) | `HB`+`API` | `tests/api-contract.test.ts` (`schema dùng chung`: 7 khoảng ngày UTC gồm khoảng đảo ngược — một phần) | Cần viết khi feature lên | **Q11** (ERR-USR-002 chưa có trong schema) |
-| AC-002-06 | Nhiều khung rảnh hợp lệ được lưu đầy đủ | TC-002-06-1 (2 khung rời) | `DB`+`API` | `tests/schema-integrity.test.ts` (`CalendarDay booking relationship` — một phần) | Cần viết khi feature lên | Q11 |
-| AC-002-07 | Hai khung rảnh tự chồng lấn bị chặn khi tạo tin | TC-002-07-1 (2 khung overlap) | `HB`+`API` | — | **Lỗ hổng** | **Q11** (quy tắc `[CẦN XÁC NHẬN]`) |
-| AC-002-08 | Không phải OWNER tạo tin → `ERR-USR-008` | TC-002-08-1 (RENTER/chưa xác thực) | `HB`+`API` | `tests/api-contract.test.ts` (`guard hiện có dùng catalog` — một phần) | Cần viết khi feature lên | — |
-| AC-003-01 | Danh sách tin của chính mình (cả đang mở và đang ẩn), không thấy tin chủ khác | TC-003-01-1 (2 Owner, kiểm tra phạm vi) | `API`+`E2E` | — | Cần viết khi feature lên | — |
-| AC-003-02 | Cập nhật mô tả / thêm khung rảnh tương lai, hiệu lực ngay | TC-003-02-1 (sửa mô tả + thêm khung) | `API`+`E2E` | — | Cần viết khi feature lên | **Q11** |
-| AC-003-03 | Sửa giá không ảnh hưởng booking đã tạo (bất biến snapshot) | TC-003-03-1 (giá mới chỉ áp booking mới; HOLD cũ nguyên) | `DB`+`API` | `tests/schema-integrity.test.ts` (`Booking values and history`: bảo vệ snapshot tiền — một phần) | Cần viết khi feature lên | **Q11** |
-| AC-003-04 | Tạm ẩn tin khi không có booking đang hoạt động → tin chuyển sang HIDDEN | TC-003-04-1 (ẩn tin không booking) | `API`+`E2E` | — | Cần viết khi feature lên | — |
-| AC-003-05 | Chặn tạm ẩn khi còn booking đã xác nhận/đang thuê → `ERR-USR-020` | TC-003-05-1 (ẩn tin có booking CONFIRMED/PICKED_UP) | `API` | — | Cần viết khi feature lên | — |
-| AC-003-06 | Mở lại tin đã tạm ẩn (do Owner tự ẩn) → tin mở lại | TC-003-06-1 (bỏ ẩn tin Owner tự ẩn) | `API`+`E2E` | — | Cần viết khi feature lên | — |
-| AC-003-07 | Thao tác trên tin của chủ khác → `ERR-USR-008` | TC-003-07-1 (Owner A sửa/ẩn tin Owner B) | `API` | — | Cần viết khi feature lên | — |
-| AC-003-08 | Tin bị Admin ẩn: Owner không mở lại được, giữ nguyên trạng thái | TC-003-08-1 (fixture tin bị Admin ẩn) | `API` | — | Cần viết khi feature lên | **Q9** (US-013, Sprint 3) |
-| AC-004-01 | Tìm theo từ khóa trả tin đang mở, đủ trường tối thiểu (ảnh, tiêu đề, danh mục, giá/ngày, % cọc) | TC-004-01-1 (tìm từ khóa khớp) | `API`+`E2E` | — | Cần viết khi feature lên | **Q8** |
-| AC-004-02 | Lọc theo khoảng ngày loại Item có booking chiếm lịch; đổi khoảng thì Item xuất hiện lại | TC-004-02-1 (lọc ngày loại/tái xuất hiện) | `API` | `tests/schema-integrity.test.ts` (`CalendarDay booking relationship` — một phần) | Cần viết khi feature lên | **Q2** |
-| AC-004-03 | Lọc theo danh mục + sắp xếp giá tăng dần | TC-004-03-1 (danh mục + sort giá) | `API` | — | Cần viết khi feature lên | — |
-| AC-004-04 | Chi tiết tin: mô tả, ảnh, tình trạng, giá/ngày, tỷ lệ cọc, điểm bàn giao, khung rảnh còn trống | TC-004-04-1 (chi tiết tin đầy đủ) | `API`+`E2E` | — | **Lỗ hổng** | **Q1** (PickupPoint chưa có model) |
-| AC-004-05 | Tin bị ẩn/chủ bị khóa không hiện trong tìm kiếm; truy cập trực tiếp → `ERR-USR-004` | TC-004-05-1 (ẩn khỏi list + chặn truy cập trực tiếp) | `API` | `tests/api-contract.test.ts` (`response API`: ERR-USR-004 → 404 — một phần) | Cần viết khi feature lên | **Q9** |
-| AC-004-06 | Khoảng ngày lọc không hợp lệ → `ERR-USR-002`/`ERR-USR-003`, giữ danh sách hiện tại | TC-004-06-1 (đảo ngược + bắt đầu trong quá khứ) | `HB`+`API` | `tests/api-contract.test.ts` (`schema dùng chung`, 7 khoảng ngày UTC — một phần) | Cần viết khi feature lên | **Q11** |
-| AC-004-07 | Không có kết quả → danh sách trống + hướng dẫn, không lỗi | TC-004-07-1 (bộ lọc không khớp) | `API`+`E2E` | — | Cần viết khi feature lên | — |
+| AC-001-01 | Đăng nhập tài khoản mẫu, phiên mang đúng 1 vai, đúng phạm vi dữ liệu | TC-001-01-1, TC-001-01-2 | `API`+`E2E` | `src/features/auth/credentials.test.ts`, `src/lib/rbac.test.ts`, `e2e/auth.spec.ts`, `e2e/role-navigation.spec.ts` | Đã có | — |
+| AC-001-02 | Đăng xuất chấm dứt hiệu lực phiên ngay | TC-001-02-1 | `API`+`E2E` | `src/features/auth/session-token.test.ts`, `e2e/auth.spec.ts`, `e2e/app-shell.spec.ts` | Đã có | Q12 đã chốt (PR #212) |
+| AC-001-03 | Sai định danh hoặc sai mật khẩu → `ERR-USR-010`, không lộ tài khoản tồn tại | TC-001-03-1 | `HB`+`API`+`E2E` | `tests/api-contract.test.ts`, `src/features/auth/credentials.test.ts`, `src/features/auth/locked-account.test.ts`, `e2e/auth.spec.ts` | Đã có | — |
+| AC-001-04 | Tài khoản bị khóa → từ chối, `ERR-USR-011` | TC-001-04-1 | `HB`+`API`+`E2E` | `src/features/auth/locked-account.test.ts`, `e2e/auth-account.spec.ts` | Đã có | Q12 đã chốt (PR #213) |
+| AC-001-05 | Phiên hết hạn → thu hồi, `ERR-SYS-003` | TC-001-05-1 | `API`+`E2E` | `src/features/auth/session-token.test.ts`, [`e2e/session-expiry.spec.ts`](../../e2e/session-expiry.spec.ts) | Đã có | Q12 đã chốt: 8 giờ (ADR-008) |
+| AC-001-06 | Thao tác trái vai bị chặn, dữ liệu không đổi, `ERR-USR-008` | TC-001-06-1 | `HB`+`API`+`E2E` | `src/lib/rbac.test.ts`, `tests/api-contract.test.ts`, `e2e/role-navigation.spec.ts` | Đã có | — |
+| AC-002-01 | Tạo tin thành công, chuyển sang trạng thái mở (`ACTIVE`), công khai cho Renter | TC-002-01-1 | `API`+`E2E` | `tests/items-create.test.ts`, `tests/smoke.test.ts`, `e2e/items.spec.ts` | Đã có | Q1, Q7, Q11 đã chốt |
+| AC-002-02 | Thiếu trường bắt buộc/không có ảnh → `ERR-USR-005`, giữ dữ liệu đã nhập | TC-002-02-1 | `HB`+`API` | `tests/items-create.test.ts`, `tests/api-contract.test.ts` | Đã có | Q7 đã chốt |
+| AC-002-03 | Giá thuê/ngày ≤ 0 → `ERR-USR-006` | TC-002-03-1 | `HB`+`DB` | `tests/items-create.test.ts`, `tests/schema-integrity.test.ts` | Đã có | Q1 đã chốt (mã 006 đã mở khóa) |
+| AC-002-04 | Tỷ lệ cọc ngoài dải → `ERR-USR-014` | TC-002-04-1 | `HB`+`API` | `tests/items-create.test.ts` (kiểm tra biên 19% / 51%) | Đã có | Q1, Q7 đã chốt (mã 014 đã mở khóa) |
+| AC-002-05 | Khung rảnh quá khứ → `ERR-USR-002`; ngày kết thúc < bắt đầu → `ERR-USR-003` | TC-002-05-1, TC-002-05-2 | `HB`+`API` | `tests/items-create.test.ts`, `tests/api-contract.test.ts` | Đã có | Q11 đã chốt |
+| AC-002-06 | Nhiều khung rảnh hợp lệ được lưu đầy đủ | TC-002-06-1 | `DB`+`API` | `tests/items-create.test.ts`, `tests/schema-integrity.test.ts` | Đã có | Q11 đã chốt |
+| AC-002-07 | Hai khung rảnh tự chồng lấn bị chặn khi tạo tin | TC-002-07-1 | `HB`+`API` | `tests/items-create.test.ts` | Đã có | Q11 đã chốt |
+| AC-002-08 | Không phải OWNER tạo tin → `ERR-USR-008` | TC-002-08-1 | `HB`+`API` | `tests/items-create.test.ts`, `e2e/items.spec.ts` | Đã có | — |
+| AC-003-01 | Danh sách tin của chính mình (cả đang mở và đang ẩn), không thấy tin chủ khác | TC-003-01-1 | `API`+`E2E` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đã có | — |
+| AC-003-02 | Cập nhật mô tả / thêm khung rảnh tương lai, hiệu lực ngay | TC-003-02-1 | `API`+`E2E` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đã có | Q11 đã chốt |
+| AC-003-03 | Sửa giá không ảnh hưởng booking đã tạo (bất biến snapshot) | TC-003-03-1 | `DB`+`API` | `tests/item-management.test.ts`, `tests/schema-integrity.test.ts`, `tests/bookings-integration.test.ts` | Đã có | Q11 đã chốt |
+| AC-003-04 | Tạm ẩn tin khi không có booking đang hoạt động → tin chuyển sang `ARCHIVED` | TC-003-04-1 | `API`+`E2E` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đã có | — |
+| AC-003-05 | Chặn tạm ẩn khi còn booking đã duyệt/đang thuê → `ERR-USR-020` | TC-003-05-1 | `API` | `tests/item-management.test.ts` | Đã có | — |
+| AC-003-06 | Mở lại tin đã tạm ẩn (do Owner tự ẩn) → tin mở lại `ACTIVE` | TC-003-06-1 | `API`+`E2E` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đã có | — |
+| AC-003-07 | Thao tác trên tin của chủ khác → `ERR-USR-008` | TC-003-07-1 | `API` | `tests/item-management.test.ts` | Đã có | — |
+| AC-003-08 | Tin bị Admin ẩn (`SUSPENDED`): Owner không mở lại được, giữ nguyên trạng thái | TC-003-08-1 | `API` | `tests/item-management.test.ts` (fixture `SUSPENDED`) | Đã có | Q9 đã chốt (route Admin khóa tin thuộc US-013 chưa có) |
+| AC-004-01 | Tìm theo từ khóa trả tin đang mở, đủ trường tối thiểu | TC-004-01-1 | `API`+`E2E` | `tests/public-item-repository.test.ts`, `tests/public-item-service.test.ts`, `tests/items-api-route.test.ts`, `e2e/app-shell.spec.ts` | Đã có | Q8 đã chốt |
+| AC-004-02 | Lọc theo khoảng ngày loại Item có booking chiếm lịch; đổi khoảng thì Item xuất hiện lại | TC-004-02-1 | `API`+`DB` | `tests/public-item-repository.test.ts`, `tests/schema-integrity.test.ts` | Đã có | Q2 đã chốt |
+| AC-004-03 | Lọc theo danh mục + sắp xếp giá tăng dần | TC-004-03-1 | `API` | `tests/public-item-repository.test.ts`, `tests/public-item-service.test.ts`, `tests/public-listing-page.test.ts` | Đã có | — |
+| AC-004-04 | Chi tiết tin: mô tả, ảnh, giá/ngày, tỷ lệ cọc, khung rảnh còn trống (thiếu PickupPoint & tình trạng kê khai) | TC-004-04-1 | `API`+`E2E` | `tests/public-item-repository.test.ts`, `tests/public-item-service.test.ts`, `tests/items-api-route.test.ts` | **Lỗ hổng** (một phần) | **PickupPoint** chưa có model trong `schema.prisma` |
+| AC-004-05 | Tin bị ẩn/chủ bị khóa không hiện trong tìm kiếm; truy cập trực tiếp → `ERR-USR-004` | TC-004-05-1 | `API` | `tests/public-item-repository.test.ts`, `tests/public-item-service.test.ts`, `tests/items-api-route.test.ts` | Đã có | Q9 đã chốt |
+| AC-004-06 | Khoảng ngày lọc không hợp lệ → `ERR-USR-002`/`ERR-USR-003`, giữ danh sách hiện tại | TC-004-06-1 | `HB`+`API` | `tests/item-search-validation.test.ts`, `tests/items-api-route.test.ts`, `tests/public-listing-page.test.ts` | Đã có | Q11 đã chốt |
+| AC-004-07 | Không có kết quả → danh sách trống + hướng dẫn, không lỗi | TC-004-07-1 | `API`+`E2E` | `tests/public-item-service.test.ts`, `tests/public-listing-page.test.ts`, `e2e/app-shell.spec.ts` | Đã có | — |
 
 ## 5. Ánh xạ Business Rules (17)
 
@@ -181,3 +181,9 @@ Chỉ liệt kê các điểm **thực sự chặn** việc viết test Sprint 1
 6. **Q9 (Owner có bỏ ẩn được tin Admin đã ẩn + khóa user còn booking)** — chặn AC-003-08, AC-004-05/BR-004-04; fallback phương án A (chặn) chưa chốt.
 7. **Q7 (ảnh/checklist bắt buộc, số ảnh tối đa, định dạng)** — chặn AC-002-01/02/BR-002-01.
 8. **PickupPoint** (E-R8): AC-004-04/BR-004-03 yêu cầu danh sách điểm bàn giao nhưng schema chưa có model — đề nghị nhóm quyết định cách lưu điểm giao nhận trước khi lập test (không nằm trong Q1–Q12).
+
+## 12. Cập nhật kết quả thực tế trên `main` (14/12/2026 — commit `15d8051`)
+
+- Toàn bộ câu hỏi Q1–Q12 đã được chốt (`docs/planning/backlog.md` §5, commit `faab0db`); các mã lỗi `ERR-USR-006`, `ERR-USR-014`, `ERR-USR-022`, `ERR-USR-023`, `ERR-USR-024`, `ERR-USR-012` đã được kích hoạt trong `src/lib/error-catalog.ts` (chỉ còn `ERR-USR-015` và `ERR-USR-021` pending theo Q3/Q5).
+- **28/29 AC** của Sprint 1 (`US-001` → `US-004`) đã có kiểm thử tự động trong repo và vượt qua CI Run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807) (`unit`: 401 case Vitest, `e2e`: 29 case Playwright, `verify`: pass).
+- Lỗ hổng còn lại của Sprint 1 chỉ còn phần `PickupPoint` (chưa có bảng trong `prisma/schema.prisma`) và trường tình trạng kê khai riêng trên trang chi tiết tin (`AC-004-04`). Chi tiết tổng hợp xem [test-execution-report.md](./test-execution-report.md).

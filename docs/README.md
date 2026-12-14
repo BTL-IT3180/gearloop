@@ -47,6 +47,7 @@ docs/
 ├── testing/
 │   ├── test-strategy.md
 │   ├── test-cases.md
+│   ├── test-execution-report.md
 │   └── test-plan-sprint-1.md
 └── guides/
     ├── setup.md
