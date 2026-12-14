@@ -37,7 +37,11 @@ const sampleBooking: BookingView = {
   totalVnd: 900_000,
   depositVnd: 6_000_000,
   heldDepositVnd: 6_000_000,
-  voidedDepositVnd: 0,
+  refundedDepositVnd: 0,
+  rentalRefundPolicyVnd: 0,
+  voucherDiscountVnd: 0,
+  appliedVoucherCode: null,
+  issuedVoucher: null,
   createdAt: "2030-05-01T00:00:00.000Z",
 };
 
