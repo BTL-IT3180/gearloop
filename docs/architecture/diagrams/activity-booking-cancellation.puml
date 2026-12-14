@@ -38,13 +38,16 @@ note right
 end note
 if (Caller role?) then (Renter)
   if (APPROVED and startDate − now ≤ 48 hours?) then (yes)
-    :Prepare a nonblocking late warning\nwithout a rental charge;
+    :Prepare a nonblocking late warning\n(rentalRefundPolicyVnd = 0);
+  elseif (APPROVED?) then (yes)
+    :Set rentalRefundPolicyVnd = totalVnd\n(100% simulated policy, >48h);
   endif
 else (Owner)
   if (APPROVED?) then (no)
     :Refuse cancellation (ERR-USR-009)\nPending requests use rejection instead;
     stop
   endif
+  :Set rentalRefundPolicyVnd = totalVnd\n(100% simulated policy);
 endif
 :Set CANCELLED only if the read status still matches;
 if (Lost update or serialization conflict?) then (yes)
@@ -52,18 +55,23 @@ if (Lost update or serialization conflict?) then (yes)
   stop
 endif
 :Set reserved days to FREE and clear bookingId;
-:Release the full remaining deposit\nby appending VOID if positive;
+:Release the full remaining deposit\nby appending RELEASE if positive;
 note right
-  The story calls this RELEASE.
-  The ledger records only VOID.
+  Per ADR-009, pre-pickup cancellation
+  appends RELEASE (not VOID).
 end note
+:Restore applied RentalVoucher\nif appliedVoucherId is present;
+if (rentalRefundPolicyVnd > 0?) then (yes)
+  :Update Booking.rentalRefundPolicyVnd\nand audit booking.rent_refund_policy;
+endif
 if (Caller role?) then (Renter)
-  :Audit booking.cancel_by_renter\nwith the late flag;
+  :Audit booking.cancel_by_renter\nwith the within48h flag;
   :Notify Owner (NTF-005);
 else (Owner)
+  :Issue one-time 10% RentalVoucher\n(GL-...) to Renter (ADR-010);
   :Audit booking.cancel_by_owner and record\nowner.cancellation_strike in AuditLog\nwithout a cash penalty;
   :Notify Renter (NTF-006);
 endif
-:Commit together and return the booking\nwith any warning or strike indicator;
+:Commit together and return booking,\nwarning, refund policy, voucher & strike flags;
 stop
 @enduml

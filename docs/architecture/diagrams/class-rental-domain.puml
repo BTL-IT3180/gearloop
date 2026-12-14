@@ -76,10 +76,18 @@ class Booking {
   status : BookingStatus
   totalVnd : Integer {readOnly}
   depositVnd : Integer {readOnly}
+  rentalRefundPolicyVnd : Integer
+  voucherDiscountVnd : Integer {readOnly}
   returnedAt : DateTime [0..1]
   +rentalDays() : Integer
   +heldBalanceVnd() : Integer
   +closeIfUnclaimed(now)
+}
+class RentalVoucher {
+  code : String
+  discountPercent : Integer {1..100}
+  redeemedAt : DateTime [0..1]
+  createdAt : DateTime
 }
 class DepositLedger <<append-only entry>> {
   type : LedgerEntryType
@@ -106,6 +114,10 @@ Item "1" *-- "0..*" CalendarDay
 Booking "0..1" -- "0..*" CalendarDay : occupies
 Booking "1" -- "0..*" DepositLedger : records
 User "0..1" -- "0..*" DepositLedger : creates
+Renter "1" -- "0..*" RentalVoucher : receives
+Booking "1" -- "0..1" RentalVoucher : issues (source)
+Booking "0..1" -- "0..1" RentalVoucher : redeems
+RentalVoucher "0..1" -- "0..*" Booking : applied snapshot
 User "1" -- "0..*" Notification : receives
 Booking "0..1" -- "0..*" Notification : booking context
 Item "0..1" -- "0..*" Notification : item context
