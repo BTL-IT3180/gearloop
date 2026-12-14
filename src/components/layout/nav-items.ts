@@ -22,10 +22,11 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
     { label: "+ Đăng tin mới", href: "/items/new", description: "Đăng thiết bị mới lên sàn", enabled: true },
   ],
   ADMIN: [
-    { label: "Người dùng", href: "/admin/users", description: "Quản lý và khóa/mở tài khoản" },
+    { label: "Người dùng", href: "/admin/users", description: "Quản lý và khóa/mở tài khoản", enabled: true },
+    { label: "Tin đăng", href: "/admin/items", description: "Ẩn hoặc bỏ ẩn tin đăng vi phạm", enabled: true },
     { label: "Danh mục & Checklist", href: "/admin/categories", description: "Cấu hình danh mục và mẫu kiểm tra đồ" },
     { label: "Khiếu nại", href: "/disputes", description: "Xem xét biên bản nhận và trả thiết bị", enabled: true },
-    { label: "Nhật ký hệ thống", href: "/admin/audit-logs", description: "Audit trail bất biến" },
+    { label: "Nhật ký hệ thống", href: "/admin/audit-logs", description: "Audit trail bất biến", enabled: true },
   ],
 } as const;
 
