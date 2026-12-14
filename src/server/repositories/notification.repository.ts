@@ -25,6 +25,7 @@ const notificationInclude = {
       endDate: true,
       totalVnd: true,
       depositVnd: true,
+      rentalRefundPolicyVnd: true,
       renter: { select: { id: true, fullName: true } },
       item: { select: { id: true, title: true, status: true } },
     },

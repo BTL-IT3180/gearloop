@@ -92,6 +92,7 @@ model User {
   ledgerEntries   DepositLedger[]
   audits          AuditLog[]
   notifications   Notification[]
+  rentalVouchers RentalVoucher[]
 }
 
 model RevokedAuthSession {
@@ -203,9 +204,12 @@ model Booking {
   status     BookingStatus @default(REQUESTED) // REQUESTED -> DEPOSIT_HELD -> APPROVED
   totalVnd   Int // snapshot tổng tiền tính từ RateTier lúc đặt
   depositVnd Int // snapshot tiền cọc lúc đặt
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
-  returnedAt DateTime? // DB ghi một lần khi chuyển RETURNED; không dùng updatedAt tính hạn claim.
+  rentalRefundPolicyVnd Int           @default(0) // khoản thuê đủ điều kiện hoàn, mô phỏng khi chưa có PSP
+  voucherDiscountVnd    Int           @default(0) // snapshot giảm giá voucher
+  appliedVoucherId      Int?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  returnedAt            DateTime? // DB ghi một lần khi chuyển RETURNED; không dùng updatedAt tính hạn claim.
 
   item            Item              @relation(fields: [itemId], references: [id])
   renter          User              @relation(fields: [renterId], references: [id])
@@ -215,10 +219,31 @@ model Booking {
   calendarDays    CalendarDay[]
   review          Review?
   notifications   Notification[]
+  voucherIssued   RentalVoucher? @relation("VoucherSource")
+  voucherRedeemed RentalVoucher? @relation("VoucherRedemption")
+  appliedVoucher  RentalVoucher? @relation("VoucherApplied", fields: [appliedVoucherId], references: [id], onDelete: Restrict)
 
   @@unique([id, itemId]) // Đích khóa ngoại ghép của CalendarDay, không được trỏ khác thiết bị.
   @@index([renterId])
   @@index([itemId, status])
+}
+
+model RentalVoucher {
+  id                Int       @id @default(autoincrement())
+  code              String    @unique
+  recipientId       Int
+  sourceBookingId   Int       @unique
+  discountPercent   Int       @default(10)
+  redeemedBookingId Int?      @unique
+  redeemedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  recipient       User      @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  sourceBooking   Booking   @relation("VoucherSource", fields: [sourceBookingId], references: [id], onDelete: Restrict)
+  redeemedBooking Booking?  @relation("VoucherRedemption", fields: [redeemedBookingId], references: [id], onDelete: Restrict)
+  appliedBookings Booking[] @relation("VoucherApplied")
+
+  @@index([recipientId, redeemedBookingId, createdAt])
 }
 
 model ConditionReport {
@@ -238,16 +263,16 @@ model ConditionReport {
 }
 
 model ConditionReportEntry {
-  id              Int             @id @default(autoincrement())
-  reportId        Int
-  checklistItemId Int
-  labelSnapshot   String // Nội dung checklist tại lúc lập biên bản, không phụ thuộc mẫu đang sửa.
+  id               Int             @id @default(autoincrement())
+  reportId         Int
+  checklistItemId  Int
+  labelSnapshot    String // Nội dung checklist tại lúc lập biên bản, không phụ thuộc mẫu đang sửa.
   requiredSnapshot Boolean
-  state           ReportItemState
-  note            String?
-  photoUrl        String?
+  state            ReportItemState
+  note             String?
+  photoUrl         String?
 
-  report        ConditionReport      @relation(fields: [reportId], references: [id])
+  report        ConditionReport       @relation(fields: [reportId], references: [id])
   checklistItem ChecklistTemplateItem @relation(fields: [checklistItemId], references: [id])
 
   // Mỗi mục checklist chỉ ghi MỘT lần trong mỗi biên bản.

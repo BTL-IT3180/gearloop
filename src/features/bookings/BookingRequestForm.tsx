@@ -165,6 +165,16 @@ export function BookingRequestForm({
                   {formatVnd(createdBooking.depositVnd)}
                 </dd>
               </div>
+              {createdBooking.voucherDiscountVnd > 0 && (
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <dt className="text-[var(--color-green)]">
+                    Voucher {createdBooking.appliedVoucherCode}
+                  </dt>
+                  <dd className="font-semibold tabular-nums">
+                    -{formatVnd(createdBooking.voucherDiscountVnd)}
+                  </dd>
+                </div>
+              )}
             </dl>
             <div className="flex flex-col gap-2 border-t border-[#ccdbd1] pt-4 sm:flex-row">
               <Link
@@ -256,6 +266,7 @@ export function BookingRequestForm({
                 </div>
                 <p className="mt-3 border-t border-[var(--color-border-subtle)] pt-3 leading-5 text-[var(--color-text-muted)]">
                   Số tiền chính thức được máy chủ tính và chốt snapshot khi gửi yêu cầu.
+                  Nếu bạn có voucher, máy chủ tự áp dụng một voucher đủ điều kiện cho lượt này.
                 </p>
               </div>
             )}
