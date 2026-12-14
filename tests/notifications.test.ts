@@ -60,6 +60,7 @@ function makeRecord(
       endDate: new Date("2026-12-07T00:00:00.000Z"),
       totalVnd: 900_000,
       depositVnd: 3_000_000,
+      rentalRefundPolicyVnd: 0,
       renter: { id: 4, fullName: "Nguyễn Văn An" },
       item: { id: 9, title: "Sony A7 III", status: "ACTIVE" },
     },
@@ -108,12 +109,28 @@ describe("Notification formatter & B3 catalog", () => {
       ...record,
       booking: { ...record.booking!, status: "CANCELLED" },
     });
-
     expect(cancelled.currentBookingStatus).toBe("CANCELLED");
     expect(cancelled.currentBookingStatusLabel).toBe("Đã hủy");
     expect(cancelled.title).toContain("Đã hủy");
     expect(cancelled.message).toContain("Đã hủy");
     expect(cancelled.isActionable).toBe(false);
+  });
+
+  it("NTF-006 explains the simulated rent refund and issued voucher", () => {
+    const view = formatNotification(
+      makeRecord({
+        code: "NTF-006",
+        booking: {
+          ...makeRecord().booking!,
+          status: "CANCELLED",
+          rentalRefundPolicyVnd: 900_000,
+        },
+      }),
+    );
+
+    expect(view.message).toContain("900.000 ₫");
+    expect(view.message).toContain("mô phỏng");
+    expect(view.message).toContain("Voucher 10%");
   });
 
   it("links NTF-013 directly to /my-items with live item status", () => {
