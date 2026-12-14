@@ -7,3 +7,14 @@ coverage
 *.log
 docs
 tests
+e2e
+playwright-report
+test-results
+.uploads
+scripts/prepare-test-db.ts
+vitest.config.ts
+playwright.config.ts
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx
