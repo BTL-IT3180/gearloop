@@ -7,10 +7,12 @@ import {
   approveBookingRequest,
   cancelBookingBeforePickup,
   createBookingRequest,
+  listRenterBookings,
   listOwnerBookings,
   rejectBookingRequest,
 } from "../src/server/services/booking.service";
 import { AppError } from "../src/server/errors";
+import { appendDepositEntry } from "../src/server/services/deposit-ledger.service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 const schema = `e2_f3_f4_${randomUUID().replaceAll("-", "")}`;
@@ -36,6 +38,30 @@ async function seedFreeDays(targetItemId: number, dates: readonly string[]) {
       kind: "FREE",
     })),
   });
+}
+
+async function expectFullRelease(bookingId: number, createdById: number, eventKey: string) {
+  const entries = await db.depositLedger.findMany({
+    where: { bookingId },
+    orderBy: { id: "asc" },
+  });
+  const holds = entries.filter(({ type }) => type === "DEPOSIT_HELD");
+  expect(holds).toHaveLength(1);
+  const hold = holds[0];
+  if (!hold) throw new Error("Expected one held deposit");
+
+  const outflows = entries.filter(({ type }) => type !== "DEPOSIT_HELD");
+  expect(outflows).toHaveLength(1);
+  const outflow = outflows[0];
+  if (!outflow) throw new Error("Expected one deposit outflow");
+  expect(outflow).toMatchObject({
+    type: "RELEASE",
+    amountVnd: hold.amountVnd,
+    eventKey,
+    createdById,
+  });
+  expect(outflows.reduce((sum, entry) => sum + entry.amountVnd, 0))
+    .toBeLessThanOrEqual(hold.amountVnd);
 }
 
 beforeAll(async () => {
@@ -131,10 +157,18 @@ beforeAll(async () => {
     "2030-07-11",
     "2030-07-15",
     "2030-07-16",
+    "2030-07-18",
+    "2030-07-19",
     "2030-07-20",
     "2030-07-21",
+    "2030-07-22",
+    "2030-07-23",
     "2030-07-25",
     "2030-07-26",
+    "2030-07-27",
+    "2030-07-28",
+    "2030-07-29",
+    "2030-07-30",
   ]);
 }, 30_000);
 
@@ -165,7 +199,7 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
 
     expect(approved.status).toBe("APPROVED");
     expect(approved.heldDepositVnd).toBe(9_000_000);
-    expect(approved.voidedDepositVnd).toBe(0);
+    expect(approved.refundedDepositVnd).toBe(0);
 
     const ledgers = await db.depositLedger.findMany({ where: { bookingId: created.id } });
     expect(ledgers).toHaveLength(1);
@@ -183,7 +217,7 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
     expect(ntf).not.toBeNull();
   });
 
-  it("AC-007-02: Owner từ chối đơn DEPOSIT_HELD -> CANCELLED, giải phóng lịch FREE, VOID 100% cọc, không strike, phát NTF-003", async () => {
+  it("AC-007-02 / AC-009-03: Owner từ chối đơn DEPOSIT_HELD -> CANCELLED và RELEASE 100% cọc", async () => {
     const created = await createBookingRequest(
       { id: renterId, role: "RENTER" },
       { itemId, startDate: "2030-07-05", endDate: "2030-07-06" },
@@ -198,7 +232,9 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
     );
 
     expect(rejected.status).toBe("CANCELLED");
-    expect(rejected.voidedDepositVnd).toBe(9_000_000);
+    expect(rejected.refundedDepositVnd).toBe(9_000_000);
+
+    await expectFullRelease(created.id, ownerId, `booking:${created.id}:reject:release`);
 
     const days = await db.calendarDay.findMany({
       where: {
@@ -308,23 +344,23 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
       where: { id: created.id },
       include: { ledgerEntries: true, calendarDays: true },
     });
-    const voidEntries = persisted.ledgerEntries.filter((e) => e.type === "VOID");
+    const releaseEntries = persisted.ledgerEntries.filter((e) => e.type === "RELEASE");
 
     if (persisted.status === "APPROVED") {
-      expect(voidEntries).toHaveLength(0);
+      expect(releaseEntries).toHaveLength(0);
       expect(persisted.calendarDays).toHaveLength(1);
       expect(persisted.calendarDays[0]?.kind).toBe("BOOKED");
     } else {
       expect(persisted.status).toBe("CANCELLED");
-      expect(voidEntries).toHaveLength(1);
-      expect(voidEntries[0]?.amountVnd).toBe(9_000_000);
+      expect(releaseEntries).toHaveLength(1);
+      expect(releaseEntries[0]?.amountVnd).toBe(9_000_000);
       expect(persisted.calendarDays).toHaveLength(0);
     }
   });
 });
 
 describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6)", () => {
-  it("AC-008-01..03 (Q5): Renter hủy APPROVED trong vòng ≤48h nhận cảnh báo, không bị chặn, hoàn 100% VOID, nhả lịch, phát NTF-005", async () => {
+  it("AC-008-01..03 (Q5): Renter hủy APPROVED trong vòng ≤48h nhận cảnh báo, không bị chặn, RELEASE 100% cọc", async () => {
     const created = await createBookingRequest(
       { id: renterId, role: "RENTER" },
       { itemId, startDate: "2030-07-15", endDate: "2030-07-16" },
@@ -342,10 +378,13 @@ describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6
     );
 
     expect(cancelled.booking.status).toBe("CANCELLED");
-    expect(cancelled.booking.voidedDepositVnd).toBe(9_000_000);
+    expect(cancelled.booking.refundedDepositVnd).toBe(9_000_000);
+    expect(cancelled.rentalRefundPolicyVnd).toBe(0);
+    expect(cancelled.booking.rentalRefundPolicyVnd).toBe(0);
     expect(cancelled.within48h).toBe(true);
     expect(cancelled.warning).toContain("48 giờ");
     expect(cancelled.ownerStrikeRecorded).toBe(false);
+    await expectFullRelease(created.id, renterId, `booking:${created.id}:cancel:release`);
 
     const days = await db.calendarDay.findMany({
       where: {
@@ -361,7 +400,74 @@ describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6
     expect(ntf).not.toBeNull();
   });
 
-  it("AC-008-06 (Q6): Owner hủy đơn APPROVED -> CANCELLED, nhả lịch, VOID 100% cọc, ghi AuditLog strike, phát NTF-006", async () => {
+  it("AC-009-05: Renter hủy CONFIRMED trên 48h trước giờ nhận thì RELEASE đủ HOLD", async () => {
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-07-18", endDate: "2030-07-19" },
+      { db, todayUtc: TODAY },
+    );
+    await approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db });
+
+    const cancelled = await cancelBookingBeforePickup(
+      { id: renterId, role: "RENTER" },
+      created.id,
+      {},
+      { db, now: new Date("2030-07-15T00:00:00.000Z") },
+    );
+
+    expect(cancelled.booking.status).toBe("CANCELLED");
+    expect(cancelled.booking.refundedDepositVnd).toBe(9_000_000);
+    expect(cancelled.rentalRefundPolicyVnd).toBe(1_000_000);
+    expect(cancelled.booking.rentalRefundPolicyVnd).toBe(1_000_000);
+    expect(cancelled.warning).toBeNull();
+    const rentRefundAudit = await db.auditLog.findFirst({
+      where: {
+        action: "booking.rent_refund_policy",
+        entity: "Booking",
+        entityId: String(created.id),
+      },
+    });
+    expect(rentRefundAudit?.detail).toMatchObject({
+      amountVnd: 1_000_000,
+      percent: 100,
+      simulated: true,
+    });
+    await expectFullRelease(created.id, renterId, `booking:${created.id}:cancel:release`);
+  });
+
+  it("does not cancel or release a partially spent HOLD", async () => {
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-07-22", endDate: "2030-07-23" },
+      { db, todayUtc: TODAY },
+    );
+    await approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db });
+    await db.$transaction((tx) => appendDepositEntry(tx, {
+      bookingId: created.id,
+      type: "DEDUCT",
+      amountVnd: 1,
+      eventKey: `booking:${created.id}:unexpected-deduct`,
+      reason: "Dữ liệu lệch cần đối soát",
+      createdById: ownerId,
+    }));
+
+    await expect(cancelBookingBeforePickup(
+      { id: renterId, role: "RENTER" },
+      created.id,
+      {},
+      { db },
+    )).rejects.toMatchObject({ code: "ERR-SYS-001" });
+
+    const persisted = await db.booking.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { ledgerEntries: true },
+    });
+    expect(persisted.status).toBe("APPROVED");
+    expect(persisted.ledgerEntries.filter(({ type }) => type === "RELEASE")).toHaveLength(0);
+    expect(persisted.ledgerEntries.filter(({ type }) => type === "DEDUCT")).toHaveLength(1);
+  });
+
+  it("AC-008-06 (Q6) / AC-009-07: Owner hủy đơn APPROVED -> CANCELLED, RELEASE 100% cọc, ghi AuditLog strike, phát NTF-006", async () => {
     const created = await createBookingRequest(
       { id: renterId, role: "RENTER" },
       { itemId, startDate: "2030-07-20", endDate: "2030-07-21" },
@@ -377,8 +483,55 @@ describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6
     );
 
     expect(cancelled.booking.status).toBe("CANCELLED");
-    expect(cancelled.booking.voidedDepositVnd).toBe(9_000_000);
+    expect(cancelled.booking.refundedDepositVnd).toBe(9_000_000);
+    expect(cancelled.booking.rentalRefundPolicyVnd).toBe(1_000_000);
+    expect(cancelled.booking.voucherDiscountVnd).toBe(0);
     expect(cancelled.ownerStrikeRecorded).toBe(true);
+    expect(cancelled.voucherIssued).toBe(true);
+    await expectFullRelease(created.id, ownerId, `booking:${created.id}:cancel:release`);
+
+    const issuedVoucher = await db.rentalVoucher.findUniqueOrThrow({
+      where: { sourceBookingId: created.id },
+    });
+    expect(issuedVoucher).toMatchObject({
+      recipientId: renterId,
+      discountPercent: 10,
+      redeemedBookingId: null,
+    });
+    expect(issuedVoucher.code).toMatch(/^GL-[A-F0-9]{32}$/);
+    const renterBookings = await listRenterBookings(
+      { id: renterId, role: "RENTER" },
+      { db },
+    );
+    expect(
+      renterBookings.find(({ id }) => id === created.id)?.issuedVoucher,
+    ).toEqual({
+      code: issuedVoucher.code,
+      discountPercent: 10,
+      redeemedBookingId: null,
+    });
+    const ownerBookings = await listOwnerBookings(
+      { id: ownerId, role: "OWNER" },
+      { db },
+    );
+    expect(
+      ownerBookings.find(({ id }) => id === created.id)?.issuedVoucher,
+    ).toBeNull();
+    expect(
+      await db.booking.findUniqueOrThrow({ where: { id: created.id } }),
+    ).toMatchObject({
+      rentalRefundPolicyVnd: 1_000_000,
+      voucherDiscountVnd: 0,
+    });
+
+    const unrelatedRenterBooking = await createBookingRequest(
+      { id: otherRenterId, role: "RENTER" },
+      { itemId, startDate: "2030-07-29", endDate: "2030-07-30" },
+      { db, todayUtc: TODAY },
+    );
+    expect(unrelatedRenterBooking.totalVnd).toBe(1_000_000);
+    expect(unrelatedRenterBooking.voucherDiscountVnd).toBe(0);
+    expect(unrelatedRenterBooking.appliedVoucherCode).toBeNull();
 
     const strikeLog = await db.auditLog.findFirst({
       where: {
@@ -394,6 +547,32 @@ describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6
       where: { bookingId: created.id, code: "NTF-006", userId: renterId },
     });
     expect(ntf).not.toBeNull();
+
+    const nextBooking = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-07-27", endDate: "2030-07-28" },
+      { db, todayUtc: TODAY },
+    );
+    expect(nextBooking.totalVnd).toBe(900_000);
+    expect(nextBooking.voucherDiscountVnd).toBe(100_000);
+    expect(nextBooking.appliedVoucherCode).toBe(issuedVoucher.code);
+
+    const redeemedVoucher = await db.rentalVoucher.findUniqueOrThrow({
+      where: { id: issuedVoucher.id },
+    });
+    expect(redeemedVoucher.redeemedBookingId).toBe(nextBooking.id);
+
+    await rejectBookingRequest(
+      { id: ownerId, role: "OWNER" },
+      nextBooking.id,
+      {},
+      { db },
+    );
+    const restoredVoucher = await db.rentalVoucher.findUniqueOrThrow({
+      where: { id: issuedVoucher.id },
+    });
+    expect(restoredVoucher.redeemedBookingId).toBeNull();
+    expect(restoredVoucher.redeemedAt).toBeNull();
   });
 
   it("AC-008-04 & AC-008-05: chặn người khác hủy (ERR-USR-008) và chặn hủy sau PICKED_UP (ERR-USR-007)", async () => {

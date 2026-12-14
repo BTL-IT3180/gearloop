@@ -29,6 +29,7 @@ async function wipe(tx: Prisma.TransactionClient) {
   await tx.conditionReport.deleteMany();
   await tx.review.deleteMany();
   await tx.calendarDay.deleteMany();
+  await tx.rentalVoucher.deleteMany();
   await tx.booking.deleteMany();
   await tx.rateTier.deleteMany();
   await tx.depositPolicy.deleteMany();
