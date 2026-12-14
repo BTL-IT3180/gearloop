@@ -165,11 +165,6 @@ export async function resolveClaim(
     });
     if (claimUpdate.count !== 1) throw new AppError("ERR-USR-018");
 
-    const transitioned = await bookingRepository.transitionBookingStatus(db, {
-      bookingId, fromStatus: booking.status, toStatus: "RESOLVED",
-    });
-    if (transitioned !== 1) throw new AppError("ERR-SYS-002");
-
     const amountReleasedVnd = heldVnd - amountAwardedVnd;
     const entry = { bookingId, eventKey: `claim:${id}:resolve`, reason, createdById: actorId };
     if (amountAwardedVnd > 0) {
@@ -178,6 +173,11 @@ export async function resolveClaim(
     if (amountReleasedVnd > 0) {
       await appendDepositEntry(db, { ...entry, type: "RELEASE", amountVnd: amountReleasedVnd });
     }
+    // Finish both ledger entries before the booking reaches a terminal status.
+    const transitioned = await bookingRepository.transitionBookingStatus(db, {
+      bookingId, fromStatus: booking.status, toStatus: "RESOLVED",
+    });
+    if (transitioned !== 1) throw new AppError("ERR-SYS-002");
     await bookingRepository.createAuditLog(db, {
       actorId, action: "claim.resolve", entity: "DamageClaim", entityId: String(id),
       detail: {
