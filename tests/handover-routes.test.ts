@@ -61,6 +61,8 @@ const sampleHandover: BookingHandoverDetailView = {
   returnReport: null,
   canSubmitPickup: false,
   canSubmitReturn: true,
+  claim: null,
+  canOpenClaim: false,
 };
 
 beforeEach(() => {

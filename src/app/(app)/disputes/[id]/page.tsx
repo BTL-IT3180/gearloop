@@ -3,13 +3,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
+import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
 import { formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
-import { getPendingClaim } from "@/server/services/claim-review.service";
+import { getClaimDetail } from "@/server/services/claim-review.service";
 
 export const dynamic = "force-dynamic";
 
-type Report = NonNullable<Awaited<ReturnType<typeof getPendingClaim>>>["booking"]["conditionReports"][number];
+type Report = NonNullable<Awaited<ReturnType<typeof getClaimDetail>>>["booking"]["conditionReports"][number];
 
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
@@ -21,12 +22,17 @@ function photoSource(value: string | null) {
   return null;
 }
 
-function ReportCard({ title, report }: { title: string; report?: Report }) {
+function ReportCard({ title, report, capturedAt }: { title: string; report?: Report; capturedAt?: string | null }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {report && <time dateTime={report.createdAt.toISOString()}>{dateTime.format(report.createdAt)}</time>}
+        {report && (
+          <div className="space-y-1 text-sm">
+            {capturedAt && <p>Thời điểm chụp ảnh <time dateTime={capturedAt}>{dateTime.format(new Date(capturedAt))}</time></p>}
+            <p>Xác nhận biên bản <time dateTime={report.createdAt.toISOString()}>{dateTime.format(report.createdAt)}</time></p>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {!report && <p>Chưa có biên bản.</p>}
@@ -60,23 +66,36 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "ADMIN") notFound();
-  const claim = await getPendingClaim(user, (await params).id);
+  const claim = await getClaimDetail(user, (await params).id);
   if (!claim) notFound();
 
-  const { conditionReports, item, id: bookingId } = claim.booking;
+  const { conditionReports, depositVnd, item, id: bookingId } = claim.booking;
   return (
     <div className="page-width space-y-6 py-8">
       <Link href="/disputes" className="text-sm font-semibold underline">Danh sách khiếu nại</Link>
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
         <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
+        {claim.reportedEntryLabel && <p className="text-sm">Hạng mục khiếu nại · {claim.reportedEntryLabel}</p>}
         <p className="whitespace-pre-wrap break-words">{claim.reason}</p>
-        {claim.status === "OPEN" ? <ReviewClaimButton claimId={claim.id} /> : <Badge variant="info">Đang xem xét</Badge>}
+        {claim.status === "OPEN" && <ReviewClaimButton claimId={claim.id} />}
+        {claim.status === "UNDER_REVIEW" && <Badge variant="info">Đang xem xét</Badge>}
+        {claim.status === "RESOLVED" && <Badge variant="success">Đã phân xử</Badge>}
+        {claim.amountAwardedVnd !== null && (
+          <p className="text-sm">
+            Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(depositVnd - claim.amountAwardedVnd)}
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        <ReportCard title="Biên bản nhận đồ" report={conditionReports.find(({ phase }) => phase === "PICKUP")} />
-        <ReportCard title="Biên bản trả đồ" report={conditionReports.find(({ phase }) => phase === "RETURN")} />
+        <ReportCard title="Biên bản nhận đồ" capturedAt={claim.capturedAtByPhase.PICKUP}
+          report={conditionReports.find(({ phase }) => phase === "PICKUP")} />
+        <ReportCard title="Biên bản trả đồ" capturedAt={claim.capturedAtByPhase.RETURN}
+          report={conditionReports.find(({ phase }) => phase === "RETURN")} />
       </div>
+      {claim.status !== "RESOLVED" && (conditionReports.length === 2 ? (
+        <ResolveClaimForm claimId={claim.id} depositVnd={depositVnd} />
+      ) : <p>Cần có cả hai biên bản để phân xử.</p>)}
     </div>
   );
 }

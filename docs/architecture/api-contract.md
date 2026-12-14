@@ -132,25 +132,43 @@ gian được ghi UTC.
 
 ## 6. Xét khiếu nại (S3)
 
-Hàng đợi `/disputes` cho Admin hiển thị các khiếu nại `OPEN` và
-`UNDER_REVIEW` từ `DamageClaim`. Trang chi tiết hiển thị cạnh nhau hai biên
-bản `PICKUP` và `RETURN` theo dữ liệu đã lưu. Thao tác bắt đầu xem xét đổi
-`OPEN` thành `UNDER_REVIEW` và ghi audit `claim.start_review` một lần.
-Gửi lại yêu cầu cho khiếu nại đang xem xét trả cùng trạng thái.
+Owner sở hữu thiết bị hoặc Renter của lượt thuê mở khiếu nại từ trang giao
+nhận. `conditionReportEntryId` phải trỏ đến một hạng mục `NOT_OK` của biên bản
+`RETURN` thuộc cùng booking. Cần có đủ hai biên bản và số dư bằng khoản cọc
+ban đầu. Booking phải ở `RETURNED` và chưa có khiếu nại. Đến mốc
+`returnedAt + claim_window_hours`, yêu cầu mở trả `409 ERR-USR-012`.
+`GET /api/bookings/:id/handover` cung cấp `claim` (khiếu nại hiện có hoặc
+`null`) và `canOpenClaim` theo quyền, dữ liệu biên bản và thời hạn.
+
+Khi mở khiếu nại, transaction khóa dòng booking để phối hợp với đối soát cọc, tạo
+`DamageClaim` ở `OPEN`, lưu `claim.open` kèm hạng mục được dẫn chiếu và phát
+`NTF-010` cho phía đối diện và Admin đang hoạt động. Booking giữ `RETURNED`
+và cọc tiếp tục được giữ. Một yêu cầu mở trùng trả `409 ERR-USR-018`.
+
+Hàng đợi `/disputes` dành cho Admin hiển thị `OPEN` và `UNDER_REVIEW`. Trang
+chi tiết đặt hai biên bản `PICKUP` và `RETURN` cạnh nhau, kèm thời điểm chụp
+ảnh nếu có trong nhật ký giao nhận. Thao tác bắt đầu xem xét đổi `OPEN` sang
+`UNDER_REVIEW` và ghi `claim.start_review` một lần. Gửi lại yêu cầu ở trạng
+thái `UNDER_REVIEW` trả cùng kết quả.
 
 ```
-POST /api/admin/claims/:id/resolve { amountAwardedVnd }
+POST /api/admin/claims/:id/resolve { amountAwardedVnd, reason, deductPercent? }
   1. requireRole(ADMIN)
-  2. claim phải UNDER_REVIEW; award phải ≤ booking.depositVnd (400 nếu vượt)
-  3. transaction: claim → RESOLVED (resolvedById, resolvedAt)
-     + ledger: DEDUCT (award, nếu > 0) và RELEASE (deposit − award, nếu còn lại)
-     + booking → RESOLVED
-     + AuditLog với diff số tiền
+  2. Claim phải OPEN hoặc UNDER_REVIEW; có hai biên bản và cọc còn nguyên.
+     Lý do sau trim ít nhất 10 ký tự (ERR-USR-023).
+     Award là số VND nguyên từ 0 đến mức đang giữ. Tỷ lệ nếu gửi phải nằm
+     trong [0, 100] và khớp với award làm tròn đến đồng (ERR-USR-019).
+  3. Transaction khóa booking; claim → RESOLVED (resolvedById, resolvedAt).
+     + booking RETURNED → RESOLVED (cũng nhận DISPUTED đã có từ trước)
+     + ledger: DEDUCT nếu award dương; RELEASE nếu còn dư
+     + AuditLog ghi lý do, tỷ lệ, số tiền, thời điểm và kết quả phân xử
+     + NTF-011 cho Owner và Renter, kèm số tiền trừ và hoàn
 ```
 
-Số tiền quyết định **luôn** thuộc Admin — hệ thống chỉ gợi ý từ diff hai biên
-bản, không tự quyết (không AI, đúng giới hạn môn học). Quy tắc sổ cọc chi tiết
-xem mục 7 và [ADR-004](./adrs/004-deposit-ledger.md).
+Một quyết định có hiệu lực cho mỗi booking. Yêu cầu phân xử trùng trả
+`409 ERR-USR-018`. Kết quả `RESOLVED_DEDUCT` hoặc `RESOLVED_RELEASE` nằm trong
+`claim.resolve` theo số tiền thực tế bị trừ. Schema dùng `DamageClaim.RESOLVED`
+cho cả hai kết quả. Quy tắc sổ cọc nằm ở mục 7 và [ADR-004](./adrs/004-deposit-ledger.md).
 
 ## 7. Quy tắc sổ cọc (DepositLedger)
 
@@ -212,9 +230,9 @@ sprint, chưa tồn tại.
 | `POST` | `/api/bookings/:id/return` | Owner | ✅ | Hoàn thành biên bản `RETURN` + chuyển `PICKED_UP → RETURNED` (DB tự ghi `returnedAt`) + `NTF-008` (US-011) |
 | `POST` | `/api/uploads/condition-photos` | Renter/Owner | ✅ | Tải ảnh biên bản (JPG/PNG ≤ 5MB, khớp magic bytes + `capturedAt`), trả `/api/uploads/condition-photos/:filename` |
 | `GET` | `/api/uploads/condition-photos/:filename` | đã đăng nhập | ✅ | Đọc ảnh biên bản đã tải lên (`X-Content-Type-Options: nosniff`) |
-| `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
+| `POST` | `/api/claims` | Owner/Renter của booking | ✅ | Nhận `{ bookingId, conditionReportEntryId, amountRequestedVnd, reason }`. Trả `{ data: { id, status: "OPEN" } }` |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
-| `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
+| `POST` | `/api/admin/claims/:id/resolve` | Admin | ✅ | Trả `{ data: { id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd } }` |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
 `GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002/US-003

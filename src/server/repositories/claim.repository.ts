@@ -21,16 +21,19 @@ export const claimRepository = {
     });
   },
 
-  findPending(id: number, db: Prisma.TransactionClient = prisma) {
-    return db.damageClaim.findFirst({
-      where: { id, ...pendingClaim },
+  findDetail(id: number, db: Prisma.TransactionClient = prisma) {
+    return db.damageClaim.findUnique({
+      where: { id },
       select: {
         ...claimSummary,
         amountRequestedVnd: true,
+        amountAwardedVnd: true,
         booking: {
           select: {
             ...claimSummary.booking.select,
+            depositVnd: true,
             conditionReports: {
+              orderBy: { phase: "asc" },
               select: {
                 phase: true, note: true, createdAt: true,
                 entries: {
@@ -47,6 +50,13 @@ export const claimRepository = {
     });
   },
 
+  findOpeningAudit(id: number, db: Prisma.TransactionClient = prisma) {
+    return db.auditLog.findFirst({
+      where: { entity: "DamageClaim", entityId: String(id), action: "claim.open" },
+      select: { detail: true },
+    });
+  },
+
   startReview(tx: Prisma.TransactionClient, id: number) {
     return tx.damageClaim.updateMany({
       where: { id, status: "OPEN" },
@@ -54,7 +64,68 @@ export const claimRepository = {
     });
   },
 
+  findBookingId(tx: Prisma.TransactionClient, id: number) {
+    return tx.damageClaim.findUnique({ where: { id }, select: { bookingId: true } });
+  },
+
   findStatus(tx: Prisma.TransactionClient, id: number) {
     return tx.damageClaim.findUnique({ where: { id }, select: { status: true } });
+  },
+
+  findSettlementTarget(tx: Prisma.TransactionClient, id: number) {
+    return tx.damageClaim.findUnique({
+      where: { id },
+      select: {
+        status: true,
+        booking: {
+          select: {
+            renterId: true, itemId: true,
+            item: { select: { ownerId: true } },
+            conditionReports: { select: { phase: true } },
+          },
+        },
+      },
+    });
+  },
+
+  resolve(
+    tx: Prisma.TransactionClient,
+    id: number,
+    data: { amountAwardedVnd: number; resolvedById: number; resolvedAt: Date },
+  ) {
+    return tx.damageClaim.updateMany({
+      where: { id, ...pendingClaim },
+      data: { ...data, status: "RESOLVED" },
+    });
+  },
+
+  findBookingForOpening(tx: Prisma.TransactionClient, bookingId: number, entryId: number) {
+    return tx.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        itemId: true,
+        renterId: true,
+        item: { select: { ownerId: true } },
+        returnedAt: true,
+        _count: { select: { claims: true } },
+        conditionReports: {
+          select: {
+            phase: true,
+            entries: { where: { id: entryId, state: "NOT_OK" }, select: { labelSnapshot: true } },
+          },
+        },
+      },
+    });
+  },
+
+  open(
+    tx: Prisma.TransactionClient,
+    data: { bookingId: number; openedById: number; amountRequestedVnd: number; reason: string },
+  ) {
+    return tx.damageClaim.create({ data, select: { id: true, status: true } });
+  },
+
+  listActiveAdminIds(tx: Prisma.TransactionClient) {
+    return tx.user.findMany({ where: { role: "ADMIN", isActive: true }, select: { id: true } });
   },
 };

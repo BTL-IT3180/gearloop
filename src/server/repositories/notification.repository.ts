@@ -25,8 +25,13 @@ const notificationInclude = {
       endDate: true,
       totalVnd: true,
       depositVnd: true,
+      claims: {
+        orderBy: [{ resolvedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+        take: 1,
+        select: { id: true, status: true, amountAwardedVnd: true },
+      },
       renter: { select: { id: true, fullName: true } },
-      item: { select: { id: true, title: true, status: true } },
+      item: { select: { id: true, title: true, status: true, ownerId: true } },
     },
   },
   item: {
@@ -36,7 +41,7 @@ const notificationInclude = {
       status: true,
     },
   },
-} as const;
+} satisfies Prisma.NotificationInclude;
 
 export const notificationRepository = {
   async create(

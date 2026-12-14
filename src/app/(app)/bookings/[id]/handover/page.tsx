@@ -9,6 +9,7 @@ import {
 } from "@/components/ui";
 import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
 import { ConditionReportView } from "@/features/bookings/ConditionReportView";
+import { OpenClaimForm } from "@/features/disputes/OpenClaimForm";
 import { formatDayRange, formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
@@ -93,7 +94,7 @@ export default async function BookingHandoverPage({
     throw error;
   }
 
-  const { booking, checklistTemplate, pickupReport, returnReport } = detail;
+  const { booking, checklistTemplate, pickupReport, returnReport, claim } = detail;
   const backHref =
     user.role === "OWNER"
       ? "/requests"
@@ -159,14 +160,14 @@ export default async function BookingHandoverPage({
               </strong>
             </div>
             <div>
-              Cọc đang giữ (snapshot)
+              Cọc ban đầu
               <strong className="mt-1 block text-[var(--color-navy)] tabular-nums">
                 {formatVnd(booking.depositVnd)}
               </strong>
             </div>
           </div>
 
-          {booking.returnedAt && (
+          {booking.returnedAt && booking.status === "RETURNED" && !claim && (
             <div className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
               Đã xác nhận trả đồ lúc{" "}
               <strong>{formatIsoVn(booking.returnedAt)}</strong>. Nếu không có
@@ -178,6 +179,18 @@ export default async function BookingHandoverPage({
                   : "—"}
               </strong>
               ), hệ thống sẽ tự động hoàn cọc (RELEASE).
+            </div>
+          )}
+
+          {claim && (
+            <div className="space-y-1" aria-label="Trạng thái khiếu nại">
+              <p className="font-semibold">
+                Khiếu nại #{claim.id} · {claim.status === "RESOLVED" ? "Đã phân xử" : "Đang chờ phân xử"}
+              </p>
+              <p>Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
+              {claim.amountAwardedVnd !== null && (
+                <p>Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(booking.depositVnd - claim.amountAwardedVnd)}</p>
+              )}
             </div>
           )}
 
@@ -218,6 +231,9 @@ export default async function BookingHandoverPage({
           {pickupReport && <ConditionReportView report={pickupReport} />}
           {returnReport && <ConditionReportView report={returnReport} />}
         </div>
+      )}
+      {detail.canOpenClaim && returnReport && (
+        <OpenClaimForm bookingId={booking.id} entries={returnReport.entries.filter(({ state }) => state === "NOT_OK")} />
       )}
     </div>
   );

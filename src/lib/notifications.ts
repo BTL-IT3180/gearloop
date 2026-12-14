@@ -1,4 +1,4 @@
-import type { BookingStatus, ItemStatus } from "@prisma/client";
+import type { BookingStatus, ClaimStatus, ItemStatus } from "@prisma/client";
 
 /**
  * 12 mã sự kiện thông báo B3 đang kích hoạt (chốt 30/11/2026).
@@ -55,8 +55,9 @@ export type NotificationBookingSnapshot = {
   endDate: Date | string;
   totalVnd: number;
   depositVnd: number;
+  claims?: readonly { id: number; status: ClaimStatus; amountAwardedVnd: number | null }[];
   renter: { id: number; fullName: string };
-  item: { id: number; title: string; status: ItemStatus };
+  item: { id: number; title: string; status: ItemStatus; ownerId?: number };
 };
 
 export type NotificationItemSnapshot = {
@@ -227,7 +228,12 @@ export function formatNotification(record: NotificationRecord): NotificationView
       message = booking
         ? `Có khiếu nại liên quan đến lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Có khiếu nại hư hỏng mới cần xem xét.`;
-      isActionable = booking?.status === "DISPUTED";
+      const claim = booking?.claims?.[0];
+      isActionable = claim?.status === "OPEN" || claim?.status === "UNDER_REVIEW";
+      if (booking && claim) {
+        const isParticipant = record.userId === booking.renter.id || record.userId === booking.item.ownerId;
+        href = isParticipant ? `/bookings/${booking.id}/handover` : `/disputes/${claim.id}`;
+      }
       break;
     }
     case "NTF-011": {
@@ -235,6 +241,11 @@ export function formatNotification(record: NotificationRecord): NotificationView
       message = booking
         ? `Quản trị viên đã hoàn tất phân xử cho lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
+      const award = booking?.claims?.[0]?.amountAwardedVnd;
+      if (booking && award != null) {
+        message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
+        href = `/bookings/${booking.id}/handover`;
+      }
       break;
     }
     case "NTF-012": {
