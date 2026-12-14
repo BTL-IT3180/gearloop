@@ -37,13 +37,30 @@ describe("append-only deposit service", () => {
     });
   });
 
+  it("rejects a same-event release after an adjudication has already resolved the booking", async () => {
+    await withDepositBooking(async (tx, { bookingId }) => {
+      await appendDepositEntry(tx, entry(bookingId, "DEPOSIT_HELD", 1_000));
+      await tx.booking.update({ where: { id: bookingId }, data: { status: "RETURNED" } });
+      await appendDepositEntry(tx, entry(bookingId, "DEDUCT", 1_000, "settlement"));
+      await tx.booking.update({ where: { id: bookingId }, data: { status: "RESOLVED" } });
+
+      await expect(appendDepositEntry(tx, entry(bookingId, "RELEASE", 1, "settlement")))
+        .rejects.toMatchObject({ code: "ERR-SYS-002" });
+      expect(await tx.depositLedger.count({ where: { bookingId } })).toBe(2);
+    });
+  });
+
   it("rejects overspending, a duplicate event, and a partial void before inserting", async () => {
     await withDepositBooking(async (tx, { bookingId }) => {
       await appendDepositEntry(tx, entry(bookingId, "DEPOSIT_HELD", 1_000));
-      await appendDepositEntry(tx, entry(bookingId, "DEDUCT", 300));
+      await appendDepositEntry(tx, entry(bookingId, "DEDUCT", 300, "settlement"));
+      await expect(appendDepositEntry(tx, entry(bookingId, "DEDUCT", 300, "settlement")))
+        .rejects.toMatchObject({ code: "ERR-SYS-002" });
+      await expect(appendDepositEntry(tx, entry(bookingId, "RELEASE", 1, "another-settlement")))
+        .rejects.toMatchObject({ code: "ERR-SYS-002" });
+
       for (const invalid of [
-        entry(bookingId, "RELEASE", 701),
-        entry(bookingId, "DEDUCT", 300),
+        entry(bookingId, "RELEASE", 701, "settlement"),
         entry(bookingId, "VOID", 699),
         entry(bookingId, "RELEASE", 0),
       ]) {

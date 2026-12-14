@@ -23,7 +23,24 @@ export async function appendDepositEntry(tx: Prisma.TransactionClient, entry: De
 
   const entries = await listLedgerAmounts(tx, entry.bookingId);
   if (entries.some(({ eventKey, type }) => eventKey === entry.eventKey && type === entry.type)) {
-    throw new AppError("ERR-SYS-001");
+    throw new AppError(entry.type === "RELEASE" || entry.type === "DEDUCT"
+      ? "ERR-SYS-002"
+      : "ERR-SYS-001");
+  }
+
+  if (entry.type === "RELEASE" || entry.type === "DEDUCT") {
+    const outflows = entries.filter(({ type }) =>
+      type === "RELEASE" || type === "DEDUCT" || type === "VOID");
+    const completesSettlement = entry.type === "RELEASE"
+      && booking.status !== "CANCELLED"
+      && booking.status !== "CLOSED"
+      && booking.status !== "RESOLVED"
+      && outflows.length === 1
+      && outflows[0]?.type === "DEDUCT"
+      && outflows[0].eventKey === entry.eventKey;
+    if (outflows.length > 0 && !completesSettlement) {
+      throw new AppError("ERR-SYS-002");
+    }
   }
 
   const { heldVnd, balanceVnd } = summarizeDeposit(entries);
