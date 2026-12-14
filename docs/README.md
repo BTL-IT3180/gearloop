@@ -40,6 +40,7 @@ docs/
 │   └── sprints/                        (ROADMAP + sprint-1 + các bản ghi công việc)
 ├── architecture/
 │   ├── system-overview.md
+│   ├── design-patterns.md
 │   ├── database-design.md
 │   ├── api-contract.md
 │   └── adrs/                           (ADR-001…008 + mục lục)
