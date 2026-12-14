@@ -31,6 +31,19 @@ export const bookingDetailInclude = {
     },
     orderBy: { id: "asc" as const },
   },
+  appliedVoucher: {
+    select: {
+      code: true,
+      discountPercent: true,
+    },
+  },
+  voucherIssued: {
+    select: {
+      code: true,
+      discountPercent: true,
+      redeemedBookingId: true,
+    },
+  },
 } satisfies Prisma.BookingInclude;
 
 export type BookingDetailRecord = Prisma.BookingGetPayload<{
@@ -85,6 +98,8 @@ export const bookingRepository = {
       endDate: Date;
       totalVnd: number;
       depositVnd: number;
+      voucherDiscountVnd: number;
+      appliedVoucherId: number | null;
     },
   ) {
     return tx.booking.create({
@@ -96,9 +111,69 @@ export const bookingRepository = {
         status: "REQUESTED",
         totalVnd: data.totalVnd,
         depositVnd: data.depositVnd,
+        voucherDiscountVnd: data.voucherDiscountVnd,
+        appliedVoucherId: data.appliedVoucherId,
       },
       select: { id: true },
     });
+  },
+
+  async findNextAvailableVoucher(
+    tx: Prisma.TransactionClient,
+    recipientId: number,
+  ) {
+    return tx.rentalVoucher.findFirst({
+      where: { recipientId, redeemedBookingId: null },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, code: true, discountPercent: true },
+    });
+  },
+
+  async redeemVoucher(
+    tx: Prisma.TransactionClient,
+    params: { voucherId: number; bookingId: number; redeemedAt: Date },
+  ): Promise<number> {
+    const result = await tx.rentalVoucher.updateMany({
+      where: { id: params.voucherId, redeemedBookingId: null },
+      data: {
+        redeemedBookingId: params.bookingId,
+        redeemedAt: params.redeemedAt,
+      },
+    });
+    return result.count;
+  },
+
+  async releaseVoucherForBooking(
+    tx: Prisma.TransactionClient,
+    bookingId: number,
+  ): Promise<number> {
+    const result = await tx.rentalVoucher.updateMany({
+      where: { redeemedBookingId: bookingId },
+      data: { redeemedBookingId: null, redeemedAt: null },
+    });
+    return result.count;
+  },
+
+  async setRentalRefundPolicy(
+    tx: Prisma.TransactionClient,
+    params: { bookingId: number; amountVnd: number },
+  ) {
+    return tx.booking.update({
+      where: { id: params.bookingId },
+      data: { rentalRefundPolicyVnd: params.amountVnd },
+    });
+  },
+
+  async issueRentalVoucher(
+    tx: Prisma.TransactionClient,
+    params: {
+      code: string;
+      recipientId: number;
+      sourceBookingId: number;
+      discountPercent: number;
+    },
+  ) {
+    return tx.rentalVoucher.create({ data: params });
   },
 
   async reserveFreeCalendarDays(

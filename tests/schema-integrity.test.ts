@@ -349,6 +349,8 @@ describe("automatic deposit release locking", () => {
 describe("Booking values and history", () => {
   it.each([
     { totalVnd: -1 }, { depositVnd: -1 },
+    { rentalRefundPolicyVnd: -1 }, { rentalRefundPolicyVnd: 3_001 },
+    { voucherDiscountVnd: -1 },
     { startDate: endDate, endDate: startDate },
   ])("rejects invalid booking data: %j", async (changes) => {
     await rollbackTest(async (tx) => {
@@ -363,10 +365,57 @@ describe("Booking values and history", () => {
     });
   });
 
-  it.each([{ totalVnd: 4_000 }, { depositVnd: 2_000 }])("protects money snapshots before ledger writes: %j", async (data) => {
+  it("accepts a full voucher discount greater than the post-discount total", async () => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx, {
+        totalVnd: 0,
+        voucherDiscountVnd: 3_000,
+      });
+      expect(booking).toMatchObject({ totalVnd: 0, voucherDiscountVnd: 3_000 });
+    });
+  });
+
+  it.each([0, 101])("rejects voucher discount outside 1..100: %i", async (discountPercent) => {
+    await rollbackTest(async (tx) => {
+      const booking = await createBooking(tx);
+      await expect(tx.rentalVoucher.create({
+        data: {
+          code: `GL-${randomUUID().replaceAll("-", "")}`,
+          recipientId: renterId,
+          sourceBookingId: booking.id,
+          discountPercent,
+        },
+      })).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+
+  it.each([
+    { totalVnd: 4_000 },
+    { depositVnd: 2_000 },
+    { voucherDiscountVnd: 1 },
+  ])("protects money snapshots before ledger writes: %j", async (data) => {
     await rollbackTest(async (tx) => {
       const booking = await createBooking(tx);
       await expect(tx.booking.update({ where: { id: booking.id }, data })).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+
+  it("protects applied voucher snapshots after booking creation", async () => {
+    await rollbackTest(async (tx) => {
+      const sourceBooking = await createBooking(tx);
+      const booking = await createBooking(tx);
+      const voucher = await tx.rentalVoucher.create({
+        data: {
+          code: `GL-${randomUUID().replaceAll("-", "")}`,
+          recipientId: renterId,
+          sourceBookingId: sourceBooking.id,
+        },
+      });
+
+      await expect(tx.booking.update({
+        where: { id: booking.id },
+        data: { appliedVoucherId: voucher.id },
+      })).rejects.toThrow(/PostgresError \{ code: "23514"/);
     });
   });
 

@@ -25,6 +25,7 @@ const notificationInclude = {
       endDate: true,
       totalVnd: true,
       depositVnd: true,
+      rentalRefundPolicyVnd: true,
       claims: {
         orderBy: [{ resolvedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
         take: 1,

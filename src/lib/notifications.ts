@@ -55,6 +55,7 @@ export type NotificationBookingSnapshot = {
   endDate: Date | string;
   totalVnd: number;
   depositVnd: number;
+  rentalRefundPolicyVnd: number;
   claims?: readonly { id: number; status: ClaimStatus; amountAwardedVnd: number | null }[];
   renter: { id: number; fullName: string };
   item: { id: number; title: string; status: ItemStatus; ownerId?: number };
@@ -198,7 +199,7 @@ export function formatNotification(record: NotificationRecord): NotificationView
     case "NTF-006": {
       title = "Chủ thiết bị đã hủy lượt thuê";
       message = booking
-        ? `Chủ thiết bị đã hủy lượt thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Trạng thái: ${bookingStatusLabel}.`
+        ? `Chủ thiết bị đã hủy lượt thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Voucher 10% cho lượt kế tiếp đã được cấp. Trạng thái: ${bookingStatusLabel}.`
         : `Chủ thiết bị đã hủy lượt thuê "${itemTitle}".`;
       break;
     }

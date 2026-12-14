@@ -89,7 +89,9 @@ riêng cho login/logout. Chi tiết quyết định: [ADR-002](./adrs/002-auth.m
 ```
 POST /api/bookings { itemId, startDate, endDate }
   1. requireRole(RENTER), validate: endDate >= startDate, trong tương lai
-  2. Tính totalVnd từ rate_tiers (khoảng ngày áp tier nào) — snapshot
+  2. Tính totalVnd từ rate_tiers (khoảng ngày áp tier nào) — snapshot;
+     tự áp dụng voucher 10% chưa dùng (nếu có), chỉ cho Renter nhận voucher,
+     giảm làm tròn xuống đến VND nguyên, depositVnd không đổi
   3. Tính depositVnd = replacement_value_vnd × percent / 100 (≤ deposit_cap_percent)
   4. prisma.$transaction:
        a. INSERT Booking (REQUESTED, snapshot tiền)
@@ -102,13 +104,22 @@ POST /api/bookings { itemId, startDate, endDate }
        d. INSERT DepositLedger (DEPOSIT_HELD, depositVnd, "Giữ cọc lúc đặt")
           — bỏ qua bút toán nếu depositVnd = 0
        e. UPDATE Booking SET status='DEPOSIT_HELD' (đã hoàn tất bước giữ cọc)
-       f. INSERT AuditLog ("booking.create")
+       f. Ghi snapshot voucher vào Booking và đánh dấu voucher đã dùng
+       g. INSERT AuditLog ("booking.create")
   5. Bất kỳ bước nào ném lỗi → rollback toàn bộ. Unique chỉ chặn dòng lịch
      trùng, không tự tạo SELECT FOR UPDATE và không chặn UPDATE ghi đè.
   6. Owner duyệt: DEPOSIT_HELD → APPROVED; không ghi thêm DEPOSIT_HELD.
 ```
 
 Ràng buộc DB tương ứng: [database-design.md](./database-design.md).
+
+Owner hủy booking đã duyệt sẽ phát voucher 10% cho lượt đặt kế tiếp của Renter;
+voucher được hiển thị trong danh sách đơn thuê và tự áp dụng cho yêu cầu kế tiếp.
+Nếu yêu cầu đó bị từ chối/hủy trước khi nhận thiết bị, voucher trở lại trạng thái
+chưa dùng. Hoàn tiền thuê được lưu là khoản theo chính sách mô phỏng trong
+`Booking.rentalRefundPolicyVnd` và `AuditLog`; không có chuyển tiền thực khi chưa
+có PSP. Renter hủy booking đã duyệt trên 48 giờ trước giờ nhận được ghi khoản mô
+phỏng 100% `totalVnd`; hủy trong vòng 48 giờ chỉ hoàn cọc theo Q5.
 
 ## 5. Nhả cọc tự động (S2)
 
@@ -165,10 +176,12 @@ POST /api/admin/claims/:id/resolve { amountAwardedVnd, reason, deductPercent? }
      + NTF-011 cho Owner và Renter, kèm số tiền trừ và hoàn
 ```
 
-Một quyết định có hiệu lực cho mỗi booking. Yêu cầu phân xử trùng trả
+Admin đối chiếu hai biên bản và quyết định số tiền trừ cọc. Một quyết định có
+hiệu lực cho mỗi booking. Yêu cầu phân xử trùng trả
 `409 ERR-USR-018`. Kết quả `RESOLVED_DEDUCT` hoặc `RESOLVED_RELEASE` nằm trong
 `claim.resolve` theo số tiền thực tế bị trừ. Schema dùng `DamageClaim.RESOLVED`
-cho cả hai kết quả. Quy tắc sổ cọc nằm ở mục 7 và [ADR-004](./adrs/004-deposit-ledger.md).
+cho cả hai kết quả. Quy tắc sổ cọc nằm ở mục 7, [ADR-004](./adrs/004-deposit-ledger.md) và
+[ADR-009](./adrs/009-cancellation-deposit-release.md).
 
 ## 7. Quy tắc sổ cọc (DepositLedger)
 
@@ -179,9 +192,11 @@ cho cả hai kết quả. Quy tắc sổ cọc nằm ở mục 7 và [ADR-004](.
 - DB từ chối: bút toán trùng, chi vượt số dư (tổng RELEASE + DEDUCT + VOID
   không vượt DEPOSIT_HELD, kể cả khi hai tác vụ dùng eventKey khác nhau) và mọi
   UPDATE/DELETE ledger (append-only).
-- `VOID` hủy phần cọc còn giữ khi từ chối: số tiền phải bằng số dư còn lại,
-  không ghi thêm `RELEASE` cho chính phần tiền đã VOID; không ghi bút toán
-  số tiền 0.
+- Từ chối yêu cầu hoặc hủy booking trước `PICKED_UP` ghi `RELEASE` bằng toàn bộ
+  HOLD còn nguyên trong cùng transaction với việc đổi trạng thái. Không ghi
+  `VOID` hoặc bút toán số tiền 0 cho các luồng này.
+- `VOID` vẫn là loại bút toán lịch sử; nếu dùng cho nghiệp vụ khác thì số tiền
+  phải bằng số dư còn lại, không ghi thêm `RELEASE` cho phần đã VOID.
 - Award trong phân xử phải ≤ `booking.depositVnd` (400 nếu vượt). Kết luận
   nhóm ngày 13/11/2026: **service validate là chính** — vượt cọc → HTTP `400`
   với mã USR theo catalog (`src/lib/error-catalog.ts`). Chốt ngày 30/11/2026:
@@ -223,8 +238,8 @@ sprint, chưa tồn tại.
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
 | `GET` | `/api/bookings/owner` | Owner | ✅ | Danh sách đơn thuê thuộc thiết bị của Owner (US-007) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
-| `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `VOID` cọc + `NTF-003`, US-007) |
-| `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy đơn trước `PICKED_UP` (`CANCELLED` + giải phóng lịch + `VOID` 100% cọc + Q5/Q6 + `NTF-005`/`NTF-006`, US-008) |
+| `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `RELEASE` 100% cọc + `NTF-003`, US-007) |
+| `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy trước `PICKED_UP` (`RELEASE` 100% cọc; ghi hoàn tiền thuê mô phỏng theo Q5/E-R5; Owner hủy cấp voucher 10% + strike; `NTF-005`/`NTF-006`) |
 | `GET` | `/api/bookings/:id/handover` | Renter/Owner/Admin | ✅ | Chi tiết giao nhận, checklist theo danh mục và biên bản `PICKUP`/`RETURN` (chính chủ đơn/thiết bị hoặc Admin chỉ đọc) |
 | `POST` | `/api/bookings/:id/pickup` | Renter | ✅ | Hoàn thành biên bản `PICKUP` + chuyển `APPROVED → PICKED_UP` + `NTF-007` (US-010) |
 | `POST` | `/api/bookings/:id/return` | Owner | ✅ | Hoàn thành biên bản `RETURN` + chuyển `PICKED_UP → RETURNED` (DB tự ghi `returnedAt`) + `NTF-008` (US-011) |
