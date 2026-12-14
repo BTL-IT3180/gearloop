@@ -45,6 +45,7 @@ async function expectFullRelease(bookingId: number, createdById: number, eventKe
     where: { bookingId },
     orderBy: { id: "asc" },
   });
+  expect(entries.map(({ type }) => type)).toEqual(["DEPOSIT_HELD", "RELEASE"]);
   const holds = entries.filter(({ type }) => type === "DEPOSIT_HELD");
   expect(holds).toHaveLength(1);
   const hold = holds[0];
@@ -344,14 +345,27 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
       where: { id: created.id },
       include: { ledgerEntries: true, calendarDays: true },
     });
+    const holds = persisted.ledgerEntries.filter(({ type }) => type === "DEPOSIT_HELD");
     const releaseEntries = persisted.ledgerEntries.filter((e) => e.type === "RELEASE");
+    const outflowVnd = persisted.ledgerEntries
+      .filter(({ type }) => type === "RELEASE" || type === "DEDUCT")
+      .reduce((sum, entry) => sum + entry.amountVnd, 0);
+
+    expect(holds).toHaveLength(1);
+    expect(holds[0]?.amountVnd).toBe(9_000_000);
+    expect(outflowVnd).toBeLessThanOrEqual(holds[0]?.amountVnd ?? 0);
 
     if (persisted.status === "APPROVED") {
+      expect(persisted.ledgerEntries.map(({ type }) => type)).toEqual(["DEPOSIT_HELD"]);
       expect(releaseEntries).toHaveLength(0);
       expect(persisted.calendarDays).toHaveLength(1);
       expect(persisted.calendarDays[0]?.kind).toBe("BOOKED");
     } else {
       expect(persisted.status).toBe("CANCELLED");
+      expect(persisted.ledgerEntries.map(({ type }) => type)).toEqual([
+        "DEPOSIT_HELD",
+        "RELEASE",
+      ]);
       expect(releaseEntries).toHaveLength(1);
       expect(releaseEntries[0]?.amountVnd).toBe(9_000_000);
       expect(persisted.calendarDays).toHaveLength(0);

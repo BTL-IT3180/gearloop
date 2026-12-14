@@ -147,6 +147,22 @@ không mock; Vitest chạy tuần tự vì dùng chung database. Phạm vi từn
 - Không reset DB dùng chung. `npm run db:reset` (xoá sạch dữ liệu + migrate + seed lại) và `make reset` (xoá Docker volume) chỉ dùng cho database local có thể mất dữ liệu, là thao tác riêng có chủ đích; `db:reset` tự từ chối `DATABASE_URL` không trỏ tới database local, `NODE_ENV=production` (từ shell hoặc `.env`), và `.env` khai báo trùng `DATABASE_URL`/`NODE_ENV`; script đọc `.env` bằng `process.loadEnvFile` nên cần **Node.js ≥ 20.12** (biến đã export luôn thắng `.env`).
 - DB đã tạo bằng `db push` không chạy migration đầu tiên trực tiếp; DB OWNER cần chuẩn bị baseline/upgrade riêng. Chi tiết ràng buộc và lịch sử migration: [../architecture/database-design.md](../architecture/database-design.md) và [../architecture/adrs/005-prisma-migrations.md](../architecture/adrs/005-prisma-migrations.md).
 
+### 8.1. Sao lưu và khôi phục dữ liệu (Docker)
+
+Để chụp trạng thái DB trước khi demo hoặc kiểm thử và khôi phục lại nhanh (dùng `-f` trong container để tránh lỗi encoding UTF-16LE của PowerShell):
+
+```bash
+# Sao lưu
+docker compose exec -T db pg_dump -U gearloop -d gearloop --clean --if-exists -f /tmp/gearloop-backup.sql
+docker compose cp db:/tmp/gearloop-backup.sql ./gearloop-backup.sql
+
+# Khôi phục
+docker compose cp ./gearloop-backup.sql db:/tmp/gearloop-backup.sql
+docker compose exec -T db psql -U gearloop -d gearloop -v ON_ERROR_STOP=1 -f /tmp/gearloop-backup.sql
+```
+
+Chi tiết kịch bản demo và tài khoản seed: [./demo-seed-checklist.md](./demo-seed-checklist.md).
+
 ## 9. Xử lý sự cố
 
 | Triệu chứng | Cách xử lý |
