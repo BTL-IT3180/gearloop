@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="M-06 Tiền cọc &amp; sổ cái cọc">
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="0" y="0" width="1200" height="38" rx="0" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="22" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="40" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="58" cy="19" r="5" fill="#94a3b8"/>
+<rect x="82" y="7" width="520" height="24" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="94" y="23" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">gearloop.local/deposits</text>
+<rect x="618" y="8" width="66" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="651" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-06</text>
+<text x="696" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Tiền cọc &amp; sổ cái cọc · Vai trò: Renter / Owner · US-009</text>
+<rect x="0" y="38" width="1200" height="56" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="72" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="start">GearLoop</text>
+<rect x="210" y="49" width="520" height="34" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+<text x="224" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Tìm thiết bị bạn cần...</text>
+<rect x="680" y="49" width="50" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<text x="705" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Tìm</text>
+<text x="1110" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#e2e8f0" text-anchor="end">Renter / Owner · Thông báo (🔔) · Đăng xuất</text>
+<rect x="1126" y="51" width="34" height="30" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+<line x1="1134" y1="60" x2="1152" y2="60" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="66" x2="1152" y2="66" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="72" x2="1152" y2="72" stroke="#ffffff" stroke-width="2"/>
+<text x="40" y="134" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="bold" fill="#0f172a" text-anchor="start">Tiền cọc</text>
+<text x="40" y="156" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Sổ cái ghi nhận biến động cọc theo từng lượt thuê (append-only).</text>
+<rect x="40" y="178" width="1120" height="260" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="60" y="208" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Fujifilm X-T5 kèm ống kính XF 18–55mm</text>
+<text x="60" y="230" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Lượt thuê #10 · Thời gian: 14/12/2026 – 16/12/2026</text>
+<text x="1140" y="206" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="end">Cọc còn giữ</text>
+<text x="1140" y="228" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="end">19.200.000 ₫</text>
+<rect x="60" y="248" width="1080" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="76" y="268" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Giao dịch (LedgerEntryType)</text>
+<text x="480" y="268" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Lý do / Sự kiện</text>
+<text x="860" y="268" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Thời điểm</text>
+<text x="1120" y="268" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="end">Số tiền (VND)</text>
+<text x="76" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1e293b" text-anchor="start">DEPOSIT_HELD (Giữ cọc)</text>
+<text x="480" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Giữ cọc khi tạo yêu cầu thuê</text>
+<text x="860" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">14/12/2026 15:39</text>
+<text x="1120" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="end">+ 19.200.000 ₫</text>
+<line x1="60" y1="320" x2="1140" y2="320" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="76" y="346" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1e293b" text-anchor="start">RELEASE (Nhả cọc tự động)</text>
+<text x="480" y="346" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Hết 48h sau RETURNED không có khiếu nại</text>
+<text x="860" y="346" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">16/12/2026 15:39</text>
+<text x="1120" y="346" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="end">- 19.200.000 ₫</text>
+<rect x="60" y="372" width="1080" height="48" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="76" y="400" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">Tự động đối soát &amp; nhả cọc khi mở trang Tiền cọc nếu RETURNED đã quá claim_window_hours (48h) và không có claim.</text>
+<rect x="40" y="456" width="1120" height="230" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="60" y="486" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Bếp du lịch + bình gas mini</text>
+<text x="60" y="508" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Lượt thuê #1 · Trạng thái: Đã hủy (VOID toàn bộ cọc)</text>
+<text x="1140" y="484" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="end">Cọc còn giữ: 0 ₫</text>
+<line x1="60" y1="526" x2="1140" y2="526" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="76" y="556" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1e293b" text-anchor="start">DEPOSIT_HELD</text>
+<text x="1120" y="556" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1e293b" text-anchor="end">+ 360.000 ₫</text>
+<line x1="60" y1="574" x2="1140" y2="574" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="76" y="602" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1e293b" text-anchor="start">VOID (Hủy giữ cọc)</text>
+<text x="480" y="602" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Hoàn 100% cọc khi từ chối / hủy trước nhận đồ</text>
+<text x="1120" y="602" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#1e293b" text-anchor="end">- 360.000 ₫</text>
+<rect x="0" y="758" width="1200" height="42" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="start">GearLoop · Wireframe tham chiếu AppShell</text>
+<text x="1160" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="end">Tìm thiết bị  ·  Cách thuê &amp; cọc  ·  Bảo lưu dữ liệu</text>
+</svg>

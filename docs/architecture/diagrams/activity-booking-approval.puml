@@ -50,11 +50,13 @@ if (New status?) then (APPROVED)
   :Audit booking.approve and\nnotify Renter (NTF-002);
 else (CANCELLED)
   :Set reserved days to FREE\nand clear bookingId;
-  :Release the full remaining deposit\nby appending VOID if positive;
+  :Release the full remaining deposit\nby appending RELEASE if positive;
   note right
-    The story calls this RELEASE.
-    The ledger records only VOID.
+    Per ADR-009, rejection appends
+    RELEASE (not VOID) and restores
+    any applied RentalVoucher.
   end note
+  :Restore applied RentalVoucher\nif appliedVoucherId is present;
   :Audit booking.reject without a strike\nand notify Renter (NTF-003);
 endif
 :Commit all changes together\nand return the booking;

@@ -55,18 +55,21 @@ const accounts = [
     role: "ADMIN",
     roleLabel: "Quản trị",
     liveRoutes: [
+      { label: "Người dùng", path: "/admin/users", heading: "Quản lý người dùng" },
+      { label: "Tin đăng", path: "/admin/items", heading: "Quản lý tin đăng" },
       { label: "Khiếu nại", path: "/disputes", heading: "Khiếu nại" },
+      {
+        label: "Nhật ký hệ thống",
+        path: "/admin/audit-logs",
+        heading: "Nhật ký kiểm toán",
+      },
       {
         label: "Thông báo",
         path: "/notifications",
         heading: "Trung tâm thông báo",
       },
     ],
-    upcoming: [
-      "Người dùng",
-      "Danh mục & Checklist",
-      "Nhật ký hệ thống",
-    ],
+    upcoming: ["Danh mục & Checklist"],
   },
 ] as const;
 

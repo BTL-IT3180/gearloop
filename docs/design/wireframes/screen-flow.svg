@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-label="GearLoop Screen Flow">
+<defs><marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#334155"/></marker></defs>
+<rect x="0" y="0" width="1280" height="860" rx="0" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="0" y="0" width="1280" height="64" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="36" y="30" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="start">GearLoop · Sơ đồ luồng chuyển màn hình theo vai trò (M-01 → M-18)</text>
+<text x="36" y="50" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#cbd5e1" text-anchor="start">16 màn hình chính đã triển khai (viền liền) + 2 mục Coming soon theo menu AppShell (viền nét đứt)</text>
+<rect x="24" y="82" width="1232" height="140" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="40" y="106" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">1. Công khai &amp; Chung (Guest / Đã đăng nhập)</text>
+<rect x="40" y="124" width="195" height="62" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="50" y="132" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="76" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-01</text>
+<text x="110" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Trang chủ</text>
+<text x="50" y="170" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/</text>
+<rect x="290" y="124" width="195" height="62" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="300" y="132" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="326" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-02</text>
+<text x="360" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Đăng nhập</text>
+<text x="300" y="170" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/login</text>
+<rect x="540" y="124" width="210" height="62" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="550" y="132" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="576" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-03</text>
+<text x="610" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Tìm thiết bị</text>
+<text x="550" y="170" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/items</text>
+<rect x="805" y="124" width="215" height="62" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="815" y="132" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="841" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-04</text>
+<text x="875" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Chi tiết &amp; Đặt</text>
+<text x="815" y="170" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/items/[id]</text>
+<rect x="1055" y="124" width="185" height="62" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="1065" y="132" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="1091" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-05</text>
+<text x="1125" y="147" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Thông báo</text>
+<text x="1065" y="170" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/notifications</text>
+<line x1="235" y1="155" x2="290" y2="155" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="262.5" y="150" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Đăng nhập</text>
+<line x1="485" y1="155" x2="540" y2="155" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="512.5" y="150" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Khám phá</text>
+<line x1="750" y1="155" x2="805" y2="155" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="777.5" y="150" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Chọn tin</text>
+<rect x="24" y="238" width="1232" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="40" y="262" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">2. Người thuê (RENTER)</text>
+<rect x="40" y="286" width="225" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="50" y="294" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="76" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-07</text>
+<text x="110" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Đơn thuê của tôi</text>
+<text x="50" y="332" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/bookings</text>
+<rect x="335" y="286" width="245" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="345" y="294" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="371" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-08</text>
+<text x="405" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Biên bản giao nhận</text>
+<text x="345" y="332" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/bookings/[id]/handover</text>
+<rect x="650" y="286" width="225" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="660" y="294" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="686" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-06</text>
+<text x="720" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Tiền cọc (Sổ cái)</text>
+<text x="660" y="332" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/deposits</text>
+<rect x="945" y="286" width="265" height="64" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 4"/>
+<rect x="955" y="294" width="52" height="22" rx="11" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="981" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">M-17</text>
+<text x="1015" y="309" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Khiếu nại (Coming soon)</text>
+<text x="955" y="332" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/claims</text>
+<line x1="912" y1="186" x2="150" y2="286" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="531" y="231" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Đặt thuê (DEPOSIT_HELD)</text>
+<line x1="265" y1="318" x2="335" y2="318" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="300" y="313" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Nhận đồ</text>
+<line x1="580" y1="318" x2="650" y2="318" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="615" y="313" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Theo dõi cọc</text>
+<rect x="24" y="410" width="1232" height="156" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="40" y="434" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">3. Chủ thiết bị (OWNER)</text>
+<rect x="40" y="458" width="225" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="50" y="466" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="76" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-09</text>
+<text x="110" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Đăng tin mới</text>
+<text x="50" y="504" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/items/new</text>
+<rect x="335" y="458" width="225" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="345" y="466" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="371" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-10</text>
+<text x="405" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị của tôi</text>
+<text x="345" y="504" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/my-items</text>
+<rect x="635" y="458" width="235" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="645" y="466" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="671" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-11</text>
+<text x="705" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Yêu cầu thuê</text>
+<text x="645" y="504" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/requests</text>
+<rect x="945" y="458" width="265" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="955" y="466" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="981" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-08 / M-06</text>
+<text x="1015" y="481" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Trả đồ &amp; Cọc</text>
+<text x="955" y="504" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/bookings/[id]/handover</text>
+<line x1="265" y1="490" x2="335" y2="490" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="300" y="485" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Quản lý</text>
+<line x1="560" y1="490" x2="635" y2="490" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="597.5" y="485" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Duyệt / Từ chối</text>
+<line x1="870" y1="490" x2="945" y2="490" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="907.5" y="485" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Nhận lại đồ</text>
+<rect x="24" y="582" width="1232" height="230" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="40" y="606" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">4. Quản trị viên (ADMIN) — /admin chuyển hướng về /admin/users</text>
+<rect x="40" y="630" width="215" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="50" y="638" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="76" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-14</text>
+<text x="110" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Quản lý người dùng</text>
+<text x="50" y="676" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/admin/users</text>
+<rect x="300" y="630" width="215" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="310" y="638" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="336" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-15</text>
+<text x="370" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Quản lý tin đăng</text>
+<text x="310" y="676" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/admin/items</text>
+<rect x="560" y="630" width="225" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="570" y="638" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="596" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-16</text>
+<text x="630" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Nhật ký kiểm toán</text>
+<text x="570" y="676" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/admin/audit-logs</text>
+<rect x="830" y="630" width="195" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="840" y="638" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="866" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-12</text>
+<text x="900" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Khiếu nại</text>
+<text x="840" y="676" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/disputes</text>
+<rect x="1055" y="630" width="200" height="64" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="1065" y="638" width="52" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="1091" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-13</text>
+<text x="1125" y="653" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Đối chiếu biên bản</text>
+<text x="1065" y="676" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/disputes/[id]</text>
+<rect x="40" y="722" width="290" height="64" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5 4"/>
+<rect x="50" y="730" width="52" height="22" rx="11" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="76" y="745" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">M-18</text>
+<text x="110" y="745" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Danh mục &amp; Checklist (Coming soon)</text>
+<text x="50" y="768" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">/admin/categories</text>
+<line x1="255" y1="662" x2="300" y2="662" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="277.5" y="657" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Tab</text>
+<line x1="515" y1="662" x2="560" y2="662" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="537.5" y="657" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Audit</text>
+<line x1="1025" y1="662" x2="1055" y2="662" stroke="#334155" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<text x="1040" y="657" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="10" font-weight="bold" fill="#334155" text-anchor="middle">Xem xét</text>
+<text x="360" y="760" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Mọi route bảo vệ (Renter / Owner / Admin) kiểm tra phân quyền ở server (requireRole + ownership), không dựa vào menu ẩn/hiện.</text>
+</svg>

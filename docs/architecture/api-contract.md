@@ -224,7 +224,13 @@ sprint, chưa tồn tại.
 | Server Action | `logoutAction` | đã đăng nhập | ✅ | Đăng xuất, xóa session |
 | `POST` | `/api/auth/register` | công khai | 🚧 S1 | Đăng ký Renter/Owner |
 | `GET` | `/api/me` | đã đăng nhập | 🚧 S1 | Thông tin user hiện tại |
-| `GET/POST/PATCH` | `/api/admin/users*` | admin | 🚧 S1 | Quản lý user |
+| `GET` | `/api/admin/users` | Admin | ✅ | Danh sách tài khoản, lượt thuê đang diễn ra và vết kiểm toán gần nhất (E3-F4-T1) |
+| `POST` | `/api/admin/users/:id/lock` | Admin | ✅ | Khóa tài khoản (`ACTIVE → LOCKED`), kiểm tra Q9/Q10 (`ERR-USR-023`/`ERR-USR-024`), ghi `AuditLog`, phát `NTF-012` |
+| `POST` | `/api/admin/users/:id/unlock` | Admin | ✅ | Mở khóa tài khoản (`LOCKED → ACTIVE`), kiểm tra Q10 (`ERR-USR-023`), ghi `AuditLog` (không phát thông báo) |
+| `GET` | `/api/admin/items` | Admin | ✅ | Danh sách tin đăng, lượt thuê đang diễn ra và vết kiểm toán gần nhất (E3-F4-T2) |
+| `POST` | `/api/admin/items/:id/suspend` | Admin | ✅ | Tạm ẩn tin đăng vi phạm (`ACTIVE → SUSPENDED`), kiểm tra `ERR-USR-020`/`ERR-USR-023`, ghi `AuditLog`, phát `NTF-013` |
+| `POST` | `/api/admin/items/:id/restore` | Admin | ✅ | Bỏ ẩn tin đăng (`SUSPENDED → ACTIVE`), kiểm tra Q10 (`ERR-USR-023`), ghi `AuditLog` (không phát thông báo) |
+| `GET` | `/api/admin/audit-logs` | Admin | ✅ | Nhật ký kiểm toán chỉ đọc (`AuditLog` append-only), hỗ trợ lọc `scope`, `entity`, `limit` (E3-F4-T3) |
 | `GET/POST` | `/api/items` | Owner | ✅ | Danh sách thiết bị của tôi & tạo tin mới (US-002) |
 | `GET` | `/api/notifications` | đã đăng nhập | ✅ | Danh sách thông báo in-app & số chưa đọc (US-006 / B3) |
 | `POST` | `/api/notifications/:id/read` | đã đăng nhập (chính chủ) | ✅ | Đánh dấu đã đọc một thông báo |

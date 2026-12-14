@@ -4,6 +4,8 @@
 (máy ảnh, dụng cụ, đồ cắm trại) giữa các sinh viên: mỗi lượt thuê là một khung
 ngày rõ ràng, một khoản cọc có sổ sách và một cặp biên bản tình trạng máy.
 
+- **Môi trường triển khai:** Đóng gói qua Docker Compose tại `http://localhost:4300` hoặc chạy trực tiếp trên trình duyệt qua [GitHub Codespaces](./docs/guides/setup.md#2-cách-1--github-codespaces-khuyên-dùng).
+
 > ⚠️ **Đây là sản phẩm học tập phục vụ demo, không phải production.** Mật khẩu
 > demo chung cho mọi tài khoản, chưa có cổng thanh toán thật (tiền cọc là sổ
 > ghi nội bộ). Quyết định thiết kế nằm trong [docs/architecture/adrs/](./docs/architecture/adrs/).
@@ -45,7 +47,7 @@ migration và nạp dữ liệu mẫu ở lần khởi động đầu tiên.
 | Dịch vụ | Cổng | Ghi chú |
 | --- | --- | --- |
 | Ứng dụng GearLoop | `4300` | Next.js phục vụ **cả giao diện lẫn API** |
-| PostgreSQL | `55432` | Cổng lạ tránh đụng PostgreSQL 5432 có sẵn trên máy |
+| PostgreSQL | `55433` | Cổng lạ tránh đụng PostgreSQL 5432 có sẵn trên máy |
 
 ```bash
 docker compose up -d          # chạy nền
@@ -72,13 +74,13 @@ Tên role trong schema/API là `OWNER`, `RENTER` và `ADMIN`.
 | Người thuê (Renter) | `linh@gearloop.local` | |
 | Người thuê (Renter) | `huy@gearloop.local` | |
 
-### Thử luồng demo trong 1 phút (sau Sprint 2)
+### Thử luồng demo nhanh
 
-1. Đăng nhập `an@gearloop.local` → chọn "Sony A7 III" → xem khung ngày trống.
-2. Đặt 2 ngày → thấy cọc được **giữ** trong sổ cọc.
-3. Đăng xuất, vào `mai@gearloop.local` → **Duyệt** booking → giao máy, ghi biên bản nhận.
-4. Trả máy, ghi biên bản trả → 48h sau (nút "làm nhanh đồng hồ" của Admin) cọc **tự nhả**.
-5. Thử chống đặt chồng: đặt trùng khung ngày vừa chốt → bị từ chối ngay.
+1. Đăng nhập `an@gearloop.local` (Renter) → chọn **"Máy ảnh Sony A7 III + lens 28-70mm"** → xem khung ngày trống.
+2. Đặt 2 ngày → thấy tiền cọc được **giữ** (`DEPOSIT_HELD`) trong sổ cọc.
+3. Đăng xuất, vào `mai@gearloop.local` (Owner) → **Duyệt** booking (`APPROVED`).
+4. Vào lại `an@gearloop.local` xác nhận **nhận máy** kèm biên bản (`PICKED_UP`); sau đó `mai@gearloop.local` xác nhận **trả máy** (`RETURNED`). Sau khi hết cửa sổ khiếu nại, hệ thống tự động giải phóng cọc khi truy cập lịch sử cọc.
+5. Thử chống đặt chồng: đặt trùng khung ngày vừa chốt → bị từ chối ngay ở tầng transaction.
 
 ---
 
@@ -125,6 +127,8 @@ Nguyên tắc mirror từ template MedBook: **mỗi tầng chỉ gọi tầng ng
 Route nhận request, Service giữ nghiệp vụ + transaction, Repository giữ toàn
 bộ query. Hợp đồng từng tầng:
 [docs/architecture/adrs/006-layered-architecture.md](./docs/architecture/adrs/006-layered-architecture.md).
+Đối chiếu MVC & Design Patterns:
+[docs/architecture/design-patterns.md](./docs/architecture/design-patterns.md).
 
 ### Cấu trúc thư mục
 
@@ -135,15 +139,15 @@ bộ query. Hợp đồng từng tầng:
 │   ├── features/auth/         Auth.js Credentials, form và actions
 │   ├── lib/auth.ts            helper đọc user/session phía server
 │   ├── server/
-│   │   ├── services/          (kế hoạch) nghiệp vụ, transaction
-│   │   ├── repositories/      (kế hoạch) toàn bộ query Prisma
+│   │   ├── services/          nghiệp vụ, transaction
+│   │   ├── repositories/      toàn bộ query Prisma
 │   │   ├── middleware/        requireRole (RBAC 3 vai trò)
 │   │   ├── utils/             zod schemas
 │   │   ├── api/withApi.ts     gói { data } / bắt AppError → { error }
 │   │   ├── errors.ts
 │   │   └── db/client.ts       Prisma singleton
 │   └── db/seed.ts             seed demo (idempotent)
-├── prisma/schema.prisma       NGUỒN SỰ THẬT schema (16 models)
+├── prisma/schema.prisma       NGUỒN SỰ THẬT schema (18 models)
 ├── tests/                     vitest — cần database đang chạy
 ├── e2e/                       playwright — smoke test trình duyệt
 ├── docs/                      tài liệu kỹ thuật (mục lục: docs/README.md)
@@ -151,13 +155,6 @@ bộ query. Hợp đồng từng tầng:
 ├── Dockerfile · docker-compose.yml
 └── .github/                   CI + issue/PR templates
 ```
-
-> Trung thực về hiện trạng: `services/`, `repositories/` (đánh dấu *kế hoạch*
-> ở trên) và `src/middleware.ts` là thiết kế đích của kiến trúc phân tầng
-> [ADR-006](./docs/architecture/adrs/006-layered-architecture.md) — **chưa tồn
-> tại** trong repo. Auth.js session/helper đã có; các guard domain còn triển khai
-> theo từng endpoint. Hiện trạng thật của code:
-> [docs/architecture/system-overview.md](./docs/architecture/system-overview.md).
 
 ### Công nghệ
 
@@ -169,11 +166,11 @@ Lý do từng lựa chọn nằm trong [docs/architecture/adrs/](./docs/architec
 
 ## Mô hình dữ liệu
 
-**16 bảng**: `users`, `categories`, `checklist_template_items`, `items`,
+**18 bảng**: `users`, `categories`, `checklist_template_items`, `items`,
 `item_photos`, `rate_tiers`, `deposit_policies`, `calendar_days`,
 `bookings`, `condition_reports`, `condition_report_entries`,
 `damage_claims`, `deposit_ledgers`, `reviews`, `policy_settings`,
-`audit_logs`.
+`audit_logs`, `revoked_auth_sessions`, `notifications`.
 
 Một (thiết bị, ngày) có đúng một dòng CalendarDay nhờ `UNIQUE(itemId, date)`.
 Chống đặt chồng còn cần UPDATE có điều kiện FREE, kiểm tra đủ số ngày và rollback
@@ -199,11 +196,11 @@ luồng xử lý từng endpoint và catalog lỗi:
 | `POST` | `/api/auth/register` | công khai | 🚧 | Đăng ký (ngoài task này) |
 | `GET` | `/api/me` | đã đăng nhập | 🚧 S1 | Thông tin user hiện tại |
 | `GET/POST/PATCH` | `/api/admin/users*` | admin | 🚧 S1 | Quản lý user |
-| `GET/POST/PATCH` | `/api/items*` | Owner | 🚧 S1 | CRUD thiết bị |
-| `GET` | `/api/items/available?from=&to=` | Renter | 🚧 S2 | Tìm thiết bị trống theo khung ngày |
-| `POST` | `/api/bookings` | Renter | 🚧 S2 | Đặt lịch (transaction: booking + lịch + cọc) |
-| `POST` | `/api/bookings/:id/approve` | Owner | 🚧 S2 | Duyệt/từ chối |
-| `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | 🚧 S2 | Biên bản nhận/trả |
+| `GET/POST/PATCH` | `/api/items*` | Owner | ✅ | CRUD thiết bị |
+| `GET` | `/api/items/available?from=&to=` | Renter | ✅ | Tìm thiết bị trống theo khung ngày |
+| `POST` | `/api/bookings` | Renter | ✅ | Đặt lịch (transaction: booking + lịch + cọc) |
+| `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt/từ chối |
+| `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | ✅ | Biên bản nhận/trả |
 | `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
 | `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
 
@@ -237,7 +234,7 @@ Biến môi trường (xem `.env.example`):
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `DATABASE_URL` | `postgres://gearloop:gearloop@localhost:55432/gearloop` | Chuỗi kết nối PostgreSQL |
+| `DATABASE_URL` | `postgres://gearloop:gearloop@localhost:55433/gearloop` | Chuỗi kết nối PostgreSQL |
 | `AUTH_SECRET` | — | Secret Auth.js mã hóa session cookie (≥32 ký tự) |
 
 ---
@@ -263,7 +260,7 @@ Phạm vi và chiến lược kiểm thử: [docs/testing/test-strategy.md](./do
 
 | Triệu chứng | Cách xử lý |
 | --- | --- |
-| Cổng 4300/55432 bị chiếm | Sửa vế trái trong `docker-compose.yml` rồi chạy lại |
+| Cổng 4300/55433 bị chiếm | Sửa vế trái trong `docker-compose.yml` rồi chạy lại |
 | `PrismaClient`/type lỗi sau khi đổi schema | `npx prisma generate` (restart dev server nếu cần) |
 | Test báo không nối được DB | Bật `docker compose up -d db`, kiểm tra `DATABASE_URL` |
 

@@ -20,7 +20,7 @@ async function releaseDueDeposit(
   eligibility: Prisma.BookingWhereInput,
 ) {
   const booking = await findDueDepositBookingForUpdate(tx, bookingId, eligibility);
-  if (!booking) return;
+  if (!booking) throw new AppError("ERR-SYS-002");
 
   const { heldVnd, balanceVnd } = summarizeDeposit(booking.ledgerEntries);
   // Only settle an intact hold. An incomplete or previously settled ledger needs separate handling.

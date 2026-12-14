@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="M-03 Tìm kiếm &amp; danh sách thiết bị">
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="0" y="0" width="1200" height="38" rx="0" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="22" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="40" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="58" cy="19" r="5" fill="#94a3b8"/>
+<rect x="82" y="7" width="520" height="24" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="94" y="23" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">gearloop.local/items</text>
+<rect x="618" y="8" width="66" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="651" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-03</text>
+<text x="696" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Tìm kiếm &amp; danh sách thiết bị · Vai trò: Guest / Tất cả · US-004</text>
+<rect x="0" y="38" width="1200" height="56" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="72" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="start">GearLoop</text>
+<rect x="210" y="49" width="520" height="34" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+<text x="224" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Tìm thiết bị bạn cần...</text>
+<rect x="680" y="49" width="50" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<text x="705" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Tìm</text>
+<text x="1110" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#e2e8f0" text-anchor="end">Chào bạn · Đăng nhập</text>
+<rect x="1126" y="51" width="34" height="30" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+<line x1="1134" y1="60" x2="1152" y2="60" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="66" x2="1152" y2="66" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="72" x2="1152" y2="72" stroke="#ffffff" stroke-width="2"/>
+<text x="40" y="134" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="bold" fill="#0f172a" text-anchor="start">Tin cho thuê</text>
+<text x="40" y="156" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Khám phá thiết bị rảnh theo danh mục, mức giá và khoảng ngày cần thuê.</text>
+<rect x="40" y="174" width="1120" height="146" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="58" y="198" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Tìm tin theo nhu cầu</text>
+<text x="58" y="218" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Từ khóa</text>
+<rect x="58" y="224" width="260" height="32" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="68" y="244" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">VD: máy ảnh, lều...</text>
+<text x="334" y="218" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Danh mục</text>
+<rect x="334" y="224" width="230" height="32" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="344" y="244" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Tất cả danh mục  ▼</text>
+<text x="580" y="218" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Từ ngày</text>
+<rect x="580" y="224" width="175" height="32" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="590" y="244" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">dd/mm/yyyy</text>
+<text x="770" y="218" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Đến ngày</text>
+<rect x="770" y="224" width="175" height="32" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="780" y="244" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">dd/mm/yyyy</text>
+<text x="960" y="218" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Sắp xếp</text>
+<rect x="960" y="224" width="180" height="32" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="970" y="244" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Mới nhất  ▼</text>
+<rect x="920" y="274" width="115" height="32" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="977.5" y="294.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Tìm kiếm</text>
+<rect x="1045" y="274" width="95" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="1092.5" y="294.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Xóa bộ lọc</text>
+<text x="40" y="344" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#334155" text-anchor="start">Có 16 tin cho thuê · Mỗi trang 12 tin</text>
+<rect x="40" y="360" width="360" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="52" y="370" width="336" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<line x1="56" y1="374" x2="384" y2="436" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="384" y1="374" x2="56" y2="436" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="145" y="393" width="150" height="24" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="220" y="409" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="middle">Ảnh thiết bị #1</text>
+<rect x="52" y="446" width="130" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="117" y="461" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Máy ảnh &amp; Quay phim</text>
+<text x="52" y="484" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị cho thuê mẫu #1</text>
+<text x="52" y="504" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">270.000 ₫/ngày · Cọc 40% · Chủ đồ</text>
+<rect x="420" y="360" width="360" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="432" y="370" width="336" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<line x1="436" y1="374" x2="764" y2="436" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="764" y1="374" x2="436" y2="436" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="525" y="393" width="150" height="24" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="600" y="409" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="middle">Ảnh thiết bị #2</text>
+<rect x="432" y="446" width="130" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="497" y="461" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Máy ảnh &amp; Quay phim</text>
+<text x="432" y="484" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị cho thuê mẫu #2</text>
+<text x="432" y="504" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">270.000 ₫/ngày · Cọc 40% · Chủ đồ</text>
+<rect x="800" y="360" width="360" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="812" y="370" width="336" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<line x1="816" y1="374" x2="1144" y2="436" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="1144" y1="374" x2="816" y2="436" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="905" y="393" width="150" height="24" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="980" y="409" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="middle">Ảnh thiết bị #3</text>
+<rect x="812" y="446" width="130" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="877" y="461" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Máy ảnh &amp; Quay phim</text>
+<text x="812" y="484" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị cho thuê mẫu #3</text>
+<text x="812" y="504" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">270.000 ₫/ngày · Cọc 40% · Chủ đồ</text>
+<rect x="40" y="532" width="360" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="52" y="542" width="336" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<line x1="56" y1="546" x2="384" y2="608" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="384" y1="546" x2="56" y2="608" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="145" y="565" width="150" height="24" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="220" y="581" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="middle">Ảnh thiết bị #4</text>
+<rect x="52" y="618" width="130" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="117" y="633" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Máy ảnh &amp; Quay phim</text>
+<text x="52" y="656" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị cho thuê mẫu #4</text>
+<text x="52" y="676" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">270.000 ₫/ngày · Cọc 40% · Chủ đồ</text>
+<rect x="420" y="532" width="360" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="432" y="542" width="336" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<line x1="436" y1="546" x2="764" y2="608" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="764" y1="546" x2="436" y2="608" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="525" y="565" width="150" height="24" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="600" y="581" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="middle">Ảnh thiết bị #5</text>
+<rect x="432" y="618" width="130" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="497" y="633" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Máy ảnh &amp; Quay phim</text>
+<text x="432" y="656" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị cho thuê mẫu #5</text>
+<text x="432" y="676" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">270.000 ₫/ngày · Cọc 40% · Chủ đồ</text>
+<rect x="800" y="532" width="360" height="156" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="812" y="542" width="336" height="70" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<line x1="816" y1="546" x2="1144" y2="608" stroke="#cbd5e1" stroke-width="1"/>
+<line x1="1144" y1="546" x2="816" y2="608" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="905" y="565" width="150" height="24" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+<text x="980" y="581" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="middle">Ảnh thiết bị #6</text>
+<rect x="812" y="618" width="130" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="877" y="633" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Máy ảnh &amp; Quay phim</text>
+<text x="812" y="656" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị cho thuê mẫu #6</text>
+<text x="812" y="676" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">270.000 ₫/ngày · Cọc 40% · Chủ đồ</text>
+<rect x="475" y="710" width="75" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="512.5" y="729.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">← Trước</text>
+<rect x="558" y="710" width="34" height="30" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="575" y="729.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">1</text>
+<rect x="600" y="710" width="34" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="617" y="729.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">2</text>
+<rect x="642" y="710" width="75" height="30" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="679.5" y="729.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Sau →</text>
+<rect x="0" y="758" width="1200" height="42" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="start">GearLoop · Wireframe tham chiếu AppShell</text>
+<text x="1160" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="end">Tìm thiết bị  ·  Cách thuê &amp; cọc  ·  Bảo lưu dữ liệu</text>
+</svg>
