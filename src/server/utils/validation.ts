@@ -14,19 +14,26 @@ export function parseInput<T>(
   return result.data;
 }
 
+export async function readJsonBody(
+  request: Request,
+  code: ValidationErrorCode,
+  fields?: readonly string[],
+): Promise<unknown> {
+  try {
+    return (await request.json()) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new AppError(code, fields, 400);
+    throw error;
+  }
+}
+
 export async function parseJsonInput<T>(
   request: Request,
   schema: ZodType<T>,
   code: ValidationErrorCode,
   fields?: readonly string[],
 ): Promise<T> {
-  let input: unknown;
-  try {
-    input = await request.json();
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new AppError(code, fields, 400);
-    throw error;
-  }
+  const input = await readJsonBody(request, code, fields);
   return parseInput(schema, input, code, fields);
 }
 
