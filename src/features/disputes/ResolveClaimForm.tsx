@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import type { ApiFailure } from "@/lib/api-response";
@@ -9,7 +8,6 @@ import { calculateDeductionVnd } from "@/features/deposits/rules";
 import { formatVnd } from "@/features/items/format";
 
 export function ResolveClaimForm({ claimId, depositVnd }: { claimId: number; depositVnd: number }) {
-  const router = useRouter();
   const [percent, setPercent] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -36,7 +34,7 @@ export function ResolveClaimForm({ claimId, depositVnd }: { claimId: number; dep
           return;
         }
         setSaved(true);
-        router.refresh();
+        window.location.reload();
       } catch {
         setError(errorMessage("ERR-SYS-001"));
       }

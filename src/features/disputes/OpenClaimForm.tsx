@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Select } from "@/components/ui";
 import type { ApiFailure } from "@/lib/api-response";
@@ -9,7 +8,6 @@ import { errorMessage } from "@/lib/error-catalog";
 type EvidenceEntry = { id: number; labelSnapshot: string };
 
 export function OpenClaimForm({ bookingId, entries }: { bookingId: number; entries: readonly EvidenceEntry[] }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
@@ -37,7 +35,7 @@ export function OpenClaimForm({ bookingId, entries }: { bookingId: number; entri
           return;
         }
         setSaved(true);
-        router.refresh();
+        window.location.reload();
       } catch {
         setError(errorMessage("ERR-SYS-001"));
       }
