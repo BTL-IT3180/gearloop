@@ -22,7 +22,7 @@ dụng" liệt kê story/nơi quy tắc được dùng.
 | E-R2 | Tạo Booking thành công ⇒ sinh `DepositLedger(HOLD)`; chỉ Admin chuyển RELEASE/DEDUCT qua phân xử; sổ cái append-only, hệ thống tự RELEASE theo E-R4/đường hủy hợp lệ | US-005, US-009, US-012 |
 | E-R3 | Booking phải hoàn thành `ConditionReport` bắt buộc trước khi đổi trạng thái (cổng PICKUP/RETURN) | US-010, US-011 |
 | E-R4 | 48h sau `RETURNED` không có khiếu nại ⇒ hệ thống tự `RELEASE` (đồng hồ mô phỏng) | US-009, US-011, US-012 |
-| E-R5 | Owner hủy Booking `CONFIRMED` trước giờ nhận ⇒ hoàn 100% tiền thuê + RELEASE 100% cọc + voucher có điều kiện + 1 strike cho Owner | US-007, US-008, US-009 |
+| E-R5 | Owner hủy Booking `CONFIRMED` trước giờ nhận ⇒ ghi hoàn tiền thuê mô phỏng 100% + RELEASE 100% cọc + voucher 10% một lần cho lượt đặt tiếp theo của Renter + 1 strike cho Owner | US-007, US-008, US-009 |
 | E-R6 | Không lưu vị trí/thói quen sử dụng; xác minh bàn giao bằng checklist kép + ảnh có dấu thời gian + cặp mã một lần | US-004, US-010, US-011, US-012 |
 | E-R7 | Người thuê không tự sửa lịch sau khi duyệt; không ai xóa lịch sử giao dịch (append-only) | US-005, US-008, US-012, US-013 |
 | E-R8 | Bàn giao tại điểm PickupPoint do Admin quản lý; không lưu/hiển thị địa chỉ nhà riêng | US-004, US-005, US-010, US-011 |
@@ -183,8 +183,8 @@ từng mục được hợp nhất vào đây):
 4. **Award ≤ deposit**: Admin quyết số tiền, hệ thống chặn vượt cọc (E-R2).
 5. **Snapshot tiền**: sửa giá không ảnh hưởng booking đã tạo.
 6. **Sổ cọc append-only**; **audit log append-only** (E-R7).
-7. **Hủy trước PICKED_UP**: lịch trả `FREE`, ledger `VOID`. Sau PICKED_UP: chỉ
-   đường claim.
+7. **Hủy trước PICKED_UP**: lịch trả `FREE`, ledger `RELEASE` toàn bộ cọc đang
+   giữ. Sau PICKED_UP: chỉ đường claim.
 8. **Suspension**: `suspension_threshold` vi phạm trong 30 ngày → Admin khóa
    (S3+; cơ chế `is_active` có từ S1) (E-R9).
 
