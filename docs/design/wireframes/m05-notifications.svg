@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="M-05 Trung tâm thông báo">
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="0" y="0" width="1200" height="38" rx="0" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="22" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="40" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="58" cy="19" r="5" fill="#94a3b8"/>
+<rect x="82" y="7" width="520" height="24" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="94" y="23" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">gearloop.local/notifications</text>
+<rect x="618" y="8" width="66" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="651" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-05</text>
+<text x="696" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Trung tâm thông báo · Vai trò: Renter / Owner / Admin · US-006</text>
+<rect x="0" y="38" width="1200" height="56" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="72" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="start">GearLoop</text>
+<rect x="210" y="49" width="520" height="34" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+<text x="224" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Tìm thiết bị bạn cần...</text>
+<rect x="680" y="49" width="50" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<text x="705" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Tìm</text>
+<text x="1110" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#e2e8f0" text-anchor="end">Renter / Owner / Admin · Thông báo (🔔) · Đăng xuất</text>
+<rect x="1126" y="51" width="34" height="30" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+<line x1="1134" y1="60" x2="1152" y2="60" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="66" x2="1152" y2="66" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="72" x2="1152" y2="72" stroke="#ffffff" stroke-width="2"/>
+<text x="40" y="134" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="bold" fill="#0f172a" text-anchor="start">Trung tâm thông báo</text>
+<text x="40" y="156" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Cập nhật trạng thái thực tế của lượt thuê, khoản cọc và kiểm duyệt.</text>
+<rect x="740" y="120" width="95" height="32" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="787.5" y="140.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Tất cả (5)</text>
+<rect x="845" y="120" width="110" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="900" y="140.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Chưa đọc (2)</text>
+<rect x="965" y="120" width="195" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="1062.5" y="140.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Đánh dấu tất cả đã đọc</text>
+<rect x="40" y="178" width="640" height="102" rx="8" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
+<text x="60" y="208" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Chủ thiết bị đã xác nhận trả đồ</text>
+<rect x="470" y="192" width="105" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="522.5" y="207" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">NTF-008</text>
+<rect x="584" y="192" width="80" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="624" y="207" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">Chưa đọc</text>
+<text x="60" y="234" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Nội dung dựng động theo trạng thái hiện tại của booking/item.</text>
+<text x="60" y="260" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">14/12/2026 · 15:39</text>
+<rect x="40" y="294" width="640" height="102" rx="8" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
+<text x="60" y="324" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Yêu cầu thuê đã được duyệt</text>
+<rect x="470" y="308" width="105" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="522.5" y="323" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">NTF-002</text>
+<rect x="584" y="308" width="80" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="624" y="323" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">Chưa đọc</text>
+<text x="60" y="350" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Nội dung dựng động theo trạng thái hiện tại của booking/item.</text>
+<text x="60" y="376" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">14/12/2026 · 15:39</text>
+<rect x="40" y="410" width="640" height="102" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.3"/>
+<text x="60" y="440" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Yêu cầu thuê bị từ chối</text>
+<rect x="470" y="424" width="105" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="522.5" y="439" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">NTF-003</text>
+<rect x="584" y="424" width="80" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="624" y="439" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Đã đọc</text>
+<text x="60" y="466" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Nội dung dựng động theo trạng thái hiện tại của booking/item.</text>
+<text x="60" y="492" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">14/12/2026 · 15:39</text>
+<rect x="40" y="526" width="640" height="102" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.3"/>
+<text x="60" y="556" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="start">Tài khoản / Tin đăng bị quản trị</text>
+<rect x="470" y="540" width="105" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="522.5" y="555" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">NTF-012 / 013</text>
+<rect x="584" y="540" width="80" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="624" y="555" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Đã đọc</text>
+<text x="60" y="582" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Nội dung dựng động theo trạng thái hiện tại của booking/item.</text>
+<text x="60" y="608" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">14/12/2026 · 15:39</text>
+<rect x="704" y="178" width="456" height="450" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="726" y="212" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="start">Chi tiết thông báo #10</text>
+<rect x="1056" y="194" width="82" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="1097" y="209" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Đã trả đồ</text>
+<line x1="726" y1="232" x2="1136" y2="232" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="726" y="260" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="normal" fill="#1e293b" text-anchor="start">Chủ thiết bị đã xác nhận trả Sony A7 III (14/12/2026).</text>
+<rect x="726" y="282" width="412" height="130" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="744" y="310" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Thiết bị: Sony A7 III · Người thuê: Nguyễn Văn An</text>
+<text x="744" y="336" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Tổng thuê: 250.000 ₫ · Tiền cọc: 19.250.000 ₫</text>
+<text x="744" y="362" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Trạng thái hiện tại: Đã trả đồ</text>
+<text x="744" y="388" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Hạn khiếu nại / auto-release: +48 giờ</text>
+<rect x="726" y="434" width="165" height="36" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="808.5" y="456.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Xem đơn thuê #10</text>
+<rect x="904" y="434" width="150" height="36" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="979" y="456.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Đánh dấu đã đọc</text>
+<rect x="0" y="758" width="1200" height="42" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="start">GearLoop · Wireframe tham chiếu AppShell</text>
+<text x="1160" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="end">Tìm thiết bị  ·  Cách thuê &amp; cọc  ·  Bảo lưu dữ liệu</text>
+</svg>

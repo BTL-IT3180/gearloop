@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="M-14 Quản lý người dùng">
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="0" y="0" width="1200" height="38" rx="0" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="22" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="40" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="58" cy="19" r="5" fill="#94a3b8"/>
+<rect x="82" y="7" width="520" height="24" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="94" y="23" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">gearloop.local/admin/users</text>
+<rect x="618" y="8" width="66" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="651" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-14</text>
+<text x="696" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Quản lý người dùng · Vai trò: Admin · US-013 / E3-F4-T1</text>
+<rect x="0" y="38" width="1200" height="56" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="72" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="start">GearLoop</text>
+<rect x="210" y="49" width="520" height="34" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+<text x="224" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Tìm thiết bị bạn cần...</text>
+<rect x="680" y="49" width="50" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<text x="705" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Tìm</text>
+<text x="1110" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#e2e8f0" text-anchor="end">Admin · Thông báo (🔔) · Đăng xuất</text>
+<rect x="1126" y="51" width="34" height="30" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+<line x1="1134" y1="60" x2="1152" y2="60" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="66" x2="1152" y2="66" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="72" x2="1152" y2="72" stroke="#ffffff" stroke-width="2"/>
+<text x="40" y="134" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="bold" fill="#0f172a" text-anchor="start">Quản lý người dùng</text>
+<text x="40" y="156" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Khóa/mở khóa tài khoản vi phạm, kiểm tra booking đang chạy và ghi AuditLog.</text>
+<rect x="640" y="112" width="100" height="32" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="690" y="132.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Người dùng</text>
+<rect x="748" y="112" width="92" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="794" y="132.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Tin đăng</text>
+<rect x="848" y="112" width="145" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="920.5" y="132.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Nhật ký kiểm toán</text>
+<rect x="1001" y="112" width="92" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="1047" y="132.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Khiếu nại</text>
+<rect x="40" y="176" width="360" height="64" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="58" y="198" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Tổng tài khoản</text>
+<text x="58" y="226" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#0f172a" text-anchor="start">6</text>
+<rect x="420" y="176" width="360" height="64" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="438" y="198" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Đang hoạt động</text>
+<text x="438" y="226" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#0f172a" text-anchor="start">5</text>
+<rect x="800" y="176" width="360" height="64" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="818" y="198" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Đã khóa</text>
+<text x="818" y="226" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#0f172a" text-anchor="start">1</text>
+<text x="40" y="260" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Tìm người dùng</text>
+<rect x="40" y="266" width="360" height="34" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="50" y="287" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Nhập tên hoặc email...</text>
+<rect x="820" y="266" width="90" height="32" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="865" y="286.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Tất cả</text>
+<rect x="920" y="266" width="125" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="982.5" y="286.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Đang hoạt động</text>
+<rect x="1055" y="266" width="105" height="32" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="1107.5" y="286.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Đã khóa</text>
+<rect x="40" y="314" width="1120" height="184" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="60" y="344" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Nguyễn Văn An</text>
+<rect x="190" y="326" width="135" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="257.5" y="341" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Người thuê (Renter)</text>
+<rect x="334" y="326" width="115" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="391.5" y="341" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Đang hoạt động</text>
+<text x="60" y="366" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">an@gearloop.local · ID #4</text>
+<rect x="1005" y="326" width="135" height="34" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="1072.5" y="347.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Khóa tài khoản</text>
+<rect x="60" y="382" width="1080" height="62" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="76" y="404" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0f172a" text-anchor="start">Đang có 1 lượt thuê đang diễn ra (chặn khóa tài khoản -&gt; trả 409 ERR-USR-024):</text>
+<text x="76" y="428" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">• Đơn #10 · Sony A7 III (14/12/2026 – 16/12/2026) · Đang thuê · Vai trò: Người thuê</text>
+<rect x="60" y="454" width="1080" height="30" rx="5" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="76" y="473" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Kiểm toán gần nhất: (hiển thị hành động, thời gian, Admin thực hiện và lý do)</text>
+<rect x="40" y="512" width="1120" height="226" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="60" y="542" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Lê Văn Huy</text>
+<rect x="165" y="524" width="135" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="232.5" y="539" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Người thuê (Renter)</text>
+<rect x="308" y="524" width="85" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="350.5" y="539" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">Đã khóa</text>
+<text x="60" y="564" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">huy@gearloop.local · ID #6 · Đã phát thông báo NTF-012 khi khóa</text>
+<rect x="60" y="580" width="1080" height="144" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="76" y="598" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Lý do mở khóa tài khoản * (bắt buộc 10–500 ký tự, Q10 -&gt; thiếu trả ERR-USR-023)</text>
+<rect x="76" y="604" width="1048" height="46" rx="5" fill="#ffffff" stroke="#64748b" stroke-width="1.3"/>
+<text x="86" y="626" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Người dùng đã khắc phục vi phạm và xác nhận tuân thủ.</text>
+<rect x="76" y="678" width="165" height="34" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="158.5" y="699.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">Xác nhận mở khóa</text>
+<rect x="252" y="678" width="75" height="34" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="289.5" y="699.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Hủy</text>
+<rect x="0" y="758" width="1200" height="42" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="start">GearLoop · Wireframe tham chiếu AppShell</text>
+<text x="1160" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="end">Tìm thiết bị  ·  Cách thuê &amp; cọc  ·  Bảo lưu dữ liệu</text>
+</svg>
