@@ -1,0 +1,57 @@
+@startuml
+title GearLoop - Local Docker Compose Deployment
+
+left to right direction
+
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam monochrome true
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam nodesep 60
+skinparam ranksep 70
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #444444
+  FontColor #222222
+}
+skinparam component {
+  BackgroundColor #FAFAFA
+  BorderColor #333333
+  FontColor #222222
+}
+skinparam artifact {
+  BackgroundColor #F5F5F5
+  BorderColor #444444
+  FontColor #222222
+}
+skinparam database {
+  BackgroundColor #EEEEEE
+  BorderColor #333333
+  FontColor #222222
+}
+skinparam ArrowColor #333333
+
+node "Developer Host" as Host {
+  component "Browser\nHost machine" as Browser
+
+  node "Docker Compose\nReproducible local environment\nPrivate Compose network" as Compose {
+    node "app container\nNode 20 Alpine\nHost port 4300 -> container port 3000" as AppContainer {
+      artifact "Next.js 15 production server\nUI + API Route Handlers\nServices + Repositories + Prisma" as AppServer
+    }
+
+    node "db container\npostgres:16-alpine\nHost port 55433 -> container port 5432" as DbContainer {
+      database "PostgreSQL 16\nDatabase: gearloop\nService name: db" as PostgreSQL
+    }
+
+    artifact "gearloop_pgdata\nDocker named volume\n/var/lib/postgresql/data" as PgData
+  }
+}
+
+Browser -- AppServer : HTTP\nlocalhost:4300\nhost 4300 -> container 3000
+AppServer -- PostgreSQL : PostgreSQL\ndb:5432\nprivate Compose network
+PostgreSQL -- PgData : persistent database files
+
+caption Startup: prisma migrate deploy, idempotent db:seed, npm run start. App waits for database health check.
+
+@enduml

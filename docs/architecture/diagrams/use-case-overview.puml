@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+left to right direction
+skinparam nodesep 13
+skinparam ranksep 62
+skinparam usecaseFontSize 14
+title GearLoop — Use cases by participant
+
+actor Guest
+actor Renter
+actor Administrator
+
+rectangle "GearLoop" {
+  usecase "Search ACTIVE listings and view\ndetails and availability\n<size:11>US-004</size>" as Browse
+  usecase "Create a booking for\navailable dates\n<size:11>US-005</size>" as Book
+  usecase "Confirm pickup with\na condition report\n<size:11>US-010</size>" as Pickup
+  usecase "Cancel before pickup\n<size:11>US-008</size>" as Cancel
+  usecase "View own deposit history\n<size:11>US-009</size>" as History
+  usecase "Open a damage claim\n<size:11>US-012</size>" as Claim
+  usecase "Receive and read\nin-app notifications\n<size:11>US-006</size>" as Inbox
+  usecase "Log in or out and authorize\nsessions by role\n<size:11>US-001</size>" as Session
+  usecase "Review evidence and resolve\nclaims with an audited award\n<size:11>US-012</size>" as Resolve
+  usecase "Lock or unlock users\nwith an audit record\n<size:11>US-013</size>" as Users
+  usecase "Suspend or restore items\nwith an audit record\n<size:11>US-013</size>" as Items
+  usecase "Create and publish a listing\n<size:11>US-002</size>" as Publish
+  usecase "Edit, archive or reactivate\nown listings\n<size:11>US-003</size>" as Manage
+  usecase "Approve or reject\nbooking requests\n<size:11>US-007</size>" as Decide
+  usecase "Confirm return with\na condition report\n<size:11>US-011</size>" as ReturnItem
+  usecase "Hold, void or release deposits\nand apply awarded deductions\n<size:11>US-009</size>" as Ledger
+}
+
+actor Owner
+actor System <<automatic>>
+
+Guest -- Browse
+Guest -- Session
+Renter -- Browse
+Browse -- Owner
+Administrator -- Browse
+Renter -- Book
+Renter -- Pickup
+Renter -- Cancel
+Renter -- History
+Renter -- Claim
+Renter -- Inbox
+Renter -- Session
+Administrator -- Session
+Administrator -- Inbox
+Administrator -- Resolve
+Administrator -- Users
+Administrator -- Items
+Session -- Owner
+Inbox -- Owner
+Publish -- Owner
+Manage -- Owner
+Decide -- Owner
+Cancel -- Owner
+History -- Owner
+ReturnItem -- Owner
+Claim -- Owner
+Administrator -- Ledger
+Ledger -- System
+@enduml

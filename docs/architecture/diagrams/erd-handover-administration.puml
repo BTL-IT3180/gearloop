@@ -1,0 +1,110 @@
+@startuml
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #4A4A4A
+  FontColor #1A1A1A
+  AttributeFontColor #1A1A1A
+}
+skinparam note {
+  BackgroundColor #FAFAFA
+  BorderColor #777777
+  FontColor #222222
+}
+skinparam ArrowColor #555555
+hide circle
+left to right direction
+
+title Handover and Administration - Entity-Relationship View
+
+note as ScopeNote
+Shaded tables show reference keys only.
+end note
+
+entity "User" as User #F2F2F2 {
+  * id : Int [PK]
+}
+
+entity "Booking" as Booking #F2F2F2 {
+  * id : Int [PK]
+}
+
+entity "ChecklistTemplateItem" as ChecklistTemplateItem #F2F2F2 {
+  * id : Int [PK]
+}
+
+entity "ConditionReport" as ConditionReport {
+  * id : Int [PK]
+  * bookingId : Int [FK; UK(bookingId,phase)]
+  * phase : ReportPhase [UK(bookingId,phase)]
+  * reporterId : Int [FK]
+  o note : String?
+  * createdAt : DateTime
+}
+
+entity "ConditionReportEntry" as ConditionReportEntry {
+  * id : Int [PK]
+  * reportId : Int [FK; UK(reportId,checklistItemId)]
+  * checklistItemId : Int [FK; UK(reportId,checklistItemId)]
+  * labelSnapshot : String
+  * requiredSnapshot : Boolean
+  * state : ReportItemState
+  o note : String?
+  o photoUrl : String?
+}
+
+entity "DamageClaim" as DamageClaim {
+  * id : Int [PK]
+  * bookingId : Int [FK]
+  * openedById : Int [FK]
+  * status : ClaimStatus = OPEN
+  * reason : String
+  * amountRequestedVnd : Int
+  o amountAwardedVnd : Int?
+  o resolvedById : Int? [FK]
+  o resolvedAt : DateTime?
+  * createdAt : DateTime
+}
+
+entity "AuditLog" as AuditLog {
+  * id : Int [PK]
+  o actorId : Int? [FK]
+  * action : String
+  * entity : String
+  o entityId : String?
+  o detail : Json?
+  * createdAt : DateTime
+}
+
+Booking ||--o{ ConditionReport
+User ||--o{ ConditionReport
+ConditionReport ||--o{ ConditionReportEntry
+ChecklistTemplateItem ||--o{ ConditionReportEntry
+Booking ||--o{ DamageClaim
+User ||--o{ DamageClaim : opens
+User |o--o{ DamageClaim : resolves
+User |o--o{ AuditLog
+
+note bottom of ConditionReport
+At most one PICKUP and one RETURN per booking.
+end note
+
+note bottom of ConditionReportEntry
+State: OK | NOT_OK.
+Entry keys and template snapshots are immutable.
+end note
+
+note bottom of DamageClaim
+Status: OPEN | UNDER_REVIEW | RESOLVED.
+end note
+
+note bottom of AuditLog
+Append-only. A null actorId means a system action.
+entity and entityId are descriptive, not foreign keys.
+end note
+
+@enduml

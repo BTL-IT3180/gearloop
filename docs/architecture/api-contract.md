@@ -1,5 +1,7 @@
 # GearLoop — Hợp đồng API, luồng xử lý và mã lỗi
 
+**Diagrams:** [Index](./diagrams/README.md) · [Authentication](./diagrams/sequence-authentication-authorization.svg) · [Concurrent booking](./diagrams/sequence-concurrent-booking.svg) · [Pickup and return](./diagrams/sequence-pickup-return.svg) · [Damage claim resolution](./diagrams/sequence-damage-claim-resolution.svg).
+
 Hợp đồng phản hồi, quy tắc `withApi`/`AppError`, bảng mã lỗi, bảng trạng thái endpoint, các luồng nghiệp vụ phức tạp (xác thực, đặt lịch, nhả cọc, khiếu nại), quy tắc sổ cọc, validation dùng chung, mã lỗi chưa áp dụng và hợp đồng thông báo.
 
 Nguồn: hợp nhất từ hai tài liệu trước đợt tái cấu trúc — `backend-flows.md` và `error-contract.md` (đã xóa khỏi repo sau hợp nhất; xem git history); bảng trạng thái endpoint từ README.md mục API; đối chiếu `src/lib/`, `src/server/` thực tế ngày 12/11/2026.
