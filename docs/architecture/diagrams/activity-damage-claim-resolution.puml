@@ -1,0 +1,94 @@
+@startuml
+!pragma layout smetana
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam activityBackgroundColor #F5F5F5
+skinparam activityDiamondBackgroundColor white
+title GearLoop | Damage claim and deposit settlement (US-012)
+
+start
+partition "Claim opening | Intended behavior" {
+  :Submit reason and requested VND amount;
+  if (Active session for booking Renter or item Owner?) then (no)
+    :Deny access without changes;
+    stop
+  endif
+  if (Booking RETURNED and still within\n48 hours of returnedAt?) then (no)
+    :Reject claim (ERR-USR-012 if late);
+    stop
+  endif
+  if (Reason cites a RETURN entry marked NOT_OK,\nvalid request amount and deposit still held?) then (no)
+    :Reject claim without changes;
+    stop
+  endif
+  :Create OPEN claim and notify the other party\nand Administrator (NTF-010);
+  note right
+    Booking stays RETURNED.
+    No automatic release while
+    OPEN or UNDER_REVIEW.
+    Prisma also defines DISPUTED;
+    this intended RETURNED → RESOLVED
+    flow does not traverse it.
+  end note
+}
+partition "Administrator review" {
+  if (Valid ADMIN session?) then (no)
+    :Deny queue and review access;
+    stop
+  endif
+  :Request review of a pending claim;
+  if (Conditional OPEN → UNDER_REVIEW succeeds?) then (yes)
+    :Append claim.start_review audit\nin the same transaction;
+  else (no)
+    if (Already UNDER_REVIEW?) then (yes)
+      :Resume without another audit;
+    else (no)
+      :Reject stale claim (ERR-USR-018);
+      stop
+    endif
+  endif
+  if (Both reports present?) then (no)
+    :Block settlement and retain deposit;
+    stop
+  endif
+  :Compare PICKUP and RETURN side by side:\nchecklist snapshots, notes and dated photos;
+}
+partition "Administrator decision | Intended behavior" {
+  if (Evidence proves new damage?) then (yes)
+    :Choose award in VND;
+  else (no)
+    :Dismiss claim with a 0% award;
+  endif
+  :Submit award and written reason as ADMIN;
+  if (Trimmed reason at least 10 characters?) then (no)
+    :Reject reason (ERR-USR-023);
+    stop
+  endif
+  if (Integer award from 0 to depositVnd inclusive?) then (no)
+    :Reject award (ERR-USR-019);
+    stop
+  endif
+  :Begin settlement transaction and recheck\nRETURNED booking and full held balance;
+  if (Still eligible and first writer to change\nUNDER_REVIEW → RESOLVED?) then (no)
+    :Roll back stale decision (ERR-USR-018)\nNo duplicate entries or NTF-011;
+    stop
+  endif
+  :Record award, resolver and time\nUse one stable ledger eventKey across retries;
+  if (Award > 0?) then (yes)
+    :Append DEDUCT for award;
+  endif
+  if (Award < depositVnd?) then (yes)
+    :Append RELEASE for depositVnd minus award;
+  endif
+  :Move booking RETURNED → RESOLVED\nAppend audit with administrator, time, reason,\naward and released amount;
+  :Notify Owner and Renter (NTF-011)\nand commit all changes together;
+  note right
+    Any failure rolls back this decision.
+    Only one entry per booking,
+    eventKey and type is allowed.
+  end note
+}
+stop
+@enduml

@@ -1,5 +1,7 @@
 # GearLoop — Mô hình dữ liệu
 
+**Diagrams:** [Index](./diagrams/README.md) · [Identity and catalog ERD](./diagrams/erd-identity-catalog.svg) · [Rental transaction ERD](./diagrams/erd-rental-transaction.svg) · [Handover and administration ERD](./diagrams/erd-handover-administration.svg).
+
 Tài liệu mô tả 18 bảng, các cột nghiệp vụ chính, quan hệ giữa các bảng và
 vòng đời dữ liệu. Danh sách field đầy đủ nằm trong schema Prisma.
 

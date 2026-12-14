@@ -1,0 +1,114 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+title US-005  |  Two renters request the same available days
+actor "Renter A" as A
+actor "Renter B" as B
+boundary "Booking route\nwithApi" as H
+control "Booking service" as S
+entity "bookingRepository" as R
+entity "Ledger and notification\nrepositories" as N
+participant "Prisma Client" as P
+database "PostgreSQL" as D
+
+note over A,H
+  Both clients send { itemId, startDate, endDate }.
+  US-005 also specifies a PickupPoint, absent from the current API and schema.
+end note
+par Independent request A
+  A -> H : POST /api/bookings
+  H -> S : createBookingRequest(userA, body)
+else Independent request B
+  B -> H : POST /api/bookings
+  H -> S : createBookingRequest(userB, body)
+end
+note over H,D
+  The following interaction runs independently for each request, not in a loop.
+  Each invocation has its own transaction. Either A or B can win.
+end note
+S -> S : requireRole(RENTER)
+S -> R : findUserById(actor.id)
+R -> P : user.findUnique
+P -> D : Read role and isActive
+P --> R : Account
+R --> S : Current role and account state
+S -> S : Check active RENTER and item ID\nUTC today <= startDate <= endDate
+break Invalid session, role, account or input
+  S --> H : AppError before transaction
+  H --> A : 401 / 403 / 400 if A failed
+  note over A,B : The same rejection applies independently to B.
+end
+
+group One Serializable transaction per valid request
+  S -> P : $transaction(callback, Serializable)
+  P -> D : BEGIN SERIALIZABLE
+  S -> R : findItemForBooking(tx, itemId)
+  R -> P : item.findUnique
+  P -> D : Read item, owner, rate tiers and deposit policy
+  R --> S : Item and pricing inputs
+  S -> S : Require ACTIVE item, active owner and a different renter
+  S -> R : findPolicyValue(tx, deposit_cap_percent)
+  R -> P : policySetting.findUnique
+  P -> D : Read cap
+  R --> S : Deposit cap
+  S -> S : Compute totalVnd from tier and inclusive days;\ndepositVnd from replacementValueVnd and capped policy
+  break Unavailable item, invalid pricing or self-booking
+    S -> P : Throw ERR-USR-004 or ERR-USR-022
+    P -> D : ROLLBACK
+    S --> H : 404 or 400 for this request
+  end
+  S -> R : createBooking(tx, dates, totalVnd, depositVnd)
+  R -> P : booking.create
+  P -> D : INSERT Booking (REQUESTED)
+  R --> S : Provisional bookingId
+  S -> R : reserveFreeCalendarDays(tx, itemId, bookingId, dates)
+  R -> P : calendarDay.updateMany
+  P -> D : Set BOOKED and bookingId within range\nonly if FREE and bookingId IS NULL
+  alt Too few days updated
+    P --> R : count < inclusive days
+    R --> S : reservedCount
+    S -> P : Throw ERR-USR-001
+    P -> D : ROLLBACK including any reserved days
+    S --> H : AppError(ERR-USR-001)
+  else Serialization failure or deadlock during transaction
+    D --> P : 40001 or 40P01
+    P -> D : ROLLBACK
+    P --> S : Concurrency conflict (e.g. P2034)
+    S --> H : AppError(ERR-SYS-002)
+  else All days reserved and transaction succeeds
+    R --> S : reservedCount = inclusive days
+    opt depositVnd > 0
+      S -> S : appendDepositEntry(tx, DEPOSIT_HELD, depositVnd)
+      S -> N : Lock booking, check balance and insertDepositEntry(tx)
+      N -> P : Append with stable hold eventKey
+      P -> D : INSERT DepositLedger (DEPOSIT_HELD)
+    end
+    S -> R : transitionBookingStatus(tx); createAuditLog(tx)
+    R -> P : Guarded update then audit insert
+    P -> D : REQUESTED to DEPOSIT_HELD (one row)\nAuditLog booking.create with rate and deposit percentage
+    S -> N : emitNotification via notificationRepository.create(tx)
+    N -> P : notification.create
+    P -> D : INSERT NTF-001 for Owner
+    S -> R : findBookingById(tx, bookingId)
+    R -> P : booking.findUnique
+    P -> D : Read detail with ledger
+    R --> S : Booking detail
+    S --> P : Complete callback
+    P -> D : COMMIT
+    P --> S : Committed booking
+    S --> H : BookingView (DEPOSIT_HELD)
+  end
+end
+note over S,D : Any failed write rolls back this request. The loser leaves no booking,\nhold, calendar changes, audit or notification.
+== Responses for two eligible requests, in either order ==
+alt A wins
+  H --> A : 200 { data: booking A }
+  H --> B : 409 ERR-USR-001 or ERR-SYS-002
+else B wins
+  H --> B : 200 { data: booking B }
+  H --> A : 409 ERR-USR-001 or ERR-SYS-002
+end
+@enduml

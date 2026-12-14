@@ -1,5 +1,7 @@
 # GearLoop — Tài liệu dự án
 
+**Diagrams:** [UML diagram index](./architecture/diagrams/README.md).
+
 > Điểm vào chính thức cho toàn bộ tài liệu GearLoop. Repository root chỉ giữ hai
 > entry point đặc biệt: [README.md](../README.md) (giới thiệu + chạy nhanh) và
 > [AGENTS.md](../AGENTS.md) (quy tắc bắt buộc cho người và AI coding agent).

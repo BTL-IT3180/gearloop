@@ -1,0 +1,32 @@
+@startuml
+title GearLoop - System Components
+
+skinparam defaultFontName DejaVu Sans
+skinparam monochrome true
+skinparam shadowing false
+skinparam componentStyle uml2
+
+component "Next.js UI\nPages, forms and Server Actions" as UI
+component "API Routes\nInput validation and responses" as Routes
+component "Services\nRentals, handovers, claims\nand in-app notifications" as Services
+component "Repositories\nRental data, claims, audit logs,\nnotifications and revoked sessions" as Repositories
+component "Prisma Client\nQueries and transactions" as Prisma
+database "PostgreSQL 16" as PostgreSQL
+
+component "Authorization\nRoles and ownership" as Authorization
+component "Server Session\nCurrent user and role" as Session
+component "Auth.js\nCredentials and JWT sessions" as Auth
+
+UI ..> Routes
+Routes ..> Services
+Services ..> Repositories
+Repositories ..> Prisma
+Prisma ..> PostgreSQL
+
+Services .left.> Authorization
+Routes .right.> Session
+Session ..> Auth
+UI ..> Auth
+Auth ..> Repositories : Session revocation
+Auth ..> Prisma : User lookup
+@enduml

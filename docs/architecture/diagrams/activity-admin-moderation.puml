@@ -1,0 +1,61 @@
+@startuml
+!pragma layout smetana
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam activityBackgroundColor #F5F5F5
+skinparam activityDiamondBackgroundColor white
+title GearLoop | Administrative moderation (US-013)
+
+start
+partition "Administrator | Intended behavior" {
+  :Select a User or Item and moderation action;
+  if (Valid ADMIN session?) then (no)
+    :Deny moderation (ERR-USR-008);
+    stop
+  endif
+  if (Target exists?) then (no)
+    :Reject missing target;
+    stop
+  endif
+  if (Trimmed reason at least 10 characters?) then (no)
+    :Reject reason (ERR-USR-023);
+    stop
+  endif
+  :Check the current state against the selected action;
+  note right
+    Lock: active account. Unlock: inactive account.
+    Suspend: ACTIVE item. Restore: SUSPENDED item.
+    ARCHIVED belongs to the Owner's workflow.
+  end note
+  if (Valid transition?) then (no)
+    :Reject invalid source state;
+    stop
+  endif
+  if (Lock or suspend?) then (yes)
+    :Check bookings involving the target account or item;
+    if (Any DEPOSIT_HELD, APPROVED, PICKED_UP\nor RETURN_PENDING booking?) then (yes)
+      :Show blocking bookings and keep target unchanged\nLock: ERR-USR-024 / Suspend: ERR-USR-020;
+      stop
+    endif
+    if (Lock account?) then (yes)
+      :Set User.isActive to false\nBlock login and existing sessions;
+      :Notify the locked User (NTF-012);
+    else (suspend item)
+      :Move Item from ACTIVE to SUSPENDED\nHide listing and block new bookings;
+      :Notify the Owner (NTF-013);
+    endif
+  else (unlock or restore)
+    if (Unlock account?) then (yes)
+      :Set User.isActive to true\nAllow login with existing role;
+    else (restore item)
+      :Move Item from SUSPENDED to ACTIVE\nApply normal visibility and booking rules;
+    endif
+    :Skip notification for either reversal;
+  endif
+  :Append immutable AuditLog with administrator,\ntime, action, target, reason and before/after states;
+  :Commit together without deleting any history;
+}
+stop
+@enduml

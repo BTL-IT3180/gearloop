@@ -1,0 +1,118 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+hide footbox
+title US-001  |  Credentials login, protected request, and logout
+actor "User / Browser" as U
+boundary "loginAction /\nlogoutAction" as Action
+control "Auth.js\nsignIn / auth / signOut" as Auth
+control "authorizeCredentials" as C
+control "validateSessionToken" as T
+boundary "Pickup route +\nConditionReportService" as H
+entity "auth-session, booking and\ncondition-report repositories" as R
+participant "Prisma Client" as P
+database "PostgreSQL" as D
+
+== Credentials login ==
+U -> Action : loginAction({ email, password })
+Action -> Action : loginSchema.safeParse; ignore any client-supplied role
+alt Invalid input shape
+  Action --> U : Generic ERR-USR-010 message; no session
+else Input parsed
+  Action -> Auth : signIn("credentials", credentials)
+  Auth -> C : authorize(credentials)
+  C -> P : user.findUnique(email)
+  P -> D : SELECT identity, passwordHash, role and isActive
+  D --> C : User or null
+  alt Unknown email
+    C --> Auth : null
+    Auth --> Action : CredentialsSignin
+    Action --> U : Generic ERR-USR-010; no account disclosure
+  else Wrong password (including a locked account)
+    C -> C : bcrypt.compare(password, passwordHash) = false
+    C --> Auth : null
+    Auth --> Action : CredentialsSignin
+    Action --> U : Same generic ERR-USR-010; no session
+  else Correct password but locked account
+    C -> C : bcrypt.compare = true; isActive = false
+    C --> Auth : LockedAccountError
+    Auth --> Action : LockedAccountSignin (ERR-USR-011)
+    Action --> U : ERR-USR-011 message; no session
+  else Correct password and active account
+    C --> Auth : { id, email, name, role from DB }
+    Auth -> T : jwt callback; signingIn = true
+    T -> T : Generate a random sessionId for this login
+    T -> P : user.findUnique(token.sub)
+    P -> D : Reload active user and current role
+    D --> T : Active identity and one role
+    T --> Auth : JWT { sub, sessionId, role, name, email }, maxAge 8 hours
+    Auth --> Action : Create encrypted JWT session
+    Action --> U : Redirect /\nSet-Cookie httpOnly, SameSite=Lax, Secure in production
+    note over C,Auth : passwordHash is used only by bcrypt and is never returned\nin the user projection, JWT, client session or response.
+  end
+end
+
+== Protected request: session validation, role and ownership ==
+U -> H : POST /api/bookings/:id/pickup with JWT cookie
+H -> Auth : getCurrentUser() / auth()
+Auth -> T : jwt callback; signingIn = false
+T -> P : user.findUnique(token.sub)
+P -> D : Reload current identity, role and isActive
+D --> T : Current account state
+T -> R : isAuthSessionRevoked(token.sessionId)
+R -> P : revokedAuthSession.findUnique
+P -> D : Check revocation for this sessionId
+D --> T : Current session not revoked
+alt Missing, malformed or expired JWT, missing sessionId, locked user or revoked session
+  T --> Auth : null
+  Auth --> H : No verified current user
+  H --> U : 401 ERR-SYS-003
+else Verified active Renter session
+  T --> Auth : Stable sessionId, refreshed identity and one current DB role
+  Auth --> H : Session user { id, role }; no passwordHash
+  H -> H : requireRole(session, RENTER)
+  alt Role is not RENTER
+    H --> U : 403 ERR-USR-008; no report or booking change
+  else RENTER role accepted
+    H -> R : bookingRepository.findUserById;\nconditionReportRepository.findBookingForHandover(tx, id)
+    R -> P : Read active account, then booking with item owner,\nrenter, reports and category checklist
+    P -> D : SELECT current user and protected booking resource
+    D --> H : Booking with persisted renterId
+    H -> H : requireOwnership({ ownerId: booking.renterId }, session)
+    alt Session user does not own the booking
+      H --> U : 403 ERR-USR-008; no domain writes
+    else Authenticated Renter owns this booking
+      H -> H : Validate APPROVED state and complete evidence;\ncontinue service-owned Serializable pickup transaction
+      H --> U : 200 { data: handover } on successful commit
+      note over H,R : The full pickup writes, failures and NTF-007 are in sequence-pickup-return.
+    end
+  end
+end
+
+== Logout and replay of the old token ==
+U -> Action : logoutAction() (or POST /api/auth/signout handler)
+Action -> Auth : Read verified JWT privately; obtain sessionId
+Auth -> R : revokeAuthSession(sessionId)
+R -> P : revokedAuthSession.createMany(skipDuplicates)
+P -> D : Persist revocation before successful signout
+alt Revocation persistence fails
+  R --> Auth : Error
+  Auth --> U : ERR-SYS-001; no successful logout response
+else Revocation persisted
+  Auth -> Auth : signOut(redirectTo: /)
+  Auth --> U : Clear session cookie; logout successful
+  U -> H : Later protected request replaying old JWT cookie
+  H -> Auth : auth()
+  Auth -> T : jwt callback; signingIn = false
+  T -> R : isAuthSessionRevoked(old sessionId)
+  R -> P : revokedAuthSession.findUnique(old sessionId)
+  P -> D : Find persisted old sessionId
+  D --> T : Revoked
+  T --> Auth : null
+  Auth --> H : No verified current user
+  H --> U : 401 ERR-SYS-003; old token rejected
+end
+note over T,D : Only this login's sessionId is revoked; other logins remain valid.\nEvery validated refresh retains its sessionId and reloads active state and role.
+@enduml

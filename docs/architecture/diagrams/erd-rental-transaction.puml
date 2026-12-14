@@ -1,0 +1,127 @@
+@startuml
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #4A4A4A
+  FontColor #1A1A1A
+  AttributeFontColor #1A1A1A
+}
+skinparam note {
+  BackgroundColor #FAFAFA
+  BorderColor #777777
+  FontColor #222222
+}
+skinparam ArrowColor #555555
+hide circle
+left to right direction
+
+title Rental Transaction - Entity-Relationship View
+
+
+entity "User" as User #F2F2F2 {
+  * id : Int [PK]
+}
+
+entity "Item" as Item #F2F2F2 {
+  * id : Int [PK]
+}
+
+entity "Booking" as Booking {
+  * id : Int [PK; UK(id,itemId)]
+  * itemId : Int [FK; UK(id,itemId)]
+  * renterId : Int [FK]
+  * startDate : Date
+  * endDate : Date
+  * status : BookingStatus = REQUESTED
+  * totalVnd : Int
+  * depositVnd : Int
+  * createdAt : DateTime
+  * updatedAt : DateTime
+  o returnedAt : DateTime?
+}
+
+entity "CalendarDay" as CalendarDay {
+  * id : Int [PK]
+  * itemId : Int [FK; UK(itemId,date)]
+  * date : Date [UK(itemId,date)]
+  * kind : CalendarDayKind = FREE
+  o bookingId : Int? [composite FK]
+}
+
+entity "DepositLedger" as DepositLedger {
+  * id : Int [PK]
+  * bookingId : Int [FK; UK(bookingId,eventKey,type)]
+  * type : LedgerEntryType [UK(bookingId,eventKey,type)]
+  * amountVnd : Int
+  * eventKey : String [UK(bookingId,eventKey,type)]
+  * reason : String
+  o createdById : Int? [FK]
+  * createdAt : DateTime
+}
+
+entity "Review" as Review {
+  * id : Int [PK]
+  * bookingId : Int [FK; UK]
+  * authorId : Int [FK]
+  * rating : Int
+  o comment : String?
+  * createdAt : DateTime
+}
+
+entity "Notification" as Notification {
+  * id : Int [PK]
+  * userId : Int [FK]
+  * code : String
+  o bookingId : Int? [FK]
+  o itemId : Int? [FK]
+  o readAt : DateTime?
+  * createdAt : DateTime
+}
+
+User ||--o{ Booking
+Item ||--o{ Booking
+Item ||--o{ CalendarDay
+Booking |o--o{ CalendarDay
+Booking ||--o{ DepositLedger
+User |o--o{ DepositLedger
+Booking ||--o| Review
+User ||--o{ Review
+User ||--o{ Notification
+Booking |o--o{ Notification
+Item |o--o{ Notification
+
+note bottom of Booking
+BookingStatus: REQUESTED | DEPOSIT_HELD | APPROVED | PICKED_UP |
+RETURN_PENDING | RETURNED | CLOSED | DISPUTED | RESOLVED | CANCELLED.
+Immutable money snapshots; inclusive endDate >= startDate.
+returnedAt is database-managed and write-once.
+end note
+
+note bottom of CalendarDay
+CalendarDayKind: FREE | BOOKED | BLOCKED.
+Composite FK (bookingId, itemId) -> Booking(id, itemId).
+BOOKED exactly when bookingId is non-NULL; dates stay within the booking.
+end note
+
+note bottom of DepositLedger
+LedgerEntryType: DEPOSIT_HELD | RELEASE | DEDUCT | VOID.
+Append-only; amountVnd > 0; eventKey non-blank.
+At most one DEPOSIT_HELD entry per booking.
+Balance = DEPOSIT_HELD - RELEASE - DEDUCT - VOID.
+end note
+
+note bottom of Review
+One review per booking; intended rating range: 1..5.
+end note
+
+note bottom of Notification
+bookingId and itemId are independently optional.
+Codes: NTF-001..003 and NTF-005..013 (NTF-004 excluded).
+All FKs use ON DELETE RESTRICT.
+end note
+
+@enduml
