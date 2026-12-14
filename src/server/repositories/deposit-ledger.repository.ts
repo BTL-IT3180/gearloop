@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { BookingStatus, Prisma } from "@prisma/client";
 
 export type DepositEntryInput = Pick<
   Prisma.DepositLedgerUncheckedCreateInput,
@@ -6,8 +6,8 @@ export type DepositEntryInput = Pick<
 >;
 
 export async function lockDepositBooking(tx: Prisma.TransactionClient, bookingId: number) {
-  const [booking] = await tx.$queryRaw<{ depositVnd: number }[]>`
-    SELECT "depositVnd"
+  const [booking] = await tx.$queryRaw<{ depositVnd: number; status: BookingStatus }[]>`
+    SELECT "depositVnd", status
     FROM "Booking"
     WHERE id = ${bookingId}
     FOR NO KEY UPDATE

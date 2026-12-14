@@ -1,6 +1,6 @@
 # GearLoop — Tài liệu dự án
 
-**Diagrams:** [UML diagram index](./architecture/diagrams/README.md).
+**Diagrams:** [UML diagram index](./architecture/diagrams/README.md) · **Wireframes:** [UI wireframe index](./design/wireframes/README.md).
 
 > Điểm vào chính thức cho toàn bộ tài liệu GearLoop. Repository root chỉ giữ hai
 > entry point đặc biệt: [README.md](../README.md) (giới thiệu + chạy nhanh) và
@@ -17,6 +17,7 @@ Trạng thái tổ chức: cập nhật 12/11/2026 sau đợt tổng kiểm toá
 | User story | [`user-stories/`](./user-stories/) | 3 tài liệu canonical: story nền, đặc tả AC/BR đầy đủ, mục lục hướng dẫn | PO, dev, QA |
 | Kế hoạch | [`planning/`](./planning/) | Backlog & công cụ theo dõi, kế hoạch Agile task-level, sprint hiện hành | Scrum team |
 | Kiến trúc | [`architecture/`](./architecture/) | Tổng quan hệ thống, thiết kế database, hợp đồng API, ADR | Dev, DB OWNER |
+| Thiết kế UI | [`design/wireframes/`](./design/wireframes/) | Bộ 16 wireframe SVG (`M-01..M-16`) và sơ đồ luồng chuyển màn hình | UI, QA |
 | Kiểm thử | [`testing/`](./testing/) | Chiến lược kiểm thử & regression, kiểm kê test case hiện có, test plan theo sprint (ánh xạ AC/BR → test) | QA, dev |
 | Hướng dẫn | [`guides/`](./guides/) | Cài đặt & chạy, quy trình phát triển (branch/PR/CI/CI-CD, môi trường) | Dev, reviewer |
 
@@ -44,6 +45,8 @@ docs/
 │   ├── database-design.md
 │   ├── api-contract.md
 │   └── adrs/                           (ADR-001…008 + mục lục)
+├── design/
+│   └── wireframes/                     (M-01..M-16 SVG + screen-flow.svg + README.md)
 ├── testing/
 │   ├── test-strategy.md
 │   ├── test-cases.md

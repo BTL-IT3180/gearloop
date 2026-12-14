@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="M-10 Thiết bị của tôi">
+<rect x="0" y="0" width="1200" height="800" rx="0" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="0" y="0" width="1200" height="38" rx="0" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
+<circle cx="22" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="40" cy="19" r="5" fill="#94a3b8"/>
+<circle cx="58" cy="19" r="5" fill="#94a3b8"/>
+<rect x="82" y="7" width="520" height="24" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+<text x="94" y="23" font-family="Consolas, DejaVu Sans Mono, monospace" font-size="11" font-weight="normal" fill="#475569" text-anchor="start">gearloop.local/my-items</text>
+<rect x="618" y="8" width="66" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="651" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">M-10</text>
+<text x="696" y="23" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="start">Thiết bị của tôi · Vai trò: Owner · US-002, US-003</text>
+<rect x="0" y="38" width="1200" height="56" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="72" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="start">GearLoop</text>
+<rect x="210" y="49" width="520" height="34" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+<text x="224" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Tìm thiết bị bạn cần...</text>
+<rect x="680" y="49" width="50" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+<text x="705" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Tìm</text>
+<text x="1110" y="70" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#e2e8f0" text-anchor="end">Owner · Thông báo (🔔) · Đăng xuất</text>
+<rect x="1126" y="51" width="34" height="30" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1"/>
+<line x1="1134" y1="60" x2="1152" y2="60" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="66" x2="1152" y2="66" stroke="#ffffff" stroke-width="2"/>
+<line x1="1134" y1="72" x2="1152" y2="72" stroke="#ffffff" stroke-width="2"/>
+<text x="40" y="134" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="22" font-weight="bold" fill="#0f172a" text-anchor="start">Thiết bị của tôi</text>
+<text x="40" y="156" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Quản lý tin cho thuê, chỉnh trạng thái ẩn/hiện và theo dõi tin bị Admin tạm khóa.</text>
+<rect x="1020" y="120" width="140" height="36" rx="6" fill="#334155" stroke="#334155" stroke-width="1.5"/>
+<text x="1090" y="142.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#ffffff" text-anchor="middle">+ Đăng tin mới</text>
+<rect x="40" y="178" width="548" height="266" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="60" y="212" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Fujifilm X-T5 kèm XF 18–55mm</text>
+<rect x="460" y="194" width="108" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="514" y="209" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">Đang mở</text>
+<text x="60" y="238" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Danh mục: Máy ảnh &amp; Quay phim · Mô tả ngắn thiết bị...</text>
+<rect x="60" y="260" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="72" y="282" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Giá thuê/ngày</text>
+<text x="72" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">270.000 ₫</text>
+<rect x="322" y="260" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="334" y="282" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Mức cọc / Thay thế</text>
+<text x="334" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">40% · 19.200.000 ₫</text>
+<rect x="60" y="326" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="72" y="348" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Số ảnh: 2</text>
+<rect x="322" y="326" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="334" y="348" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Lịch rảnh: 60 ngày</text>
+<rect x="60" y="392" width="110" height="34" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="115" y="413.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Ẩn tin</text>
+<rect x="612" y="178" width="548" height="266" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="632" y="212" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Gimbal DJI RS 4 Mini</text>
+<rect x="1032" y="194" width="108" height="22" rx="11" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="1086" y="209" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">Đang mở</text>
+<text x="632" y="238" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Danh mục: Máy ảnh &amp; Quay phim · Mô tả ngắn thiết bị...</text>
+<rect x="632" y="260" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="644" y="282" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Giá thuê/ngày</text>
+<text x="644" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">270.000 ₫</text>
+<rect x="894" y="260" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="906" y="282" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Mức cọc / Thay thế</text>
+<text x="906" y="304" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">40% · 19.200.000 ₫</text>
+<rect x="632" y="326" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="644" y="348" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Số ảnh: 2</text>
+<rect x="894" y="326" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="906" y="348" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Lịch rảnh: 60 ngày</text>
+<rect x="632" y="392" width="110" height="34" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="687" y="413.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Ẩn tin</text>
+<rect x="40" y="462" width="548" height="266" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="60" y="496" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Đèn quay Godox SL60W</text>
+<rect x="460" y="478" width="108" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="514" y="493" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Đã lưu trữ</text>
+<text x="60" y="522" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Danh mục: Máy ảnh &amp; Quay phim · Mô tả ngắn thiết bị...</text>
+<rect x="60" y="544" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="72" y="566" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Giá thuê/ngày</text>
+<text x="72" y="588" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">270.000 ₫</text>
+<rect x="322" y="544" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="334" y="566" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Mức cọc / Thay thế</text>
+<text x="334" y="588" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">40% · 19.200.000 ₫</text>
+<rect x="60" y="610" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="72" y="632" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Số ảnh: 2</text>
+<rect x="322" y="610" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="334" y="632" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Lịch rảnh: 60 ngày</text>
+<rect x="60" y="676" width="110" height="34" rx="6" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
+<text x="115" y="697.5" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#1e293b" text-anchor="middle">Hiện lại</text>
+<rect x="612" y="462" width="548" height="266" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+<text x="632" y="496" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Bộ micro không dây DJI Mic 2</text>
+<rect x="1032" y="478" width="108" height="22" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="1086" y="493" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="bold" fill="#334155" text-anchor="middle">Bị tạm khóa</text>
+<text x="632" y="522" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#64748b" text-anchor="start">Danh mục: Máy ảnh &amp; Quay phim · Mô tả ngắn thiết bị...</text>
+<rect x="632" y="544" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="644" y="566" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Giá thuê/ngày</text>
+<text x="644" y="588" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">270.000 ₫</text>
+<rect x="894" y="544" width="246" height="56" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="906" y="566" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#64748b" text-anchor="start">Mức cọc / Thay thế</text>
+<text x="906" y="588" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">40% · 19.200.000 ₫</text>
+<rect x="632" y="610" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="644" y="632" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Số ảnh: 2</text>
+<rect x="894" y="610" width="246" height="52" rx="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="906" y="632" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="normal" fill="#334155" text-anchor="start">Lịch rảnh: 60 ngày</text>
+<text x="632" y="698" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="12" font-weight="bold" fill="#475569" text-anchor="start">Chủ không thể tự bỏ ẩn tin SUSPENDED</text>
+<rect x="0" y="758" width="1200" height="42" rx="0" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
+<text x="40" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="start">GearLoop · Wireframe tham chiếu AppShell</text>
+<text x="1160" y="784" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" font-size="11" font-weight="normal" fill="#cbd5e1" text-anchor="end">Tìm thiết bị  ·  Cách thuê &amp; cọc  ·  Bảo lưu dữ liệu</text>
+</svg>

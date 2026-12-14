@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type LedgerEntryType } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppError } from "../src/server/errors";
 import {
@@ -55,6 +55,28 @@ async function createApprovedBooking(startDate: string, endDate: string) {
     created.id,
     { db },
   );
+}
+
+async function expectLedgerSnapshot(
+  bookingId: number,
+  expected: readonly { type: LedgerEntryType; amountVnd: number }[],
+) {
+  const entries = await db.depositLedger.findMany({
+    where: { bookingId },
+    orderBy: { id: "asc" },
+    select: { type: true, amountVnd: true },
+  });
+  expect(entries).toEqual(expected);
+
+  const heldVnd = entries
+    .filter(({ type }) => type === "DEPOSIT_HELD")
+    .reduce((sum, entry) => sum + entry.amountVnd, 0);
+  const outflowVnd = entries
+    .filter(({ type }) => type === "RELEASE" || type === "DEDUCT")
+    .reduce((sum, entry) => sum + entry.amountVnd, 0);
+
+  expect(entries.filter(({ type }) => type === "DEPOSIT_HELD")).toHaveLength(1);
+  expect(outflowVnd).toBeLessThanOrEqual(heldVnd);
 }
 
 function buildValidEntries(overrides?: {
@@ -211,7 +233,24 @@ afterAll(async () => {
 
 describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạng", () => {
   it("AC-010-01 & AC-011-01 & AC-011-05: Renter nhận đồ -> PICKED_UP -> Owner trả đồ -> RETURNED (DB returnedAt + 48h auto-release)", async () => {
-    const approved = await createApprovedBooking("2030-07-01", "2030-07-02");
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-07-01", endDate: "2030-07-02" },
+      { db, todayUtc: TODAY },
+    );
+    await expectLedgerSnapshot(created.id, [
+      { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
+    ]);
+
+    const approved = await approveBookingRequest(
+      { id: ownerId, role: "OWNER" },
+      created.id,
+      { db },
+    );
+    expect(approved.status).toBe("APPROVED");
+    await expectLedgerSnapshot(approved.id, [
+      { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
+    ]);
 
     const afterPickup = await confirmBookingPickup(
       { id: renterId, role: "RENTER" },
@@ -232,6 +271,9 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       "Cảm biến không bụi",
     );
     expect(afterPickup.canSubmitPickup).toBe(false);
+    await expectLedgerSnapshot(approved.id, [
+      { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
+    ]);
 
     const ntf007 = await db.notification.findFirst({
       where: { bookingId: approved.id, userId: ownerId, code: "NTF-007" },
@@ -259,6 +301,9 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
     expect(afterReturn.returnReport?.phase).toBe("RETURN");
     expect(afterReturn.returnReport?.capturedAt).toBe("2030-07-10T09:25:00.000Z");
     expect(afterReturn.canSubmitReturn).toBe(false);
+    await expectLedgerSnapshot(approved.id, [
+      { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
+    ]);
 
     const reloaded = await getBookingHandoverDetail(
       { id: renterId, role: "RENTER" },
@@ -289,6 +334,9 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       const current = at24h.find((b) => b.bookingId === approved.id);
       expect(current?.balanceVnd).toBe(10_000_000);
     });
+    await expectLedgerSnapshot(approved.id, [
+      { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
+    ]);
 
     // Sau 49h tự động RELEASE -> CLOSED + NTF-009
     await db.$transaction(async (tx) => {
@@ -301,6 +349,10 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       expect(current?.balanceVnd).toBe(0);
       expect(current?.entries.some((e) => e.type === "RELEASE")).toBe(true);
     });
+    await expectLedgerSnapshot(approved.id, [
+      { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
+      { type: "RELEASE", amountVnd: 10_000_000 },
+    ]);
 
     const closed = await db.booking.findUniqueOrThrow({
       where: { id: approved.id },
