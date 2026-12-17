@@ -90,8 +90,7 @@ const { auth: readLogoutSession } = NextAuth({
 export async function revokeAndSignOut(): Promise<void> {
   const session = await readLogoutSession();
   if (session?.logoutSessionId) await revokeAuthSession(session.logoutSessionId);
-  // Không redirect từ server action: client tự tải lại toàn trang (xem Navbar).
-  await signOut({ redirect: false });
+  await signOut({ redirectTo: "/" });
 }
 
 export const handlers = {
