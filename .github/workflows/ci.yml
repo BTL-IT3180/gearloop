@@ -127,14 +127,126 @@ jobs:
       - name: E2E smoke test
         run: npm run test:e2e
 
+  # Chạy Playwright trên đúng ảnh Docker sẽ phát hành (NODE_ENV=production,
+  # CMD của Dockerfile tự migrate + seed), không dùng máy chủ phát triển.
+  # Mã băm ảnh (image ID) được ghi vào Job Summary để đối chiếu khi chuyển bản.
+  e2e-release:
+    name: e2e-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+        env:
+          POSTGRES_USER: gearloop
+          POSTGRES_PASSWORD: gearloop
+          POSTGRES_DB: gearloop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gearloop -d gearloop_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://gearloop:gearloop@localhost:5432/gearloop_test?schema=public
+      AUTH_SECRET: ci-release-secret-not-for-production
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Setup Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Build release image
+        run: |
+          docker build \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --tag "gearloop:ci-${GITHUB_SHA}" .
+          image_id="$(docker image inspect --format '{{.Id}}' "gearloop:ci-${GITHUB_SHA}")"
+          echo "IMAGE_ID=${image_id}" >> "$GITHUB_ENV"
+          {
+            echo "### Ảnh Docker đã kiểm thử"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Image ID: \`${image_id}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start release container
+        run: |
+          # Ảnh bàn giao ghi vào /app/.uploads; gắn ra runner để spec dọn được tệp.
+          # Tạo sẵn thư mục con: container chạy root sẽ tạo nó với quyền 755.
+          mkdir -p .uploads/condition-photos && chmod -R 777 .uploads
+          docker run --detach --name gearloop-release --network host \
+            --env NODE_ENV=production \
+            --env DATABASE_URL --env AUTH_SECRET \
+            --env AUTH_TRUST_HOST=true --env PORT=3000 \
+            --volume "$PWD/.uploads:/app/.uploads" \
+            "$IMAGE_ID"
+          for _ in $(seq 1 90); do
+            if curl --silent --fail --output /dev/null "$PLAYWRIGHT_BASE_URL"; then
+              break
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' gearloop-release)" != "true" ]; then
+              echo "::error::Container phát hành đã dừng trước khi sẵn sàng"
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --silent --fail --output /dev/null "$PLAYWRIGHT_BASE_URL"
+          running_image="$(docker inspect --format '{{.Image}}' gearloop-release)"
+          test "$running_image" = "$IMAGE_ID"
+          echo "- Container đang chạy đúng image ID trên" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install test dependencies
+        run: |
+          npm ci
+          npx prisma generate
+          npx playwright install --with-deps chromium
+
+      - name: E2E on release image
+        run: npm run test:e2e
+
+      - name: Collect redacted container log
+        if: failure()
+        run: |
+          mkdir -p release-logs
+          docker logs gearloop-release > release-logs/container.log 2>&1 || true
+          sed -i \
+            -e "s|${AUTH_SECRET}|[REDACTED]|g" \
+            -e 's|\(postgres\(ql\)\{0,1\}://[^:/@]*:\)[^@]*@|\1[REDACTED]@|g' \
+            release-logs/container.log
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-release-failure
+          path: |
+            playwright-report/
+            test-results/
+            release-logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Stop release container
+        if: always()
+        run: docker rm --force gearloop-release || true
+
   verify:
     name: verify
     if: always()
-    needs: [unit, e2e]
+    needs: [unit, e2e, e2e-release]
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Require unit and e2e jobs to pass
+      - name: Require unit, e2e and e2e-release jobs to pass
         run: |
           test "${{ needs.unit.result }}" = "success"
           test "${{ needs.e2e.result }}" = "success"
+          test "${{ needs.e2e-release.result }}" = "success"
