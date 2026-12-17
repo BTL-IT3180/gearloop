@@ -14,6 +14,14 @@ const labels = {
   RENTER: "Người thuê",
 };
 
+// Bản production: redirect từ server action về đúng trang đang mở không tải lại
+// root layout, nên Navbar vẫn hiện người dùng cũ. Sau khi server thu hồi phiên và
+// xóa cookie, tải lại toàn trang để mọi phần giao diện render lại không có phiên.
+async function signOutAndReload(): Promise<void> {
+  await logoutAction();
+  window.location.assign("/");
+}
+
 export function Navbar({ user }: { readonly user: CurrentUser | null }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const searchParams = useSearchParams();
@@ -59,7 +67,7 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
                 <span className="account-identity">
                   {user.name} · {labels[user.role]}
                 </span>
-                <form action={logoutAction}>
+                <form action={signOutAndReload}>
                   <button className="logout-button" type="submit">
                     Đăng xuất <Icon name="logout" size={15} />
                   </button>
@@ -139,7 +147,7 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
             </div>
           )}
           {user ? (
-            <form action={logoutAction} onSubmit={close}>
+            <form action={signOutAndReload} onSubmit={close}>
               <button className="drawer-signout" type="submit">
                 Đăng xuất
                 <Icon name="logout" size={18} />
