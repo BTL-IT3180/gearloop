@@ -1,4 +1,5 @@
 import type { BookingStatus, ClaimStatus, ItemStatus } from "@prisma/client";
+import { bookingListAnchor } from "./booking-anchors";
 
 /**
  * 12 mã sự kiện thông báo B3 đang kích hoạt (chốt 30/11/2026).
@@ -56,7 +57,12 @@ export type NotificationBookingSnapshot = {
   totalVnd: number;
   depositVnd: number;
   rentalRefundPolicyVnd: number;
-  claims?: readonly { id: number; status: ClaimStatus; amountAwardedVnd: number | null }[];
+  claims?: readonly {
+    id: number;
+    status: ClaimStatus;
+    amountAwardedVnd: number | null;
+    resolutionReason?: string | null;
+  }[];
   renter: { id: number; fullName: string };
   item: { id: number; title: string; status: ItemStatus; ownerId?: number };
 };
@@ -161,10 +167,19 @@ export function formatNotification(record: NotificationRecord): NotificationView
 
   switch (code) {
     case "NTF-001": {
-      if (booking && isPendingOwnerReview(booking.status)) {
+      const isOwner =
+        !booking ||
+        booking.item.ownerId === undefined ||
+        record.userId === booking.item.ownerId;
+      if (booking && isPendingOwnerReview(booking.status) && isOwner) {
         title = "Yêu cầu thuê mới · Chờ duyệt";
         message = `${booking.renter.fullName} muốn thuê "${itemTitle}" (${dateRange}). ${financeNote}. Trạng thái hiện tại: ${bookingStatusLabel}.`;
         isActionable = true;
+        href = `/requests#${bookingListAnchor(booking.id)}`;
+      } else if (booking && !isOwner) {
+        title = `Yêu cầu thuê (${bookingStatusLabel})`;
+        message = `Bạn không còn quyền xử lý yêu cầu thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`;
+        isActionable = false;
       } else if (booking) {
         title = `Yêu cầu thuê (${bookingStatusLabel})`;
         message = `Yêu cầu thuê "${itemTitle}" (${dateRange}) của ${booking.renter.fullName} hiện đã chuyển sang trạng thái ${bookingStatusLabel} — không cần phản hồi thêm.`;
@@ -242,10 +257,15 @@ export function formatNotification(record: NotificationRecord): NotificationView
       message = booking
         ? `Quản trị viên đã hoàn tất phân xử cho lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
-      const award = booking?.claims?.[0]?.amountAwardedVnd;
+      const claim = booking?.claims?.[0];
+      const award = claim?.amountAwardedVnd;
       if (booking && award != null) {
         message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
         href = `/bookings/${booking.id}/handover`;
+      }
+      const reason = claim?.resolutionReason?.trim();
+      if (reason) {
+        message += ` Lý do phán quyết: ${reason}${reason.endsWith(".") ? "" : "."}`;
       }
       break;
     }

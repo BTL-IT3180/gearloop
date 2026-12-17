@@ -92,15 +92,33 @@ describe("Notification formatter & B3 catalog", () => {
     ).toThrow("Unsupported notification code");
   });
 
-  it("AC-006-01/02: formats NTF-001 as actionable when booking awaits review", () => {
-    const view = formatNotification(makeRecord());
+  it("AC-006-01/02: formats NTF-001 as actionable and links directly to /requests#booking-<id> for item owner", () => {
+    const view = formatNotification(
+      makeRecord({
+        userId: 2,
+        booking: { ...makeRecord().booking!, item: { id: 9, title: "Sony A7 III", status: "ACTIVE", ownerId: 2 } },
+      }),
+    );
     expect(view.title).toContain("Chờ duyệt");
     expect(view.message).toContain("Nguyễn Văn An");
     expect(view.message).toContain("Sony A7 III");
     expect(view.message).toContain("05/12/2026 – 07/12/2026");
     expect(view.isActionable).toBe(true);
+    expect(view.href).toBe("/requests#booking-55");
     expect(view.currentBookingStatus).toBe("DEPOSIT_HELD");
     expect(view.isRead).toBe(false);
+  });
+
+  it("shows non-actionable status when NTF-001 recipient is no longer the item owner", () => {
+    const view = formatNotification(
+      makeRecord({
+        userId: 2,
+        booking: { ...makeRecord().booking!, item: { id: 9, title: "Sony A7 III", status: "ACTIVE", ownerId: 99 } },
+      }),
+    );
+    expect(view.isActionable).toBe(false);
+    expect(view.href).toBe("/notifications?selected=101");
+    expect(view.message).toContain("không còn quyền xử lý");
   });
 
   it("AC-006-03: dynamically reflects CANCELLED status when booking was cancelled before read", () => {
@@ -113,7 +131,35 @@ describe("Notification formatter & B3 catalog", () => {
     expect(cancelled.currentBookingStatusLabel).toBe("Đã hủy");
     expect(cancelled.title).toContain("Đã hủy");
     expect(cancelled.message).toContain("Đã hủy");
+    expect(cancelled.href).toBe("/notifications?selected=101");
     expect(cancelled.isActionable).toBe(false);
+  });
+
+  it("NTF-011 includes claim resolutionReason when present and omits it when absent", () => {
+    const withReason = formatNotification(
+      makeRecord({
+        code: "NTF-011",
+        booking: {
+          ...makeRecord().booking!,
+          status: "RESOLVED",
+          claims: [{ id: 7, status: "RESOLVED", amountAwardedVnd: 500_000, resolutionReason: "Trầy ống kính theo ảnh trả" }],
+        },
+      }),
+    );
+    expect(withReason.href).toBe("/bookings/55/handover");
+    expect(withReason.message).toContain("Lý do phán quyết: Trầy ống kính theo ảnh trả.");
+
+    const withoutReason = formatNotification(
+      makeRecord({
+        code: "NTF-011",
+        booking: {
+          ...makeRecord().booking!,
+          status: "RESOLVED",
+          claims: [{ id: 7, status: "RESOLVED", amountAwardedVnd: 500_000, resolutionReason: null }],
+        },
+      }),
+    );
+    expect(withoutReason.message).not.toContain("Lý do phán quyết");
   });
 
   it("NTF-006 explains the simulated rent refund and issued voucher", () => {
@@ -292,6 +338,7 @@ describe("Notification API routes & RBAC", () => {
     expect(firstBody.data.notification.isRead).toBe(true);
     expect(firstBody.data.unreadCount).toBe(0);
     expect(mocks.markAsRead).toHaveBeenCalledTimes(1);
+    expect(mocks.markAsRead).toHaveBeenCalledWith(101, expect.any(Date), 2);
 
     // Calling again on already-read notification does not call markAsRead again.
     mocks.getCurrentUser.mockResolvedValueOnce(owner);

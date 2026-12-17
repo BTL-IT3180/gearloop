@@ -80,7 +80,7 @@ describe("Admin claim settlement", () => {
         bookingId,
         code: "NTF-011",
         message: expect.stringContaining(
-          `Trừ cọc ${amountAwardedVnd.toLocaleString("vi-VN")} ₫, hoàn cọc ${amountReleasedVnd.toLocaleString("vi-VN")} ₫.`,
+          `Trừ cọc ${amountAwardedVnd.toLocaleString("vi-VN")} ₫, hoàn cọc ${amountReleasedVnd.toLocaleString("vi-VN")} ₫. Lý do phán quyết: ${reason}.`,
         ),
       }));
     });

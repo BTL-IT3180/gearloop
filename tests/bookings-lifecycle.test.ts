@@ -371,6 +371,107 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
       expect(persisted.calendarDays).toHaveLength(0);
     }
   });
+
+  it("hai quyết định đồng thời approve vs reject chỉ 1 bên thắng, 1 thông báo, 1 AuditLog và voucher/cọc nhất quán", async () => {
+    await seedFreeDays(itemId, ["2030-08-01"]);
+    const src = await db.booking.create({
+      data: { itemId, renterId: otherRenterId, startDate: utcDate("2030-07-01"), endDate: utcDate("2030-07-01"), status: "CANCELLED", totalVnd: 500_000, depositVnd: 9_000_000 },
+    });
+    const voucher = await db.rentalVoucher.create({
+      data: { code: `GL-RACE-${randomUUID().slice(0, 8)}`, recipientId: renterId, sourceBookingId: src.id, discountPercent: 10 },
+    });
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-08-01", endDate: "2030-08-01" },
+      { db, todayUtc: TODAY },
+    );
+    expect(created.appliedVoucherCode).toBe(voucher.code);
+
+    const originalFind = bookingRepository.findBookingForDecision.bind(bookingRepository);
+    let reads = 0;
+    let releaseBarrier!: () => void;
+    const bothRead = new Promise<void>((r) => { releaseBarrier = r; });
+    const spy = vi.spyOn(bookingRepository, "findBookingForDecision").mockImplementation(async (tx, id) => {
+      const rec = await originalFind(tx, id);
+      if (++reads === 2) releaseBarrier();
+      await bothRead;
+      return rec;
+    });
+
+    let results: PromiseSettledResult<unknown>[];
+    try {
+      results = await Promise.allSettled([
+        approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db }),
+        rejectBookingRequest({ id: ownerId, role: "OWNER" }, created.id, {}, { db }),
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(["ERR-SYS-002", "ERR-USR-009"]).toContain((rejected[0].reason as AppError).code);
+    expect((rejected[0].reason as AppError).status).toBe(409);
+
+    const persisted = await db.booking.findUniqueOrThrow({ where: { id: created.id }, include: { ledgerEntries: true, calendarDays: true } });
+    const voucherAfter = await db.rentalVoucher.findUniqueOrThrow({ where: { id: voucher.id } });
+    const decisionNtfs = await db.notification.findMany({ where: { bookingId: created.id, code: { in: ["NTF-002", "NTF-003"] } } });
+    const decisionAudits = await db.auditLog.findMany({ where: { entity: "Booking", entityId: String(created.id), action: { in: ["booking.approve", "booking.reject"] } } });
+    expect(decisionNtfs).toHaveLength(1);
+    expect(decisionAudits).toHaveLength(1);
+
+    if (persisted.status === "APPROVED") {
+      expect(persisted.ledgerEntries.map((e) => e.type)).toEqual(["DEPOSIT_HELD"]);
+      expect(persisted.calendarDays[0]?.kind).toBe("BOOKED");
+      expect(voucherAfter.redeemedBookingId).toBe(created.id);
+      expect(decisionNtfs[0]?.code).toBe("NTF-002");
+    } else {
+      expect(persisted.status).toBe("CANCELLED");
+      expect(persisted.ledgerEntries.map((e) => e.type)).toEqual(["DEPOSIT_HELD", "RELEASE"]);
+      expect(persisted.calendarDays).toHaveLength(0);
+      expect(voucherAfter.redeemedBookingId).toBeNull();
+      expect(decisionNtfs[0]?.code).toBe("NTF-003");
+    }
+  });
+
+  it("hai quyết định reject đồng thời chỉ RELEASE 1 lần, 1 NTF-003 và 1 AuditLog", async () => {
+    await seedFreeDays(itemId, ["2030-08-03"]);
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-08-03", endDate: "2030-08-03" },
+      { db, todayUtc: TODAY },
+    );
+    const originalFind = bookingRepository.findBookingForDecision.bind(bookingRepository);
+    let reads = 0;
+    let releaseBarrier!: () => void;
+    const bothRead = new Promise<void>((r) => { releaseBarrier = r; });
+    const spy = vi.spyOn(bookingRepository, "findBookingForDecision").mockImplementation(async (tx, id) => {
+      const rec = await originalFind(tx, id);
+      if (++reads === 2) releaseBarrier();
+      await bothRead;
+      return rec;
+    });
+
+    let results: PromiseSettledResult<unknown>[];
+    try {
+      results = await Promise.allSettled([
+        rejectBookingRequest({ id: ownerId, role: "OWNER" }, created.id, {}, { db }),
+        rejectBookingRequest({ id: ownerId, role: "OWNER" }, created.id, {}, { db }),
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rej = results.filter((r) => r.status === "rejected");
+    expect(rej).toHaveLength(1);
+    expect(["ERR-SYS-002", "ERR-USR-009"]).toContain((rej[0].reason as AppError).code);
+    await expectFullRelease(created.id, ownerId, `booking:${created.id}:reject:release`);
+    expect(await db.notification.count({ where: { bookingId: created.id, code: "NTF-003" } })).toBe(1);
+    expect(await db.auditLog.count({ where: { entity: "Booking", entityId: String(created.id), action: "booking.reject" } })).toBe(1);
+  });
 });
 
 describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6)", () => {

@@ -410,6 +410,11 @@ export async function approveBookingRequest(
           throw new AppError("ERR-SYS-002");
         }
 
+        const { heldVnd, balanceVnd } = summarizeDeposit(booking.ledgerEntries);
+        if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) {
+          throw new AppError("ERR-SYS-001");
+        }
+
         const updated = await bookingRepository.transitionBookingStatusFromAny(
           tx,
           {
