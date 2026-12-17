@@ -7,10 +7,11 @@ import {
   listUserDepositHistory,
   settleDueDeposits,
 } from "../src/server/services/deposit-history.service";
+import { getBookingHandoverDetail } from "../src/server/services/condition-report.service";
 import { AppError } from "../src/server/errors";
 import { rowLockRepository } from "../src/server/repositories/row-lock.repository";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
-import { resolveClaim, startClaimReview } from "../src/server/services/claim-review.service";
+import { openClaim, resolveClaim, startClaimReview } from "../src/server/services/claim-review.service";
 
 // Each suite owns a disposable schema: no seed/reset/delete of shared data.
 const schema = `e0_f1_t3_${randomUUID().replaceAll("-", "")}`;
@@ -316,6 +317,43 @@ describe("automatic deposit release locking", () => {
     return { booking, dueAt };
   }
 
+  async function claimableBooking() {
+    const { booking, dueAt } = await dueBooking();
+    const item = await db.item.findUniqueOrThrow({
+      where: { id: booking.itemId },
+      select: { ownerId: true, categoryId: true },
+    });
+    const checklist = await db.checklistTemplateItem.create({
+      data: { categoryId: item.categoryId, label: "Lens intact", required: true },
+    });
+    const pickup = await db.conditionReport.create({
+      data: { bookingId: booking.id, reporterId: renterId, phase: "PICKUP" },
+    });
+    const returned = await db.conditionReport.create({
+      data: { bookingId: booking.id, reporterId: item.ownerId, phase: "RETURN" },
+    });
+    const returnEntry = await db.conditionReportEntry.create({
+      data: {
+        reportId: returned.id,
+        checklistItemId: checklist.id,
+        labelSnapshot: checklist.label,
+        requiredSnapshot: checklist.required,
+        state: "NOT_OK",
+        note: "New scratch",
+      },
+    });
+    await db.conditionReportEntry.create({
+      data: {
+        reportId: pickup.id,
+        checklistItemId: checklist.id,
+        labelSnapshot: checklist.label,
+        requiredSnapshot: checklist.required,
+        state: "OK",
+      },
+    });
+    return { booking, dueAt, ownerId: item.ownerId, returnEntryId: returnEntry.id };
+  }
+
   async function adjudicateDeposit(tx: Prisma.TransactionClient, bookingId: number, eventKey: string) {
     const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
     if (!scope) throw new AppError("ERR-SYS-002");
@@ -493,6 +531,72 @@ describe("automatic deposit release locking", () => {
     expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
       .toMatchObject({ status: "RETURNED" });
     expect(await db.depositLedger.count({ where: { bookingId: booking.id, type: "RELEASE" } })).toBe(0);
+  });
+
+  it("serializes concurrent claim openings and emits NTF-010 only for the winner", async () => {
+    const { booking, dueAt, ownerId, returnEntryId } = await claimableBooking();
+    const actor = { id: renterId, role: "RENTER" as const };
+    const input = {
+      bookingId: booking.id,
+      conditionReportEntryId: returnEntryId,
+      amountRequestedVnd: 400,
+      reason: "  New scratch in return report  ",
+    };
+    const now = new Date(dueAt.getTime() - 1);
+    const second = await contendWithLock(
+      (tx) => openClaim(actor, input, tx, now),
+      (tx) => openClaim(actor, input, tx, now),
+      Prisma.TransactionIsolationLevel.ReadCommitted,
+    );
+
+    expect(second).toMatchObject({
+      status: "rejected",
+      reason: { status: 409, code: "ERR-USR-018" },
+    });
+    const claim = await db.damageClaim.findFirstOrThrow({ where: { bookingId: booking.id } });
+    expect(claim).toMatchObject({ status: "OPEN", amountRequestedVnd: 400, reason: "New scratch in return report" });
+    expect(await db.auditLog.count({ where: { action: "claim.open", entityId: String(claim.id) } })).toBe(1);
+    expect(await db.notification.findMany({
+      where: { bookingId: booking.id, code: "NTF-010" },
+      select: { userId: true },
+    })).toEqual([{ userId: ownerId }]);
+
+    const handover = await getBookingHandoverDetail(actor, String(booking.id), { db });
+    expect(handover.claim).toMatchObject({ id: claim.id, reason: "New scratch in return report" });
+  });
+
+  it("keeps a claim opened just before the 48-hour cutoff when settlement runs at the cutoff", async () => {
+    const { booking, dueAt, ownerId, returnEntryId } = await claimableBooking();
+    const actor = { id: renterId, role: "RENTER" as const };
+    const input = {
+      bookingId: booking.id,
+      conditionReportEntryId: returnEntryId,
+      amountRequestedVnd: 400,
+      reason: "New scratch before cutoff",
+    };
+    const second = await contendWithLock(
+      (tx) => openClaim(actor, input, tx, new Date(dueAt.getTime() - 1)),
+      (tx) => settleDueDeposits({ now: dueAt, tx }),
+      Prisma.TransactionIsolationLevel.ReadCommitted,
+    );
+
+    expect(second).toMatchObject({
+      status: "fulfilled",
+      value: { examinedCount: 1, settledCount: 0 },
+    });
+    expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
+      .toMatchObject({ status: "RETURNED" });
+    expect(await db.depositLedger.findMany({
+      where: { bookingId: booking.id },
+      orderBy: { id: "asc" },
+      select: { type: true, amountVnd: true },
+    })).toEqual([{ type: "DEPOSIT_HELD", amountVnd: 1_000 }]);
+    expect(await db.notification.count({ where: { bookingId: booking.id, code: "NTF-010" } })).toBe(1);
+    expect(await db.notification.count({ where: { bookingId: booking.id, code: "NTF-009" } })).toBe(0);
+    expect(await db.notification.findMany({
+      where: { bookingId: booking.id, code: "NTF-010" },
+      select: { userId: true },
+    })).toEqual([{ userId: ownerId }]);
   });
 });
 

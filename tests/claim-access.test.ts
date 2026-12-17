@@ -38,6 +38,28 @@ describe("claim settlement access", () => {
       expect(await response.json()).toMatchObject({ code });
     }
   });
+
+  it("labels the requested amount when server-side validation rejects zero", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: 1, role: "OWNER", email: null, name: null,
+    });
+    const response = await POST_CLAIM(new Request("http://localhost/api/claims", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bookingId: 1,
+        conditionReportEntryId: 1,
+        amountRequestedVnd: 0,
+        reason: "Vết xước mới",
+      }),
+    }), { params });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "ERR-USR-005",
+      error: expect.stringContaining("Số tiền yêu cầu"),
+    });
+  });
 });
 
 describe("claim opening access", () => {

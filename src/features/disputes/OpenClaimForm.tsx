@@ -2,12 +2,17 @@
 
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Select } from "@/components/ui";
+import { formatVnd } from "@/features/items/format";
 import type { ApiFailure } from "@/lib/api-response";
 import { errorMessage } from "@/lib/error-catalog";
 
 type EvidenceEntry = { id: number; labelSnapshot: string };
 
-export function OpenClaimForm({ bookingId, entries }: { bookingId: number; entries: readonly EvidenceEntry[] }) {
+export function OpenClaimForm({ bookingId, depositVnd, entries }: {
+  bookingId: number;
+  depositVnd: number;
+  entries: readonly EvidenceEntry[];
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
@@ -51,7 +56,16 @@ export function OpenClaimForm({ bookingId, entries }: { bookingId: number; entri
             <option value="" disabled>Chọn hạng mục từ biên bản trả đồ</option>
             {entries.map(({ id, labelSnapshot }) => <option key={id} value={id}>{labelSnapshot}</option>)}
           </Select>
-          <Input label="Số tiền yêu cầu (VND)" name="amount" type="number" min={0} max={2147483647} step={1} required />
+          <Input
+            label="Số tiền yêu cầu (VND)"
+            name="amount"
+            type="number"
+            min={1}
+            max={depositVnd}
+            step={1}
+            helperText={`Nhập số nguyên từ 1 đến ${formatVnd(depositVnd)}.`}
+            required
+          />
           <label className="block text-sm font-medium">
             Lý do mở khiếu nại
             <textarea name="reason" required rows={3}

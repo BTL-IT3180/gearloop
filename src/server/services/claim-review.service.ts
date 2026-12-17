@@ -1,6 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { calculateDeductionVnd, summarizeDeposit } from "../../features/deposits/rules";
-import { requireOwnership } from "../../lib/rbac";
 import { prisma } from "../db/client";
 import { AppError, unauthorized } from "../errors";
 import { requireRole } from "../middleware/requireRole";
@@ -115,16 +114,26 @@ export async function openClaim(
       "NO_KEY_UPDATE",
     );
     const lockedParticipant = users.find((user) => user.id === participant.id);
-    if (lockedParticipant && !lockedParticipant.isActive) {
+    if (!lockedParticipant) {
+      throw new AppError("ERR-USR-004");
+    }
+    if (!lockedParticipant.isActive) {
       throw new AppError("ERR-USR-011");
+    }
+    if (lockedParticipant.role !== participant.role) {
+      throw new AppError("ERR-USR-008");
     }
     if (!locked) throw new AppError("ERR-USR-004");
     const booking = await claimRepository.findBookingForOpening(db, bookingId, conditionReportEntryId);
     if (!booking) throw new AppError("ERR-USR-004");
     const { renterId, itemId, item, returnedAt, conditionReports } = booking;
-    requireOwnership({ ownerId: participant.role === "OWNER" ? item.ownerId : renterId }, {
-      user: { id: String(participant.id), role: participant.role },
-    });
+    if (
+      participant.role === "OWNER"
+        ? item.ownerId !== participant.id
+        : renterId !== participant.id
+    ) {
+      throw new AppError("ERR-USR-004");
+    }
     if (booking._count.claims > 0 || !returnedAt) throw new AppError("ERR-USR-018");
     const policy = await bookingRepository.findPolicyValue(db, "claim_window_hours");
     const windowMs = getClaimWindowHours(policy?.value) * HOUR_MS;
@@ -134,6 +143,9 @@ export async function openClaim(
     if (locked.status !== "RETURNED") throw new AppError("ERR-USR-018");
     const evidence = conditionReports.find(({ phase }) => phase === "RETURN")?.entries[0];
     if (conditionReports.length !== 2 || !evidence) throw new AppError("ERR-USR-013");
+    if (amountRequestedVnd > locked.depositVnd) {
+      throw new AppError("ERR-USR-005", ["Số tiền yêu cầu"], 400);
+    }
 
     const { heldVnd, balanceVnd } = summarizeDeposit(await listLedgerAmounts(db, bookingId));
     if (heldVnd !== locked.depositVnd || balanceVnd !== heldVnd) throw new AppError("ERR-USR-018");

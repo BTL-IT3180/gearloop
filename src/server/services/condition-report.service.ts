@@ -82,7 +82,7 @@ export type BookingHandoverDetailView = {
   returnReport: ConditionReportView | null;
   canSubmitPickup: boolean;
   canSubmitReturn: boolean;
-  claim: { id: number; status: ClaimStatus; amountRequestedVnd: number; amountAwardedVnd: number | null } | null;
+  claim: { id: number; status: ClaimStatus; reason: string; amountRequestedVnd: number; amountAwardedVnd: number | null } | null;
   canOpenClaim: boolean;
 };
 

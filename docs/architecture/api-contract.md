@@ -156,12 +156,19 @@ nhận. `conditionReportEntryId` phải trỏ đến một hạng mục `NOT_OK`
 ban đầu. Booking phải ở `RETURNED` và chưa có khiếu nại. Đến mốc
 `returnedAt + claim_window_hours`, yêu cầu mở trả `409 ERR-USR-012`.
 `GET /api/bookings/:id/handover` cung cấp `claim` (khiếu nại hiện có hoặc
-`null`) và `canOpenClaim` theo quyền, dữ liệu biên bản và thời hạn.
+`null`, gồm lý do mở khiếu nại) và `canOpenClaim` theo quyền, dữ liệu biên bản
+và thời hạn. Lý do được hiển thị lại cho Owner/Renter của lượt thuê.
 
 Khi mở khiếu nại, transaction khóa dòng booking để phối hợp với đối soát cọc, tạo
 `DamageClaim` ở `OPEN`, lưu `claim.open` kèm hạng mục được dẫn chiếu và phát
 `NTF-010` cho phía đối diện và Admin đang hoạt động. Booking giữ `RETURNED`
-và cọc tiếp tục được giữ. Một yêu cầu mở trùng trả `409 ERR-USR-018`.
+và cọc tiếp tục được giữ. `amountRequestedVnd` là số nguyên VND trong khoảng
+`1..depositVnd`; giới hạn được kiểm tra trong service khi booking đã khóa.
+`reason` được trim trước khi lưu. Số tiền không hợp lệ trả `400 ERR-USR-005`;
+vai trò hợp lệ nhưng không thuộc lượt thuê trả `404 ERR-USR-004`, còn sai vai
+trò trả `403 ERR-USR-008`. Tài khoản và role được đối chiếu với PostgreSQL.
+Một yêu cầu mở trùng trả `409 ERR-USR-018`; chỉ yêu cầu lưu thành công mới ghi
+AuditLog và phát `NTF-010`.
 
 Hàng đợi `/disputes` dành cho Admin hiển thị `OPEN` và `UNDER_REVIEW`. Trang
 chi tiết đặt hai biên bản `PICKUP` và `RETURN` cạnh nhau, kèm thời điểm chụp
