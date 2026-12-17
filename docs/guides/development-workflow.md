@@ -25,10 +25,13 @@ Trunk-based-lite: `main` được bảo vệ, luôn deploy được; không sử
 
 | Quy tắc | Chi tiết |
 | --- | --- |
-| Branch tính năng | `feat/<issue#>-slug` |
-| Branch sửa lỗi | `fix/<issue#>-slug` |
-| Tương ứng 1:1 | Một issue = một branch = một PR; không gộp thay đổi không liên quan vào cùng PR |
+| Branch tính năng | `feat/<issue#>-slug` (ví dụ: `feat/320-search`) |
+| Branch sửa lỗi | `fix/<issue#>-slug` (ví dụ: `fix/321-edit-price`) |
+| Branch tài liệu / cấu hình | `docs/<issue#>-slug`, `chore/<issue#>-slug` (bắt buộc có số issue trong tên nhánh) |
+| Tương ứng 1:1 | Một issue = một branch = một PR; không gom công việc không liên quan của nhiều tác giả vào cùng một lần bàn giao |
 | Nhánh `main` | Không commit trực tiếp vào `main` |
+| Thông điệp commit | Ngắn gọn, theo Conventional Commits và gắn số issue (ví dụ: `test(items): reproduce stale price (#321)`, `fix(items): persist edited price (#321)`) |
+| Đồng tác giả | Chỉ ghi `Co-authored-by` cho những người thực sự cùng triển khai; mỗi thành viên chịu trách nhiệm về PR của mình |
 | Tuổi thọ branch | Ngắn hạn, không quá 2 ngày khi phù hợp (nhóm 8 người + AI coding agent) |
 | Đồng bộ nhánh | Rebase theo `main` trước khi mở PR, xử lý conflict trước khi yêu cầu review |
 | Lịch sử | Không force-push hoặc viết lại lịch sử branch dùng chung khi chưa được phép |
@@ -38,10 +41,21 @@ Commit phải nằm đúng phạm vi issue; yêu cầu chưa rõ hoặc tài li�
 ## 3. Review và merge
 
 - Chiến lược merge duy nhất là **Squash merge**.
-- Không tự review hoặc tự phê duyệt PR của chính mình; review chéo theo phân công của nhóm và quy tắc trong `AGENTS.md`.
-- Chỉ merge khi đáp ứng yêu cầu review, CI và branch protection hiện hành; không tự thay đổi quy trình của nhóm.
-- Giữ PR nhỏ, tập trung một vấn đề, dễ review — mặc định không quá khoảng 300 dòng diff khi phù hợp.
-- Mỗi PR cần: liên kết issue và mục tiêu thay đổi; liệt kê file đã chạm và lý do; mô tả cách kiểm thử, kết quả thực tế và giới hạn còn tồn tại; bằng chứng trực quan khi thay đổi giao diện; checklist hoàn thành trong mẫu PR (mục 10).
+- **Kích thước PR:** giữ PR nhỏ, tập trung một vấn đề, mục tiêu **khoảng ≤ 300 dòng thay đổi**. Nếu vượt ngưỡng 300 dòng, phải chia nhỏ công việc thành các PR độc lập hoặc giải trình rõ trong mô tả PR vì sao không thể tách nhỏ hơn.
+- **Nội dung bắt buộc trên mỗi PR** (theo [.github/PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md)):
+  - Đường dẫn tới issue và câu lệnh đóng đúng issue khi gộp (ví dụ `Closes #321`), cùng tên nhánh có số issue.
+  - Mục tiêu thay đổi, danh sách file đã chạm và lý do.
+  - Khai báo trung thực việc sử dụng AI và đúng danh sách đồng tác giả (`Co-authored-by`); không gom công việc không liên quan của nhiều tác giả vào cùng một PR.
+  - Bằng chứng kiểm thử thực tế (lệnh đã chạy, kết quả, giới hạn còn tồn tại, và ảnh/video đã che dữ liệu nhạy cảm khi đổi UI).
+- **Rà soát độc lập và không tự duyệt:**
+  - Mọi thành viên chủ động rà soát thay đổi của đồng đội và ghi cụ thể điều đã kiểm tra hoặc vấn đề phát hiện (tránh duyệt qua loa không có nhận xét).
+  - Tác giả không tự review hoặc tự phê duyệt PR của chính mình. Nếu người dự kiến kiểm tra đã góp phần triển khai, phải nhờ một cặp không tham gia thay đổi đó kiểm tra thay.
+- **Trọng tâm kiểm tra mã (bổ sung sau rà soát v1):**
+  - *Bảo mật & toàn vẹn dữ liệu:* kiểm tra validation server, phân quyền theo role, quyền sở hữu tài nguyên (chống IDOR), trạng thái `isActive`, tính nhất quán của state machine và khóa/giao dịch khi có tương tranh.
+  - *Kiểm thử:* không dùng mock để che hành vi cốt lõi trong integration/E2E test, không âm thầm `skip` test khi thiếu môi trường; với sửa lỗi cần có test tái hiện lỗi trước khi sửa.
+  - *Đồng bộ tài liệu & vệ sinh repo:* khi thay đổi hành vi, API, schema, cổng môi trường hoặc UI thì cập nhật đồng bộ tài liệu/sơ đồ liên quan trong cùng PR; đảm bảo không lọt secret hay tệp sinh ra/dump dữ liệu vào Git và Docker.
+- **Điều kiện trước khi Squash merge:** chỉ gộp khi bộ kiểm tra tự động `verify` (`unit` + `e2e`) đã xanh, mọi góp ý review đã được xử lý, người kiểm tra độc lập đã phê duyệt **sau lần sửa cuối cùng** và bước kiểm tra chất lượng (QA) đã hoàn tất.
+- **Truy vết sau khi gộp:** liên kết mã commit (SHA) sau khi Squash merge vào `main` với lần chuyển trạng thái tương ứng trên Project Board.
 
 ## 4. Bảo vệ branch `main`
 
@@ -114,13 +128,13 @@ Workflow `CI` kích hoạt trên mọi `pull_request` và `push` vào `main`; c�
 | `npm run build` | `next build` | Không cần DB |
 | `npm run db:reset` | Xoá sạch + migrate + seed lại | Chỉ database local, mất dữ liệu — script từ chối `DATABASE_URL` không phải local |
 
-Ghi rõ lệnh nào đã chạy, kết quả thực tế và những kiểm tra chưa thể thực hiện; không đánh dấu xanh checklist khi chưa chạy. Mẫu PR `.github/PULL_REQUEST_TEMPLATE.md` mục 3 liệt kê đúng bốn lệnh chính (`lint`, `typecheck`, `npm test`, `build`) — mỗi PR cần hoàn thành checklist trong [mẫu PR của repo](../../.github/PULL_REQUEST_TEMPLATE.md).
+Ghi rõ lệnh nào đã chạy, kết quả thực tế và những kiểm tra chưa thể thực hiện; không đánh dấu xanh checklist khi chưa chạy. Mẫu PR `.github/PULL_REQUEST_TEMPLATE.md` mục 4 liệt kê bốn lệnh chính (`lint`, `typecheck`, `npm test`, `build`) cùng `npm run test:e2e` khi liên quan — mỗi PR cần hoàn thành đầy đủ checklist trong [mẫu PR của repo](../../.github/PULL_REQUEST_TEMPLATE.md).
 
 ## 11. Sử dụng AI coding agent
 
 - AI hỗ trợ đọc code, lập kế hoạch, triển khai và viết test; thành viên phụ trách chịu trách nhiệm về toàn bộ thay đổi gửi lên PR, kể cả code do AI tạo ra.
 - Tuân thủ `AGENTS.md` và các yêu cầu đã được phê duyệt; kiểm tra code do AI tạo ra, không mặc định rằng code đúng chỉ vì đã được sinh ra.
 - Không chấp nhận code giả, dữ liệu hardcode để che giấu chức năng chưa hoàn thiện hoặc kết quả kiểm thử không có thật.
-- Nêu rõ việc sử dụng AI theo yêu cầu trong mẫu PR; không gửi secret hoặc dữ liệu nhạy cảm vào công cụ AI.
+- Nêu rõ việc sử dụng AI tại mục 3 của mẫu PR (`.github/PULL_REQUEST_TEMPLATE.md`); không gửi secret hoặc dữ liệu nhạy cảm vào công cụ AI.
 - Không tự thêm dependency, thay đổi API contract, schema hoặc cấu hình CI/CD ngoài phạm vi được duyệt; không bỏ qua test, validation, phân quyền hoặc kiểm tra bảo mật để làm CI xanh.
 - Không merge nếu CI thất bại hoặc chưa đáp ứng yêu cầu review bắt buộc.
