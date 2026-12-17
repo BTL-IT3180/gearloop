@@ -258,6 +258,24 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
         }),
       ),
     ).toBe(true);
+    expect(
+      isConcurrencyConflict(
+        new Prisma.PrismaClientKnownRequestError("raw serialization failure", {
+          code: "P2010",
+          clientVersion: "6.16.0",
+          meta: { code: "40001", message: "could not serialize access due to concurrent update" },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isConcurrencyConflict(
+        new Prisma.PrismaClientKnownRequestError("raw deadlock", {
+          code: "P2010",
+          clientVersion: "6.16.0",
+          meta: { code: "40P01", message: "deadlock detected" },
+        }),
+      ),
+    ).toBe(true);
     expect(isConcurrencyConflict(new AppError("ERR-USR-024"))).toBe(false);
 
     let attempts = 0;

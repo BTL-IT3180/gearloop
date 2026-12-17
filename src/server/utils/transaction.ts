@@ -9,9 +9,6 @@ const DEFAULT_BASE_DELAY_MS = 15;
  * (serialization failure 40001 / P2034 hoặc deadlock detected 40P01).
  */
 export function isConcurrencyConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    return error.code === "P2034";
-  }
   if (!error || typeof error !== "object") {
     return false;
   }

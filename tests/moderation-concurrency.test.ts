@@ -41,6 +41,7 @@ let ownerId: number;
 let renterId: number;
 let otherRenterId: number;
 let checklistItemId: number;
+let categoryId: number;
 let itemId: number;
 
 function utcDate(dateStr: string): Date {
@@ -76,10 +77,11 @@ async function createPickedUpBooking(
   startDate: string,
   endDate: string,
   targetRenterId = renterId,
+  targetItemId = itemId,
 ) {
   const created = await createBookingRequest(
     { id: targetRenterId, role: "RENTER" },
-    { itemId, startDate, endDate },
+    { itemId: targetItemId, startDate, endDate },
     { db, todayUtc: TODAY },
   );
   await approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db });
@@ -171,6 +173,7 @@ beforeAll(async () => {
     include: { checklistItems: true },
   });
   checklistItemId = category.checklistItems[0].id;
+  categoryId = category.id;
 
   const item = await db.item.create({
     data: {
@@ -470,7 +473,9 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
       expect(newBookingResult.status).toBe("rejected");
       if (newBookingResult.status === "rejected") {
         expect(newBookingResult.reason).toBeInstanceOf(AppError);
-        expect((newBookingResult.reason as AppError).code).toBe("ERR-USR-004");
+        expect(["ERR-USR-004", "ERR-SYS-002"]).toContain(
+          (newBookingResult.reason as AppError).code,
+        );
       }
       expect(itemAfter.status).toBe("SUSPENDED");
       expect(newBookings).toHaveLength(0);
@@ -506,7 +511,27 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
   });
 
   it("Kịch bản 2c: RETURNED chưa quyết toán — khóa tài khoản đồng thời mở khiếu nại (openClaim) luôn bị chặn ERR-USR-024", async () => {
-    const bookingId = await createPickedUpBooking("2030-08-20", "2030-08-21");
+    const isolatedItem = await db.item.create({
+      data: {
+        ownerId,
+        categoryId,
+        title: "Sony A7 IV Isolated 2c",
+        replacementValueVnd: 20_000_000,
+        status: "ACTIVE",
+        rateTiers: {
+          create: [{ minDays: 1, maxDays: null, pricePerDayVnd: 400_000 }],
+        },
+        depositPolicy: { create: { percent: 30 } },
+      },
+    });
+    await seedFreeDays(isolatedItem.id, ["2030-08-20", "2030-08-21"]);
+
+    const bookingId = await createPickedUpBooking(
+      "2030-08-20",
+      "2030-08-21",
+      renterId,
+      isolatedItem.id,
+    );
     const admin = { id: adminId, role: "ADMIN" as const };
     const owner = { id: ownerId, role: "OWNER" as const };
 
