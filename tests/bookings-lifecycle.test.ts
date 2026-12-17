@@ -374,14 +374,17 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
 
   it("hai quyết định đồng thời approve vs reject chỉ 1 bên thắng, 1 thông báo, 1 AuditLog và voucher/cọc nhất quán", async () => {
     await seedFreeDays(itemId, ["2030-08-01"]);
+    const raceRenter = await db.user.create({
+      data: { email: `race-renter-${randomUUID().slice(0, 8)}@lifecycle.test`, passwordHash: "unused", fullName: "Người thuê Race", role: "RENTER" },
+    });
     const src = await db.booking.create({
-      data: { itemId, renterId: otherRenterId, startDate: utcDate("2030-07-01"), endDate: utcDate("2030-07-01"), status: "CANCELLED", totalVnd: 500_000, depositVnd: 9_000_000 },
+      data: { itemId, renterId: raceRenter.id, startDate: utcDate("2030-07-01"), endDate: utcDate("2030-07-01"), status: "CANCELLED", totalVnd: 500_000, depositVnd: 9_000_000 },
     });
     const voucher = await db.rentalVoucher.create({
-      data: { code: `GL-RACE-${randomUUID().slice(0, 8)}`, recipientId: renterId, sourceBookingId: src.id, discountPercent: 10 },
+      data: { code: `GL-RACE-${randomUUID().slice(0, 8)}`, recipientId: raceRenter.id, sourceBookingId: src.id, discountPercent: 10 },
     });
     const created = await createBookingRequest(
-      { id: renterId, role: "RENTER" },
+      { id: raceRenter.id, role: "RENTER" },
       { itemId, startDate: "2030-08-01", endDate: "2030-08-01" },
       { db, todayUtc: TODAY },
     );
