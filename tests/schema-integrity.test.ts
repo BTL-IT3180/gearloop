@@ -3,7 +3,12 @@ import { spawnSync } from "node:child_process";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { appendDepositEntry } from "../src/server/services/deposit-ledger.service";
-import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
+import {
+  listUserDepositHistory,
+  settleDueDeposits,
+} from "../src/server/services/deposit-history.service";
+import { AppError } from "../src/server/errors";
+import { rowLockRepository } from "../src/server/repositories/row-lock.repository";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 import { resolveClaim, startClaimReview } from "../src/server/services/claim-review.service";
 
@@ -308,12 +313,15 @@ describe("automatic deposit release locking", () => {
     if (!booking.returnedAt) throw new Error("Expected database return timestamp");
     await db.depositLedger.create({ data: entry(booking.id, "DEPOSIT_HELD", 1_000) });
     const dueAt = new Date(booking.returnedAt.getTime() + 48 * 60 * 60 * 1_000);
-    const renter = { id: booking.renterId, role: "RENTER" } as const;
-    return { booking, readHistory: (tx: Prisma.TransactionClient) =>
-      listUserDepositHistory(renter, tx, dueAt) };
+    return { booking, dueAt };
   }
 
   async function adjudicateDeposit(tx: Prisma.TransactionClient, bookingId: number, eventKey: string) {
+    const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+    if (!scope) throw new AppError("ERR-SYS-002");
+    const { booking } = await rowLockRepository.lockBookingHierarchy(tx, scope, "UPDATE");
+    if (booking?.status !== "RETURNED") throw new AppError("ERR-SYS-002");
+
     await appendDepositEntry(tx, {
       bookingId,
       type: "DEDUCT",
@@ -333,14 +341,18 @@ describe("automatic deposit release locking", () => {
     await tx.booking.update({ where: { id: bookingId }, data: { status: "RESOLVED" } });
   }
 
-  it("rejects the competing history reconciliation after automatic release wins", async () => {
-    const { booking, readHistory } = await dueBooking();
+  it("rejects adjudication after automatic release wins the booking lock", async () => {
+    const { booking, dueAt } = await dueBooking();
+    let firstResult: { examinedCount: number; settledCount: number } | undefined;
     const second = await contendWithLock(
-      readHistory,
+      async (tx) => {
+        firstResult = await settleDueDeposits({ now: dueAt, tx });
+      },
       (tx) => adjudicateDeposit(tx, booking.id, `claim:${booking.id}:adjudication`),
       Prisma.TransactionIsolationLevel.ReadCommitted,
     );
 
+    expect(firstResult).toEqual({ examinedCount: 1, settledCount: 1 });
     expect(second).toMatchObject({ status: "rejected", reason: { code: "ERR-SYS-002" } });
     expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
       .toMatchObject({ status: "CLOSED" });
@@ -350,14 +362,17 @@ describe("automatic deposit release locking", () => {
   });
 
   it("rejects automatic release when an admin adjudication wins the booking lock", async () => {
-    const { booking, readHistory } = await dueBooking();
+    const { booking, dueAt } = await dueBooking();
     const second = await contendWithLock(
       (tx) => adjudicateDeposit(tx, booking.id, `claim:${booking.id}:adjudication`),
-      readHistory,
+      (tx) => settleDueDeposits({ now: dueAt, tx }),
       Prisma.TransactionIsolationLevel.ReadCommitted,
     );
 
-    expect(second).toMatchObject({ status: "rejected", reason: { code: "ERR-SYS-002" } });
+    expect(second).toMatchObject({
+      status: "fulfilled",
+      value: { examinedCount: 1, settledCount: 0 },
+    });
     expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
       .toMatchObject({ status: "RESOLVED" });
     expect(await db.depositLedger.findMany({
@@ -394,8 +409,69 @@ describe("automatic deposit release locking", () => {
     ]);
   });
 
-  it("rechecks for a claim that commits while deposit history waits for the booking lock", async () => {
-    const { booking, readHistory } = await dueBooking();
+  it("settles only once when two automatic release jobs run concurrently", async () => {
+    const { booking, dueAt } = await dueBooking();
+    let firstResult: { examinedCount: number; settledCount: number } | undefined;
+    const second = await contendWithLock(
+      async (tx) => {
+        firstResult = await settleDueDeposits({ now: dueAt, tx });
+      },
+      (tx) => settleDueDeposits({ now: dueAt, tx }),
+      Prisma.TransactionIsolationLevel.ReadCommitted,
+    );
+
+    expect(firstResult).toEqual({ examinedCount: 1, settledCount: 1 });
+    expect(second).toMatchObject({
+      status: "fulfilled",
+      value: { examinedCount: 1, settledCount: 0 },
+    });
+    expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
+      .toMatchObject({ status: "CLOSED" });
+    expect(await db.depositLedger.count({ where: { bookingId: booking.id, type: "RELEASE" } })).toBe(1);
+    expect(await db.notification.count({ where: { bookingId: booking.id, code: "NTF-009" } })).toBe(2);
+  });
+
+  it("gives concurrent history readers the same snapshot before and after settlement", async () => {
+    const { booking, dueAt } = await dueBooking();
+    let settlementWritten!: () => void;
+    let allowCommit!: () => void;
+    const written = new Promise<void>((resolve) => { settlementWritten = resolve; });
+    const commit = new Promise<void>((resolve) => { allowCommit = resolve; });
+    const settlement = db.$transaction(async (tx) => {
+      await settleDueDeposits({ now: dueAt, tx });
+      settlementWritten();
+      await commit;
+    }, { timeout: 10_000 });
+
+    try {
+      await written;
+      const ownerId = (await db.item.findUniqueOrThrow({ where: { id: booking.itemId } })).ownerId;
+      const [ownerBefore, renterBefore] = await Promise.all([
+        listUserDepositHistory({ id: ownerId, role: "OWNER" }, undefined, db),
+        listUserDepositHistory({ id: booking.renterId, role: "RENTER" }, undefined, db),
+      ]);
+      const ownerBeforeBooking = ownerBefore.find(({ bookingId }) => bookingId === booking.id);
+      const renterBeforeBooking = renterBefore.find(({ bookingId }) => bookingId === booking.id);
+      expect(ownerBeforeBooking).toEqual(renterBeforeBooking);
+      expect(ownerBeforeBooking).toMatchObject({ status: "RETURNED", balanceVnd: 1_000 });
+    } finally {
+      allowCommit();
+      await settlement;
+    }
+
+    const ownerId = (await db.item.findUniqueOrThrow({ where: { id: booking.itemId } })).ownerId;
+    const [ownerAfter, renterAfter] = await Promise.all([
+      listUserDepositHistory({ id: ownerId, role: "OWNER" }, undefined, db),
+      listUserDepositHistory({ id: booking.renterId, role: "RENTER" }, undefined, db),
+    ]);
+    const ownerAfterBooking = ownerAfter.find(({ bookingId }) => bookingId === booking.id);
+    const renterAfterBooking = renterAfter.find(({ bookingId }) => bookingId === booking.id);
+    expect(ownerAfterBooking).toEqual(renterAfterBooking);
+    expect(ownerAfterBooking).toMatchObject({ status: "CLOSED", balanceVnd: 0 });
+  });
+
+  it("rechecks for a claim that commits while the release job waits for the booking lock", async () => {
+    const { booking, dueAt } = await dueBooking();
     const { ownerId } = await db.item.findUniqueOrThrow({ where: { id: booking.itemId } });
     const second = await contendWithLock(
       (tx) => tx.damageClaim.create({
@@ -406,11 +482,14 @@ describe("automatic deposit release locking", () => {
           amountRequestedVnd: 300,
         },
       }),
-      readHistory,
+      (tx) => settleDueDeposits({ now: dueAt, tx }),
       "ReadCommitted",
     );
 
-    expect(second).toMatchObject({ status: "rejected", reason: { code: "ERR-SYS-002" } });
+    expect(second).toMatchObject({
+      status: "fulfilled",
+      value: { examinedCount: 1, settledCount: 0 },
+    });
     expect(await db.booking.findUniqueOrThrow({ where: { id: booking.id } }))
       .toMatchObject({ status: "RETURNED" });
     expect(await db.depositLedger.count({ where: { bookingId: booking.id, type: "RELEASE" } })).toBe(0);

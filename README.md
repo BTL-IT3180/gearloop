@@ -79,7 +79,7 @@ Tên role trong schema/API là `OWNER`, `RENTER` và `ADMIN`.
 1. Đăng nhập `an@gearloop.local` (Renter) → chọn **"Máy ảnh Sony A7 III + lens 28-70mm"** → xem khung ngày trống.
 2. Đặt 2 ngày → thấy tiền cọc được **giữ** (`DEPOSIT_HELD`) trong sổ cọc.
 3. Đăng xuất, vào `mai@gearloop.local` (Owner) → **Duyệt** booking (`APPROVED`).
-4. Vào lại `an@gearloop.local` xác nhận **nhận máy** kèm biên bản (`PICKED_UP`); sau đó `mai@gearloop.local` xác nhận **trả máy** (`RETURNED`). Sau khi hết cửa sổ khiếu nại, hệ thống tự động giải phóng cọc khi truy cập lịch sử cọc.
+4. Vào lại `an@gearloop.local` xác nhận **nhận máy** kèm biên bản (`PICKED_UP`); sau đó `mai@gearloop.local` xác nhận **trả máy** (`RETURNED`). Sau khi hết cửa sổ khiếu nại, cron nền tự động giải phóng cọc; trang lịch sử chỉ đọc trạng thái và sổ cọc.
 5. Thử chống đặt chồng: đặt trùng khung ngày vừa chốt → bị từ chối ngay ở tầng transaction.
 
 ---

@@ -32,6 +32,7 @@ export async function findDueDepositBookingForUpdate(
       renterId: true,
       itemId: true,
       depositVnd: true,
+      returnedAt: true,
       item: { select: { ownerId: true } },
       ledgerEntries: { select: { type: true, amountVnd: true } },
     },
@@ -47,10 +48,11 @@ export function listDepositBookings(
     orderBy: { id: "desc" },
     select: {
       id: true,
+      status: true,
       item: { select: { title: true } },
       ledgerEntries: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: { id: true, type: true, amountVnd: true, createdAt: true },
+        select: { id: true, type: true, amountVnd: true, reason: true, createdAt: true },
       },
     },
   });

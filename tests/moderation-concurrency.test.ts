@@ -26,7 +26,7 @@ import {
   confirmBookingPickup,
   confirmBookingReturn,
 } from "../src/server/services/condition-report.service";
-import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
+import { settleDueDeposits } from "../src/server/services/deposit-history.service";
 import { HOUR_MS } from "../src/server/utils/claim-window";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
@@ -277,12 +277,10 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
     ).toBe(1);
 
     // Dọn booking sang CLOSED qua tự hoàn sau 48h để các kịch bản sau chạy sạch.
-    await listUserDepositHistory(
-      { id: renterId, role: "RENTER" },
-      undefined,
-      new Date(booking.returnedAt!.getTime() + 48 * HOUR_MS),
-      db,
-    );
+    await settleDueDeposits({
+      now: new Date(booking.returnedAt!.getTime() + 48 * HOUR_MS),
+      dbClient: db,
+    });
   });
 
   it("Kịch bản 2a: RETURNED còn cọc HOLD + DamageClaim UNDER_REVIEW — khóa tài khoản đồng thời quyết toán (resolveClaim)", async () => {
