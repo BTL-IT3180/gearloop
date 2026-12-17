@@ -513,55 +513,6 @@ describe("US-005 booking service PostgreSQL integration", () => {
     expect(await db.notification.count({ where: { bookingId: booking.id, code: "NTF-001" } })).toBe(1);
   });
 
-  it("hai Renter đặt chồng ngày khi cả hai có voucher: chỉ 1 người thắng, người thua không mất voucher, không giữ cọc, không phát NTF-001", async () => {
-    await seedFreeDays(activeItemId, ["2030-06-22"]);
-    const src1 = await db.booking.create({
-      data: { itemId: archivedItemId, renterId: renter1Id, startDate: utcDate("2030-05-01"), endDate: utcDate("2030-05-01"), status: "CANCELLED", totalVnd: 200_000, depositVnd: 1_500_000 },
-    });
-    const src2 = await db.booking.create({
-      data: { itemId: suspendedItemId, renterId: renter2Id, startDate: utcDate("2030-05-02"), endDate: utcDate("2030-05-02"), status: "CANCELLED", totalVnd: 200_000, depositVnd: 1_500_000 },
-    });
-    const voucher1 = await db.rentalVoucher.create({ data: { code: `GL-TEST-${randomUUID().slice(0, 8)}`, recipientId: renter1Id, sourceBookingId: src1.id, discountPercent: 10 } });
-    const voucher2 = await db.rentalVoucher.create({ data: { code: `GL-TEST-${randomUUID().slice(0, 8)}`, recipientId: renter2Id, sourceBookingId: src2.id, discountPercent: 10 } });
-
-    const [beforeBookings, beforeLedgers, beforeNotifications, beforeAudits] = await Promise.all([
-      db.booking.count(), db.depositLedger.count(), db.notification.count(),
-      db.auditLog.count({ where: { action: "booking.create" } }),
-    ]);
-
-    const results = await Promise.allSettled([
-      createBookingRequest({ id: renter1Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-20", endDate: "2030-06-21" }, { db, todayUtc: TODAY }),
-      createBookingRequest({ id: renter2Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-21", endDate: "2030-06-22" }, { db, todayUtc: TODAY }),
-    ]);
-    const fulfilled = results.filter((r) => r.status === "fulfilled");
-    const rejected = results.filter((r) => r.status === "rejected");
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-
-    const winner = fulfilled[0].value;
-    const loserErr = rejected[0].reason;
-    expect(loserErr).toBeInstanceOf(AppError);
-    expect(["ERR-SYS-002", "ERR-USR-001"]).toContain((loserErr as AppError).code);
-    expect((loserErr as AppError).status).toBe(409);
-
-    expect(await db.booking.count()).toBe(beforeBookings + 1);
-    expect(await db.depositLedger.count()).toBe(beforeLedgers + 1);
-    expect(await db.notification.count()).toBe(beforeNotifications + 1);
-    expect(await db.auditLog.count({ where: { action: "booking.create" } })).toBe(beforeAudits + 1);
-
-    const v1After = await db.rentalVoucher.findUniqueOrThrow({ where: { id: voucher1.id } });
-    const v2After = await db.rentalVoucher.findUniqueOrThrow({ where: { id: voucher2.id } });
-    const winnerVoucher = winner.renterId === renter1Id ? v1After : v2After;
-    const loserVoucher = winner.renterId === renter1Id ? v2After : v1After;
-    const loserFreeDate = winner.renterId === renter1Id ? "2030-06-22" : "2030-06-20";
-    expect(winnerVoucher.redeemedBookingId).toBe(winner.id);
-    expect(loserVoucher).toMatchObject({ redeemedBookingId: null, redeemedAt: null });
-    const nonOverlapDay = await db.calendarDay.findUniqueOrThrow({
-      where: { itemId_date: { itemId: activeItemId, date: utcDate(loserFreeDate) } },
-    });
-    expect(nonOverlapDay).toMatchObject({ kind: "FREE", bookingId: null });
-  });
-
   it("AC-005-08: đổi giá và tỷ lệ cọc trên Item sau khi đặt không đổi snapshot của Booking và Ledger", async () => {
     const booking = await createBookingRequest(
       { id: renter1Id, role: "RENTER" },
@@ -609,5 +560,54 @@ describe("US-005 booking service PostgreSQL integration", () => {
     expect(renter1Bookings.every((b) => b.renterId === renter1Id)).toBe(true);
     expect(renter2Bookings.length).toBeGreaterThanOrEqual(1);
     expect(renter2Bookings.every((b) => b.renterId === renter2Id)).toBe(true);
+  });
+
+  it("hai Renter đặt chồng ngày khi cả hai có voucher: chỉ 1 người thắng, người thua không mất voucher, không giữ cọc, không phát NTF-001", async () => {
+    await seedFreeDays(activeItemId, ["2030-06-22"]);
+    const src1 = await db.booking.create({
+      data: { itemId: archivedItemId, renterId: renter1Id, startDate: utcDate("2030-05-01"), endDate: utcDate("2030-05-01"), status: "CANCELLED", totalVnd: 200_000, depositVnd: 1_500_000 },
+    });
+    const src2 = await db.booking.create({
+      data: { itemId: suspendedItemId, renterId: renter2Id, startDate: utcDate("2030-05-02"), endDate: utcDate("2030-05-02"), status: "CANCELLED", totalVnd: 200_000, depositVnd: 1_500_000 },
+    });
+    const voucher1 = await db.rentalVoucher.create({ data: { code: `GL-TEST-${randomUUID().slice(0, 8)}`, recipientId: renter1Id, sourceBookingId: src1.id, discountPercent: 10 } });
+    const voucher2 = await db.rentalVoucher.create({ data: { code: `GL-TEST-${randomUUID().slice(0, 8)}`, recipientId: renter2Id, sourceBookingId: src2.id, discountPercent: 10 } });
+
+    const [beforeBookings, beforeLedgers, beforeNotifications, beforeAudits] = await Promise.all([
+      db.booking.count(), db.depositLedger.count(), db.notification.count(),
+      db.auditLog.count({ where: { action: "booking.create" } }),
+    ]);
+
+    const results = await Promise.allSettled([
+      createBookingRequest({ id: renter1Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-20", endDate: "2030-06-21" }, { db, todayUtc: TODAY }),
+      createBookingRequest({ id: renter2Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-21", endDate: "2030-06-22" }, { db, todayUtc: TODAY }),
+    ]);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const winner = fulfilled[0].value;
+    const loserErr = rejected[0].reason;
+    expect(loserErr).toBeInstanceOf(AppError);
+    expect(["ERR-SYS-002", "ERR-USR-001"]).toContain((loserErr as AppError).code);
+    expect((loserErr as AppError).status).toBe(409);
+
+    expect(await db.booking.count()).toBe(beforeBookings + 1);
+    expect(await db.depositLedger.count()).toBe(beforeLedgers + 1);
+    expect(await db.notification.count()).toBe(beforeNotifications + 1);
+    expect(await db.auditLog.count({ where: { action: "booking.create" } })).toBe(beforeAudits + 1);
+
+    const v1After = await db.rentalVoucher.findUniqueOrThrow({ where: { id: voucher1.id } });
+    const v2After = await db.rentalVoucher.findUniqueOrThrow({ where: { id: voucher2.id } });
+    const winnerVoucher = winner.renterId === renter1Id ? v1After : v2After;
+    const loserVoucher = winner.renterId === renter1Id ? v2After : v1After;
+    const loserFreeDate = winner.renterId === renter1Id ? "2030-06-22" : "2030-06-20";
+    expect(winnerVoucher.redeemedBookingId).toBe(winner.id);
+    expect(loserVoucher).toMatchObject({ redeemedBookingId: null, redeemedAt: null });
+    const nonOverlapDay = await db.calendarDay.findUniqueOrThrow({
+      where: { itemId_date: { itemId: activeItemId, date: utcDate(loserFreeDate) } },
+    });
+    expect(nonOverlapDay).toMatchObject({ kind: "FREE", bookingId: null });
   });
 });
