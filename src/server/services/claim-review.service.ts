@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { calculateDeductionVnd, summarizeDeposit } from "../../features/deposits/rules";
 import { requireOwnership } from "../../lib/rbac";
 import { prisma } from "../db/client";
@@ -7,9 +7,11 @@ import { requireRole } from "../middleware/requireRole";
 import { bookingRepository } from "../repositories/booking.repository";
 import { claimRepository } from "../repositories/claim.repository";
 import { conditionReportRepository } from "../repositories/condition-report.repository";
-import { listLedgerAmounts, lockDepositBooking } from "../repositories/deposit-ledger.repository";
+import { listLedgerAmounts } from "../repositories/deposit-ledger.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
 import { claimDecisionSchema, claimIdSchema, openClaimSchema } from "../utils/claim-validation";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
+import { runTransactionWithRetry } from "../utils/transaction";
 import { parseInput, parseValidatedInput } from "../utils/validation";
 import { assertActiveAdmin } from "./admin-user.service";
 import { extractCapturedAtByPhase } from "./condition-report.service";
@@ -50,13 +52,22 @@ export async function startClaimReview(
   actor: ServiceActor | null,
   rawId: string,
   tx?: Prisma.TransactionClient,
+  dbClient: PrismaClient = prisma,
 ) {
   const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
 
   async function startReview(db: Prisma.TransactionClient) {
-    const claim = await claimRepository.findBookingId(db, id);
-    if (!claim || !await lockDepositBooking(db, claim.bookingId)) throw new AppError("ERR-USR-018");
+    const scope = await rowLockRepository.findClaimLockScope(db, id);
+    if (!scope) throw new AppError("ERR-USR-018");
+    const { booking } = await rowLockRepository.lockBookingHierarchy(
+      db,
+      scope,
+      "NO_KEY_UPDATE",
+    );
+    if (!booking) throw new AppError("ERR-USR-018");
+    await rowLockRepository.lockClaimsByIds(db, [id], "NO_KEY_UPDATE");
+
     const { count } = await claimRepository.startReview(db, id);
     if (count === 1) {
       await bookingRepository.createAuditLog(db, {
@@ -72,7 +83,11 @@ export async function startClaimReview(
     return { id, status: "UNDER_REVIEW" as const };
   }
 
-  return tx ? startReview(tx) : prisma.$transaction(startReview);
+  return tx
+    ? startReview(tx)
+    : runTransactionWithRetry(dbClient, startReview, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
 }
 
 export function requireClaimParticipant(actor: ServiceActor | null) {
@@ -86,6 +101,7 @@ export async function openClaim(
   input: unknown,
   tx?: Prisma.TransactionClient,
   now?: Date,
+  dbClient: PrismaClient = prisma,
 ) {
   const participant = requireClaimParticipant(actor);
   const { bookingId, conditionReportEntryId, amountRequestedVnd, reason } = parseInput(
@@ -93,8 +109,18 @@ export async function openClaim(
   );
 
   async function open(db: Prisma.TransactionClient) {
-    // Share the booking lock with automatic release and other claim operations.
-    const locked = await lockDepositBooking(db, bookingId);
+    // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking (chia sẻ với quyết toán & kiểm duyệt).
+    const scope = await rowLockRepository.findBookingLockScope(db, bookingId);
+    if (!scope) throw new AppError("ERR-USR-004");
+    const { users, booking: locked } = await rowLockRepository.lockBookingHierarchy(
+      db,
+      scope,
+      "NO_KEY_UPDATE",
+    );
+    const lockedParticipant = users.find((user) => user.id === participant.id);
+    if (lockedParticipant && !lockedParticipant.isActive) {
+      throw new AppError("ERR-USR-011");
+    }
     if (!locked) throw new AppError("ERR-USR-004");
     const booking = await claimRepository.findBookingForOpening(db, bookingId, conditionReportEntryId);
     if (!booking) throw new AppError("ERR-USR-004");
@@ -126,7 +152,11 @@ export async function openClaim(
     return claim;
   }
 
-  return tx ? open(tx) : prisma.$transaction(open, { isolationLevel: "ReadCommitted" });
+  return tx
+    ? open(tx)
+    : runTransactionWithRetry(dbClient, open, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
 }
 
 export async function resolveClaim(
@@ -134,6 +164,7 @@ export async function resolveClaim(
   rawId: string,
   input: unknown,
   tx?: Prisma.TransactionClient,
+  dbClient: PrismaClient = prisma,
 ) {
   const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
@@ -143,10 +174,12 @@ export async function resolveClaim(
   });
 
   async function settle(db: Prisma.TransactionClient) {
-    const target = await claimRepository.findBookingId(db, id);
-    if (!target) throw new AppError("ERR-USR-018");
-    const { bookingId } = target;
-    const booking = await lockDepositBooking(db, bookingId);
+    const scope = await rowLockRepository.findClaimLockScope(db, id);
+    if (!scope) throw new AppError("ERR-USR-018");
+    const { bookingId } = scope;
+    // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking -> Rank 4 DamageClaim
+    const { booking } = await rowLockRepository.lockBookingHierarchy(db, scope, "NO_KEY_UPDATE");
+    await rowLockRepository.lockClaimsByIds(db, [id], "NO_KEY_UPDATE");
     if (!booking || (booking.status !== "RETURNED" && booking.status !== "DISPUTED")) {
       throw new AppError("ERR-USR-018");
     }
@@ -196,5 +229,9 @@ export async function resolveClaim(
     return { id, status: "RESOLVED" as const, amountAwardedVnd, amountReleasedVnd };
   }
 
-  return tx ? settle(tx) : prisma.$transaction(settle, { isolationLevel: "ReadCommitted" });
+  return tx
+    ? settle(tx)
+    : runTransactionWithRetry(dbClient, settle, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
 }
