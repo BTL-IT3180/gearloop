@@ -315,3 +315,80 @@ export async function readConditionPhoto(
     throw error;
   }
 }
+
+export type CleanupConditionPhotosResult = {
+  scannedCount: number;
+  deletedCount: number;
+  skippedCount: number;
+  deletedFilenames: string[];
+};
+
+const DEFAULT_CLEANUP_BATCH_SIZE = 100;
+
+/**
+ * E4-F3-T2 (#282): Dọn các ảnh bàn giao đang chờ đã quá hạn mà chưa gắn vào biên bản.
+ * Kiểm tra lại điều kiện `attachedReportId IS NULL AND expiresAt <= now` trong transaction
+ * trước khi xóa bản ghi và tệp vật lý, tránh race condition với luồng gắn ảnh đồng thời.
+ */
+export async function cleanupExpiredConditionPhotoUploads(options?: {
+  db?: PrismaClient;
+  now?: Date;
+  uploadDir?: string;
+  batchSize?: number;
+}): Promise<CleanupConditionPhotosResult> {
+  const db = options?.db ?? prisma;
+  const now = options?.now ?? new Date();
+  const batchSize = options?.batchSize ?? DEFAULT_CLEANUP_BATCH_SIZE;
+  const uploadDir = resolveConditionPhotoUploadDir(options?.uploadDir);
+  const rootWithSep = uploadDir.endsWith(path.sep)
+    ? uploadDir
+    : `${uploadDir}${path.sep}`;
+
+  const candidates = await uploadRepository.findExpiredPendingUploads(db, {
+    now,
+    limit: batchSize,
+  });
+
+  let deletedCount = 0;
+  let skippedCount = 0;
+  const deletedFilenames: string[] = [];
+
+  for (const candidate of candidates) {
+    const deleted = await db.$transaction(async (tx) =>
+      uploadRepository.deleteExpiredPendingUploadInTx(tx, {
+        id: candidate.id,
+        now,
+      }),
+    );
+
+    if (deleted !== 1) {
+      skippedCount += 1;
+      continue;
+    }
+
+    deletedCount += 1;
+    deletedFilenames.push(candidate.filename);
+
+    const targetPath = path.resolve(uploadDir, candidate.filename);
+    if (targetPath.startsWith(rootWithSep)) {
+      await fs.unlink(targetPath).catch((error: unknown) => {
+        if (
+          error &&
+          typeof error === "object" &&
+          "code" in error &&
+          error.code === "ENOENT"
+        ) {
+          return;
+        }
+        throw error;
+      });
+    }
+  }
+
+  return {
+    scannedCount: candidates.length,
+    deletedCount,
+    skippedCount,
+    deletedFilenames,
+  };
+}
