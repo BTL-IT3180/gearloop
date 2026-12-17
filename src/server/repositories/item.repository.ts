@@ -1,5 +1,6 @@
 import type { ItemStatus, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../db/client";
+import { rowLockRepository } from "./row-lock.repository";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 export type PrismaTx = DbClient;
@@ -170,15 +171,29 @@ export class ItemRepository {
     });
   }
 
-  async countActiveBookings(itemId: number, tx?: PrismaTx): Promise<number> {
+  async lockItemById(itemId: number, tx: Prisma.TransactionClient) {
+    const [locked = null] = await rowLockRepository.lockItems(
+      tx,
+      [itemId],
+      "NO_KEY_UPDATE",
+    );
+    return locked;
+  }
+
+  async listBookingsForItem(
+    itemId: number,
+    tx?: PrismaTx,
+  ) {
     const client = this.getClient(tx);
-    // Booking đang hoạt động: APPROVED (CONFIRMED), PICKED_UP, RETURN_PENDING
-    return client.booking.count({
-      where: {
-        itemId,
-        status: {
-          in: ["APPROVED", "PICKED_UP", "RETURN_PENDING"],
-        },
+    if (tx) {
+      await rowLockRepository.lockBookingsForItem(tx, itemId, "SHARE");
+    }
+    return client.booking.findMany({
+      where: { itemId },
+      orderBy: { id: "asc" },
+      select: {
+        id: true,
+        status: true,
       },
     });
   }
