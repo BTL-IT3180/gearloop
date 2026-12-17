@@ -22,8 +22,15 @@ import {
   bookingRepository,
   type BookingDetailRecord,
 } from "../repositories/booking.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
+import {
+  isConcurrencyConflict,
+  runTransactionWithRetry,
+} from "../utils/transaction";
 import { emitNotification } from "./notification.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
+
+export { isConcurrencyConflict };
 
 export type BookingActor = {
   id: number;
@@ -137,29 +144,6 @@ function resolveDepositCap(rawValue: string | undefined): number {
     : DEPOSIT_MAX_PERCENT;
 }
 
-/**
- * Nhận diện lỗi xung đột tương tranh PostgreSQL/Prisma (serialization failure / deadlock).
- */
-export function isConcurrencyConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    return error.code === "P2034";
-  }
-  if (!error || typeof error !== "object") {
-    return false;
-  }
-  const candidate = error as {
-    code?: unknown;
-    meta?: { code?: unknown };
-  };
-  return (
-    candidate.code === "P2034" ||
-    candidate.code === "40001" ||
-    candidate.code === "40P01" ||
-    candidate.meta?.code === "40001" ||
-    candidate.meta?.code === "40P01"
-  );
-}
-
 async function assertActiveActor(
   actor: BookingActor | null | undefined,
   db: PrismaClient,
@@ -200,19 +184,51 @@ export async function createBookingRequest(
   const endDateObj = toUtcDate(input.endDate);
   const days = countInclusiveDays(input.startDate, input.endDate);
 
-  try {
-    const createdBooking = await db.$transaction(
-      async (tx) => {
-        const item = await bookingRepository.findItemForBooking(tx, input.itemId);
-        if (!item) {
-          throw new AppError("ERR-USR-004");
-        }
-        if (item.ownerId === renter.id) {
-          throw new AppError("ERR-USR-022");
-        }
-        if (item.status !== "ACTIVE" || !item.owner.isActive) {
-          throw new AppError("ERR-USR-004");
-        }
+  const createdBooking = await runTransactionWithRetry(
+    db,
+    async (tx) => {
+      const itemMeta = await bookingRepository.findItemOwnerId(tx, input.itemId);
+      if (!itemMeta) {
+        throw new AppError("ERR-USR-004");
+      }
+      if (itemMeta.ownerId === renter.id) {
+        throw new AppError("ERR-USR-022");
+      }
+
+      // Khóa theo thứ tự chuẩn: Rank 1 User([renter, owner] ASC) FOR SHARE -> Rank 2 Item FOR SHARE
+      const { users, item: lockedItem } =
+        await rowLockRepository.lockBookingParticipantsAndItem(tx, {
+          itemId: itemMeta.id,
+          renterId: renter.id,
+          ownerId: itemMeta.ownerId,
+        });
+      const lockedRenter = users.find((user) => user.id === renter.id);
+      const lockedOwner = users.find((user) => user.id === itemMeta.ownerId);
+      if (!lockedRenter) {
+        throw new AppError("ERR-SYS-003");
+      }
+      if (!lockedRenter.isActive) {
+        throw new AppError("ERR-USR-011");
+      }
+      if (
+        !lockedOwner ||
+        !lockedOwner.isActive ||
+        !lockedItem ||
+        lockedItem.status !== "ACTIVE"
+      ) {
+        throw new AppError("ERR-USR-004");
+      }
+
+      const item = await bookingRepository.findItemForBooking(tx, input.itemId);
+      if (!item) {
+        throw new AppError("ERR-USR-004");
+      }
+      if (item.ownerId === renter.id) {
+        throw new AppError("ERR-USR-022");
+      }
+      if (item.status !== "ACTIVE" || !item.owner.isActive) {
+        throw new AppError("ERR-USR-004");
+      }
 
         const capSetting = await bookingRepository.findPolicyValue(
           tx,
@@ -326,19 +342,10 @@ export async function createBookingRequest(
         }
         return detail;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 
-    return formatBookingView(createdBooking, true);
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
-  }
+  return formatBookingView(createdBooking, true);
 }
 
 /**
@@ -384,6 +391,19 @@ export async function approveBookingRequest(
   try {
     const approved = await db.$transaction(
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
+          tx,
+          scope,
+        );
+        const lockedOwner = users.find((user) => user.id === owner.id);
+        if (lockedOwner && !lockedOwner.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await bookingRepository.findBookingForDecision(
           tx,
           bookingId,
@@ -481,6 +501,19 @@ export async function rejectBookingRequest(
   try {
     const rejected = await db.$transaction(
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
+          tx,
+          scope,
+        );
+        const lockedOwner = users.find((user) => user.id === owner.id);
+        if (lockedOwner && !lockedOwner.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await bookingRepository.findBookingForDecision(
           tx,
           bookingId,
@@ -602,6 +635,19 @@ export async function cancelBookingBeforePickup(
   try {
     const result = await db.$transaction(
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
+          tx,
+          scope,
+        );
+        const lockedActor = users.find((user) => user.id === current.id);
+        if (lockedActor && !lockedActor.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await bookingRepository.findBookingForDecision(
           tx,
           bookingId,

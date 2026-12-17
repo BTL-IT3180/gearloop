@@ -116,7 +116,7 @@ describe("/api/admin/items and /api/admin/audit-logs routes", () => {
     });
   });
 
-  it("POST /suspend rejects malformed JSON with ERR-USR-023 and forwards ERR-USR-020", async () => {
+  it("POST /suspend rejects malformed JSON with ERR-USR-023 and forwards ERR-USR-024", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 1, role: "ADMIN" });
 
     const badRes = await suspendPOST(
@@ -134,7 +134,7 @@ describe("/api/admin/items and /api/admin/audit-logs routes", () => {
     });
     expect(mocks.suspendItemListing).not.toHaveBeenCalled();
 
-    mocks.suspendItemListing.mockRejectedValue(new AppError("ERR-USR-020"));
+    mocks.suspendItemListing.mockRejectedValue(new AppError("ERR-USR-024"));
     const payload = { reason: "Vi phạm chính sách niêm yết thiết bị" };
     const blockedRes = await suspendPOST(
       new Request("http://localhost/api/admin/items/1/suspend", {
@@ -146,8 +146,8 @@ describe("/api/admin/items and /api/admin/audit-logs routes", () => {
     );
     expect(blockedRes.status).toBe(409);
     expect(await blockedRes.json()).toEqual({
-      error: errorMessage("ERR-USR-020"),
-      code: "ERR-USR-020",
+      error: errorMessage("ERR-USR-024"),
+      code: "ERR-USR-024",
     });
 
     mocks.suspendItemListing.mockResolvedValue(sampleItem);

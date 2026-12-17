@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client";
+import { Prisma, type PrismaClient, type Role } from "@prisma/client";
 import type { Session } from "next-auth";
 import {
   DEPOSIT_MAX_PERCENT,
@@ -8,8 +8,13 @@ import {
 } from "../../lib/validation/item";
 import { requireOwnership, requireRole } from "../../lib/rbac";
 import { prisma } from "../db/client";
-import { AppError, forbidden, unauthorized } from "../errors";
+import { AppError, unauthorized } from "../errors";
 import { itemRepository, type ItemWithDetails } from "../repositories/item.repository";
+import { runTransactionWithRetry } from "../utils/transaction";
+import {
+  assertItemCanBeArchivedByOwner,
+  assertOwnerCanModifyItemStatus,
+} from "./moderation-policy.service";
 
 export type ServiceActor = {
   id: number;
@@ -123,44 +128,48 @@ export class ItemService {
   }
 
   /**
-   * AC-003-02..08: Cập nhật thông tin, trạng thái, giá thuê và ảnh của tin đăng
+   * AC-003-02..08 & E4-F2-T4 (Q9 Bảng c):
+   * Cập nhật thông tin, trạng thái, giá thuê và ảnh của tin đăng trong cùng transaction
+   * có khóa dòng Item (Rank 2) -> Booking (Rank 3) để đồng bộ với luồng kiểm duyệt Admin và đặt thuê.
    */
   async updateItem(
     id: number,
     input: UpdateItemInput,
     session: RbacSession,
+    options?: { db?: PrismaClient },
   ): Promise<ItemWithDetails> {
     // 1. Phân quyền: Phải là OWNER
     requireRole(session, "OWNER");
+    const db = options?.db ?? prisma;
 
-    // 2. Tìm kiếm tin đăng
-    const item = await itemRepository.findById(id);
-    if (!item) {
-      throw new AppError("ERR-USR-004");
-    }
+    return runTransactionWithRetry(
+      db,
+      async (tx) => {
+        // 2. Khóa dòng Item (Rank 2) trước khi đọc/kiểm tra trạng thái để tránh race với Admin suspend/restore & booking
+        await itemRepository.lockItemById(id, tx);
 
-    // 3. Phân quyền dữ liệu: Chỉ chủ sở hữu mới được sửa tin của mình (BR-003-01, AC-003-07)
-    requireOwnership(item, session);
+        const item = await itemRepository.findById(id, tx);
+        if (!item) {
+          throw new AppError("ERR-USR-004");
+        }
 
-    // 4. Nếu tin bị Admin khóa (SUSPENDED), Owner không được quyền sửa đổi hoặc mở lại (AC-003-08 / E-R9)
-    if (item.status === "SUSPENDED") {
-      throw forbidden();
-    }
+        // 3. Phân quyền dữ liệu: Chỉ chủ sở hữu mới được sửa tin của mình (BR-003-01, AC-003-07)
+        requireOwnership(item, session);
 
-    // 5. Nếu chuyển trạng thái sang ARCHIVED (tạm ẩn tin - AC-003-04, AC-003-05, BR-003-04):
-    // Phải kiểm tra không có booking nào đang hoạt động (APPROVED / CONFIRMED hoặc PICKED_UP)
-    if (input.status === "ARCHIVED" && item.status !== "ARCHIVED") {
-      const activeBookingsCount = await itemRepository.countActiveBookings(id);
-      if (activeBookingsCount > 0) {
-        throw new AppError("ERR-USR-020");
-      }
-    }
+        // 4. Q9 (Bảng c C8): Tin bị Admin đình chỉ (SUSPENDED), Owner không được sửa/mở lại/lưu trữ -> 409 ERR-USR-024
+        assertOwnerCanModifyItemStatus(item.status);
 
-    // 6. Thực hiện cập nhật trong transaction để đảm bảo toàn vẹn (ADR-006)
-    // Sửa giá/tier ở đây độc lập với booking, bảo toàn snapshot tiền của các booking cũ (BR-003-02, AC-003-03)
-    return prisma.$transaction(async (tx) => {
-      return itemRepository.update(id, input, tx);
-    });
+        // 5. Q9 (Bảng c C1–C7, BR-003-04): Lưu trữ tin (ACTIVE -> ARCHIVED) bị chặn ERR-USR-020 nếu còn booking đang chạy (gồm DEPOSIT_HELD)
+        if (input.status === "ARCHIVED" && item.status !== "ARCHIVED") {
+          const bookings = await itemRepository.listBookingsForItem(id, tx);
+          assertItemCanBeArchivedByOwner(bookings);
+        }
+
+        // 6. Thực hiện cập nhật trong cùng transaction (ADR-006), bảo toàn snapshot tiền của các booking cũ
+        return itemRepository.update(id, input, tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
 }
 

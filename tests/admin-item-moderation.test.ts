@@ -150,7 +150,7 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
   });
 
   it.each(["DEPOSIT_HELD", "APPROVED", "PICKED_UP", "RETURN_PENDING"] as const)(
-    "blocks suspending item with ERR-USR-020 when active %s booking exists",
+    "blocks suspending item with ERR-USR-024 when active %s booking exists (B1-B3)",
     async (status: BookingStatus) => {
       await withDepositBooking(async (tx, { bookingId, ownerId }) => {
         const admin = await getAdmin(tx);
@@ -167,7 +167,7 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
             { reason: "Ẩn tin đăng đang có lượt thuê dở dang" },
             { tx },
           ),
-        ).rejects.toMatchObject({ code: "ERR-USR-020", status: 409 });
+        ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
 
         expect(
           await tx.item.findUniqueOrThrow({
@@ -203,10 +203,10 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
     },
   );
 
-  it.each(["CANCELLED", "RETURNED", "CLOSED"] as const)(
-    "allows suspending item when booking is in non-active status %s",
+  it.each(["CANCELLED", "RETURNED", "CLOSED", "RESOLVED"] as const)(
+    "allows suspending item when booking is in non-blocking status %s (B4-B7)",
     async (status: BookingStatus) => {
-      await withDepositBooking(async (tx, { bookingId }) => {
+      await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
         const admin = await getAdmin(tx);
         const booking = await tx.booking.update({
           where: { id: bookingId },
@@ -214,10 +214,32 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
           select: { itemId: true },
         });
 
+        if (status === "RETURNED") {
+          await tx.depositLedger.create({
+            data: {
+              bookingId,
+              type: "DEPOSIT_HELD",
+              amountVnd: 1_000,
+              eventKey: `booking:${bookingId}:hold`,
+              reason: "Cọc chưa quyết toán",
+              createdById: renterId,
+            },
+          });
+          await tx.damageClaim.create({
+            data: {
+              bookingId,
+              openedById: ownerId,
+              status: "UNDER_REVIEW",
+              reason: "Khiếu nại đang xem xét không chặn đình chỉ tin",
+              amountRequestedVnd: 300,
+            },
+          });
+        }
+
         const suspended = await suspendItemListing(
           admin,
           booking.itemId,
-          { reason: "Ẩn tin sau khi các lượt thuê đã kết thúc" },
+          { reason: "Ẩn tin sau khi thiết bị đã trả hoặc lượt thuê kết thúc" },
           { tx },
         );
         expect(suspended.status).toBe("SUSPENDED");
@@ -391,14 +413,14 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
         ),
       ).rejects.toMatchObject({ code: "ERR-USR-004", status: 404 });
 
-      // Q9: Owner không thể tự bỏ ẩn tin bị Admin khóa
+      // Q9 (Bảng c C8): Owner không thể tự bỏ ẩn tin bị Admin đình chỉ -> 409 ERR-USR-024
       await expect(
         itemService.updateItem(
           tempItem.id,
           { status: "ACTIVE" },
           { user: { id: String(owner.id), role: "OWNER" } },
         ),
-      ).rejects.toMatchObject({ code: "ERR-USR-008", status: 403 });
+      ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
 
       await restoreItemListing(admin, tempItem.id, {
         reason: "Khôi phục hiển thị công khai sau khi hoàn tất kiểm tra",

@@ -50,6 +50,12 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       }
       return Promise.all(callback);
     });
+    vi.spyOn(itemRepository, "lockItemById").mockResolvedValue({
+      id: mockItem.id,
+      ownerId: mockItem.ownerId,
+      title: mockItem.title,
+      status: mockItem.status,
+    });
   });
 
   describe("AC-003-01: Xem danh sách tin của chính mình (BR-003-01)", () => {
@@ -132,10 +138,13 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
     });
   });
 
-  describe("AC-003-04 & AC-003-05: Tạm ẩn tin đăng và chặn khi có booking (BR-003-04)", () => {
-    it("AC-003-04: Tạm ẩn tin đăng (ACTIVE -> ARCHIVED) khi không có booking đang hoạt động", async () => {
+  describe("AC-003-04 & AC-003-05: Tạm ẩn tin đăng và chặn khi có booking (BR-003-04, Q9 Bảng c)", () => {
+    it("AC-003-04: Tạm ẩn tin đăng (ACTIVE -> ARCHIVED) khi không có booking đang chạy (kể cả đã RETURNED/CLOSED)", async () => {
       vi.spyOn(itemRepository, "findById").mockResolvedValue(mockItem);
-      vi.spyOn(itemRepository, "countActiveBookings").mockResolvedValue(0);
+      vi.spyOn(itemRepository, "listBookingsForItem").mockResolvedValue([
+        { id: 201, status: "RETURNED" },
+        { id: 202, status: "CLOSED" },
+      ]);
       vi.spyOn(itemRepository, "update").mockResolvedValue({
         ...mockItem,
         status: "ARCHIVED" as ItemStatus,
@@ -145,7 +154,7 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       const updated = await itemService.updateItem(10, { status: "ARCHIVED" }, ownerSession);
 
       expect(updated.status).toBe("ARCHIVED");
-      expect(itemRepository.countActiveBookings).toHaveBeenCalledWith(10);
+      expect(itemRepository.listBookingsForItem).toHaveBeenCalledWith(10, expect.anything());
       expect(itemRepository.update).toHaveBeenCalledWith(
         10,
         { status: "ARCHIVED" },
@@ -153,21 +162,25 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       );
     });
 
-    it("AC-003-05: Chặn tạm ẩn tin và ném mã lỗi ERR-USR-020 khi có booking CONFIRMED/APPROVED hoặc PICKED_UP", async () => {
-      vi.spyOn(itemRepository, "findById").mockResolvedValue(mockItem);
-      // Có 1 booking đang hoạt động (APPROVED hoặc PICKED_UP)
-      vi.spyOn(itemRepository, "countActiveBookings").mockResolvedValue(1);
+    it.each(["DEPOSIT_HELD", "APPROVED", "PICKED_UP", "RETURN_PENDING"] as const)(
+      "AC-003-05: Chặn tạm ẩn tin và ném mã lỗi ERR-USR-020 khi có booking %s",
+      async (status) => {
+        vi.spyOn(itemRepository, "findById").mockResolvedValue(mockItem);
+        vi.spyOn(itemRepository, "listBookingsForItem").mockResolvedValue([
+          { id: 301, status },
+        ]);
 
-      const ownerSession = mockSession("1", "OWNER");
+        const ownerSession = mockSession("1", "OWNER");
 
-      const err = await itemService
-        .updateItem(10, { status: "ARCHIVED" }, ownerSession)
-        .catch((e) => e);
+        const err = await itemService
+          .updateItem(10, { status: "ARCHIVED" }, ownerSession)
+          .catch((e) => e);
 
-      expect(err).toBeInstanceOf(AppError);
-      expect(err.code).toBe("ERR-USR-020");
-      expect(err.status).toBe(409);
-    });
+        expect(err).toBeInstanceOf(AppError);
+        expect(err.code).toBe("ERR-USR-020");
+        expect(err.status).toBe(409);
+      },
+    );
   });
 
   describe("AC-003-06: Mở lại tin đăng đã tạm ẩn (ARCHIVED -> ACTIVE)", () => {
@@ -209,21 +222,28 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
     });
   });
 
-  describe("AC-003-08: Ràng buộc tin bị Admin xử lý vi phạm (E-R9)", () => {
-    it("Owner bị từ chối sửa hoặc mở lại tin nếu tin đang ở trạng thái SUSPENDED bởi Admin", async () => {
-      const suspendedItem = { ...mockItem, status: "SUSPENDED" as ItemStatus };
-      vi.spyOn(itemRepository, "findById").mockResolvedValue(suspendedItem);
+  describe("AC-003-08: Ràng buộc tin bị Admin xử lý vi phạm (E-R9, Q9 Bảng c C8)", () => {
+    it.each([
+      { status: "ACTIVE" as ItemStatus },
+      { status: "ARCHIVED" as ItemStatus },
+      { title: "Cố tình sửa tiêu đề tin bị đình chỉ" },
+    ])(
+      "Owner bị từ chối sửa/mở lại/lưu trữ tin SUSPENDED với 409 ERR-USR-024: %j",
+      async (patchInput) => {
+        const suspendedItem = { ...mockItem, status: "SUSPENDED" as ItemStatus };
+        vi.spyOn(itemRepository, "findById").mockResolvedValue(suspendedItem);
 
-      const ownerSession = mockSession("1", "OWNER");
+        const ownerSession = mockSession("1", "OWNER");
 
-      const err = await itemService
-        .updateItem(10, { status: "ACTIVE" }, ownerSession)
-        .catch((e) => e);
+        const err = await itemService
+          .updateItem(10, patchInput, ownerSession)
+          .catch((e) => e);
 
-      expect(err).toBeInstanceOf(ForbiddenError);
-      expect(err.code).toBe("ERR-USR-008");
-      expect(err.status).toBe(403);
-    });
+        expect(err).toBeInstanceOf(AppError);
+        expect(err.code).toBe("ERR-USR-024");
+        expect(err.status).toBe(409);
+      },
+    );
   });
 
   describe("Validation Schema (updateItemSchema)", () => {

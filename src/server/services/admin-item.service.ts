@@ -12,10 +12,16 @@ import { prisma } from "../db/client";
 import { AppError } from "../errors";
 import {
   adminItemRepository,
-  type AdminItemListRecord,
+  type AdminItemBookingRecord,
+  type AdminItemRecord,
 } from "../repositories/admin-item.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
+import { runTransactionWithRetry } from "../utils/transaction";
 import { assertActiveAdmin, type AdminActor } from "./admin-user.service";
-import { isConcurrencyConflict } from "./booking.service";
+import {
+  assertItemCanBeSuspendedByAdmin,
+  filterBookingsBlockingAdminItemSuspend,
+} from "./moderation-policy.service";
 import { emitNotification } from "./notification.service";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -90,8 +96,41 @@ function mapLatestAuditsByItemId(
   return byItemId;
 }
 
+function mapBlockingBookingsByItemId(
+  bookings: readonly AdminItemBookingRecord[],
+): Map<number, AdminItemActiveBookingSummary[]> {
+  const blocking = filterBookingsBlockingAdminItemSuspend(bookings);
+  const byItemId = new Map<number, AdminItemActiveBookingSummary[]>();
+
+  for (const booking of blocking) {
+    let entries = byItemId.get(booking.itemId);
+    if (!entries) {
+      entries = [];
+      byItemId.set(booking.itemId, entries);
+    }
+    entries.push({
+      id: booking.id,
+      startDate: booking.startDate.toISOString().slice(0, 10),
+      endDate: booking.endDate.toISOString().slice(0, 10),
+      status: booking.status,
+      renterName: booking.renter.fullName,
+    });
+  }
+
+  for (const entries of byItemId.values()) {
+    entries.sort((a, b) => {
+      if (a.startDate !== b.startDate) {
+        return a.startDate.localeCompare(b.startDate);
+      }
+      return a.id - b.id;
+    });
+  }
+  return byItemId;
+}
+
 function formatAdminItemView(
-  record: AdminItemListRecord,
+  record: AdminItemRecord,
+  activeBookings: AdminItemActiveBookingSummary[],
   lastModeration: AdminItemModerationAudit | null,
 ): AdminItemView {
   return {
@@ -102,13 +141,7 @@ function formatAdminItemView(
     createdAt: record.createdAt.toISOString(),
     category: record.category,
     owner: record.owner,
-    activeBookings: record.bookings.map((booking) => ({
-      id: booking.id,
-      startDate: booking.startDate.toISOString().slice(0, 10),
-      endDate: booking.endDate.toISOString().slice(0, 10),
-      status: booking.status,
-      renterName: booking.renter.fullName,
-    })),
+    activeBookings,
     lastModeration,
   };
 }
@@ -117,19 +150,26 @@ async function loadFormattedItem(
   itemId: number,
   tx: DbClient,
 ): Promise<AdminItemView> {
-  const [itemRecord, audits] = await Promise.all([
-    adminItemRepository.findItemWithActiveBookingsById(itemId, tx),
+  const [itemRecord, bookings, audits] = await Promise.all([
+    adminItemRepository.findItemDetailById(itemId, tx),
+    adminItemRepository.listBookingsForItems([itemId], tx),
     adminItemRepository.listLatestItemModerationAudits([itemId], tx),
   ]);
   if (!itemRecord) {
     throw new AppError("ERR-SYS-001");
   }
+  const blockingByItemId = mapBlockingBookingsByItemId(bookings);
   const latestMap = mapLatestAuditsByItemId(audits);
-  return formatAdminItemView(itemRecord, latestMap.get(itemId) ?? null);
+  return formatAdminItemView(
+    itemRecord,
+    blockingByItemId.get(itemId) ?? [],
+    latestMap.get(itemId) ?? null,
+  );
 }
 
 /**
- * E3-F4-T2: Lấy danh sách tin đăng kèm lượt thuê đang diễn ra và vết kiểm toán gần nhất.
+ * E3-F4-T2 & E4-F2-T4: Lấy danh sách tin đăng kèm lượt thuê đang chặn đình chỉ (Q9)
+ * và vết kiểm toán gần nhất.
  */
 export async function listAdminItems(
   actor: AdminActor | null | undefined,
@@ -138,22 +178,30 @@ export async function listAdminItems(
   const db: DbClient = options?.tx ?? options?.db ?? prisma;
   await assertActiveAdmin(actor, db);
 
-  const items = await adminItemRepository.listItemsWithActiveBookings(db);
-  const audits = await adminItemRepository.listLatestItemModerationAudits(
-    items.map((item) => item.id),
-    db,
-  );
+  const items = await adminItemRepository.listItems(db);
+  const itemIds = items.map((item) => item.id);
+  const [bookings, audits] = await Promise.all([
+    adminItemRepository.listBookingsForItems(itemIds, db),
+    adminItemRepository.listLatestItemModerationAudits(itemIds, db),
+  ]);
+  const blockingByItemId = mapBlockingBookingsByItemId(bookings);
   const latestByItemId = mapLatestAuditsByItemId(audits);
 
   return items.map((item) =>
-    formatAdminItemView(item, latestByItemId.get(item.id) ?? null),
+    formatAdminItemView(
+      item,
+      blockingByItemId.get(item.id) ?? [],
+      latestByItemId.get(item.id) ?? null,
+    ),
   );
 }
 
 /**
- * E3-F4-T2 (AC-013-03, AC-013-07, BR-013-02/04/05, Q9, Q10):
- * Ẩn tin đăng vi phạm (ACTIVE -> SUSPENDED), chặn nếu còn booking đang chạy (ERR-USR-020),
- * ghi AuditLog bất biến và phát NTF-013 cho chủ thiết bị.
+ * E3-F4-T2 & E4-F2-T4 (AC-013-03, AC-013-07, BR-013-02/04/05, Q9, Q10):
+ * Đình chỉ tin đăng vi phạm (ACTIVE -> SUSPENDED) với khóa dòng theo thứ tự chuẩn
+ * (Item -> Booking), chặn ERR-USR-024 nếu còn booking đang chạy (DEPOSIT_HELD/APPROVED/PICKED_UP/RETURN_PENDING),
+ * cho phép khi chỉ còn RETURNED/CLOSED/RESOLVED/CANCELLED (Bảng T2 (b)),
+ * ghi đúng 1 AuditLog trong transaction và CHỈ phát NTF-013 SAU KHI transaction commit.
  */
 export async function suspendItemListing(
   actor: AdminActor | null | undefined,
@@ -161,7 +209,8 @@ export async function suspendItemListing(
   rawInput: unknown,
   options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
 ): Promise<AdminItemView> {
-  const rootDb: DbClient = options?.tx ?? options?.db ?? prisma;
+  const dbClient = options?.db ?? prisma;
+  const rootDb: DbClient = options?.tx ?? dbClient;
   const admin = await assertActiveAdmin(actor, rootDb);
   const itemId = parseAdminItemId(rawItemId);
   const reason = parseAdminModerationReason(rawInput);
@@ -169,7 +218,11 @@ export async function suspendItemListing(
   async function executeSuspend(
     tx: Prisma.TransactionClient,
   ): Promise<AdminItemView> {
-    const target = await adminItemRepository.findItemById(itemId, tx);
+    const [target] = await rowLockRepository.lockItems(
+      tx,
+      [itemId],
+      "NO_KEY_UPDATE",
+    );
     if (!target) {
       throw new AppError("ERR-USR-004");
     }
@@ -177,13 +230,12 @@ export async function suspendItemListing(
       throw new AppError("ERR-SYS-002");
     }
 
-    const activeBookings = await adminItemRepository.findActiveBookingsForItem(
-      target.id,
+    await rowLockRepository.lockBookingsForItem(tx, target.id, "SHARE");
+    const bookings = await adminItemRepository.listBookingsForItems(
+      [target.id],
       tx,
     );
-    if (activeBookings.length > 0) {
-      throw new AppError("ERR-USR-020");
-    }
+    assertItemCanBeSuspendedByAdmin(bookings);
 
     const updated = await adminItemRepository.updateItemStatus(tx, {
       itemId: target.id,
@@ -207,36 +259,29 @@ export async function suspendItemListing(
       },
     });
 
-    await emitNotification(tx, {
-      userId: target.ownerId,
-      code: "NTF-013",
-      itemId: target.id,
-    });
-
     return loadFormattedItem(target.id, tx);
   }
 
-  try {
-    if (options?.tx) {
-      return await executeSuspend(options.tx);
-    }
-    return await (options?.db ?? prisma).$transaction(executeSuspend, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
-  }
+  const suspendedView = options?.tx
+    ? await executeSuspend(options.tx)
+    : await runTransactionWithRetry(dbClient, executeSuspend, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
+
+  // Chỉ phát thông báo NTF-013 SAU KHI transaction đã commit thành công (hoặc bước đình chỉ trong tx ngoài hoàn tất).
+  await emitNotification(options?.tx ?? dbClient, {
+    userId: suspendedView.owner.id,
+    code: "NTF-013",
+    itemId: suspendedView.id,
+  });
+
+  return suspendedView;
 }
 
 /**
- * E3-F4-T2 (AC-013-04, BR-013-02/05, Q10):
- * Bỏ ẩn tin đăng đã bị Admin tạm ẩn (SUSPENDED -> ACTIVE), ghi AuditLog, không phát thông báo riêng.
+ * E3-F4-T2 & E4-F2-T4 (AC-013-04, BR-013-02/05, Q10):
+ * Khôi phục tin đăng đã bị Admin đình chỉ (SUSPENDED -> ACTIVE) với khóa dòng Item FOR NO KEY UPDATE,
+ * ghi đúng 1 AuditLog bất biến, không phát thông báo riêng.
  */
 export async function restoreItemListing(
   actor: AdminActor | null | undefined,
@@ -244,7 +289,8 @@ export async function restoreItemListing(
   rawInput: unknown,
   options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
 ): Promise<AdminItemView> {
-  const rootDb: DbClient = options?.tx ?? options?.db ?? prisma;
+  const dbClient = options?.db ?? prisma;
+  const rootDb: DbClient = options?.tx ?? dbClient;
   const admin = await assertActiveAdmin(actor, rootDb);
   const itemId = parseAdminItemId(rawItemId);
   const reason = parseAdminModerationReason(rawInput);
@@ -252,7 +298,11 @@ export async function restoreItemListing(
   async function executeRestore(
     tx: Prisma.TransactionClient,
   ): Promise<AdminItemView> {
-    const target = await adminItemRepository.findItemById(itemId, tx);
+    const [target] = await rowLockRepository.lockItems(
+      tx,
+      [itemId],
+      "NO_KEY_UPDATE",
+    );
     if (!target) {
       throw new AppError("ERR-USR-004");
     }
@@ -285,20 +335,10 @@ export async function restoreItemListing(
     return loadFormattedItem(target.id, tx);
   }
 
-  try {
-    if (options?.tx) {
-      return await executeRestore(options.tx);
-    }
-    return await (options?.db ?? prisma).$transaction(executeRestore, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
+  if (options?.tx) {
+    return executeRestore(options.tx);
   }
+  return runTransactionWithRetry(dbClient, executeRestore, {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+  });
 }
