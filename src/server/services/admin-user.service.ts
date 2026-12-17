@@ -13,10 +13,19 @@ import { prisma } from "../db/client";
 import { AppError } from "../errors";
 import {
   adminUserRepository,
-  type AdminUserListRecord,
+  type AdminUserBookingRecord,
+  type AdminUserRecord,
 } from "../repositories/admin-user.repository";
-import { isConcurrencyConflict } from "./booking.service";
-import { emitNotification } from "./notification.service";
+import { bookingRepository } from "../repositories/booking.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
+import { getClaimWindowHours } from "../utils/claim-window";
+import { runTransactionWithRetry } from "../utils/transaction";
+import {
+  executeProtectedUserLockInTx,
+  filterBookingsBlockingUserLock,
+  USER_LOCK_BOOKINGS_QUERY_FILTER,
+  type UserLockPolicyContext,
+} from "./moderation-policy.service";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -93,47 +102,59 @@ function mapLatestAuditsByUserId(
   return byUserId;
 }
 
+function mapBlockingBookingsByUserId(
+  bookings: readonly AdminUserBookingRecord[],
+  policyContext?: UserLockPolicyContext,
+): Map<number, AdminActiveBookingSummary[]> {
+  const blocking = filterBookingsBlockingUserLock(bookings, policyContext);
+  const perUser = new Map<number, Map<number, AdminActiveBookingSummary>>();
+
+  const addForUser = (
+    userId: number,
+    booking: AdminUserBookingRecord,
+    userRoleInBooking: "RENTER" | "OWNER",
+  ) => {
+    let entries = perUser.get(userId);
+    if (!entries) {
+      entries = new Map<number, AdminActiveBookingSummary>();
+      perUser.set(userId, entries);
+    }
+    if (!entries.has(booking.id)) {
+      entries.set(booking.id, {
+        id: booking.id,
+        itemId: booking.item.id,
+        itemTitle: booking.item.title,
+        startDate: booking.startDate.toISOString().slice(0, 10),
+        endDate: booking.endDate.toISOString().slice(0, 10),
+        status: booking.status,
+        userRoleInBooking,
+      });
+    }
+  };
+
+  for (const booking of blocking) {
+    addForUser(booking.renterId, booking, "RENTER");
+    addForUser(booking.item.ownerId, booking, "OWNER");
+  }
+
+  const result = new Map<number, AdminActiveBookingSummary[]>();
+  for (const [userId, entries] of perUser.entries()) {
+    const sorted = Array.from(entries.values()).sort((a, b) => {
+      if (a.startDate !== b.startDate) {
+        return a.startDate.localeCompare(b.startDate);
+      }
+      return a.id - b.id;
+    });
+    result.set(userId, sorted);
+  }
+  return result;
+}
+
 function formatAdminUserView(
-  record: AdminUserListRecord,
+  record: AdminUserRecord,
+  activeBookings: AdminActiveBookingSummary[],
   lastModeration: AdminUserModerationAudit | null,
 ): AdminUserView {
-  const bookingMap = new Map<number, AdminActiveBookingSummary>();
-
-  for (const booking of record.bookings) {
-    bookingMap.set(booking.id, {
-      id: booking.id,
-      itemId: booking.item.id,
-      itemTitle: booking.item.title,
-      startDate: booking.startDate.toISOString().slice(0, 10),
-      endDate: booking.endDate.toISOString().slice(0, 10),
-      status: booking.status,
-      userRoleInBooking: "RENTER",
-    });
-  }
-
-  for (const item of record.items) {
-    for (const booking of item.bookings) {
-      if (!bookingMap.has(booking.id)) {
-        bookingMap.set(booking.id, {
-          id: booking.id,
-          itemId: item.id,
-          itemTitle: item.title,
-          startDate: booking.startDate.toISOString().slice(0, 10),
-          endDate: booking.endDate.toISOString().slice(0, 10),
-          status: booking.status,
-          userRoleInBooking: "OWNER",
-        });
-      }
-    }
-  }
-
-  const activeBookings = Array.from(bookingMap.values()).sort((a, b) => {
-    if (a.startDate !== b.startDate) {
-      return a.startDate.localeCompare(b.startDate);
-    }
-    return a.id - b.id;
-  });
-
   return {
     id: record.id,
     email: record.email,
@@ -171,135 +192,127 @@ export async function assertActiveAdmin(
 async function loadFormattedUser(
   userId: number,
   tx: DbClient,
+  policyContext?: UserLockPolicyContext,
 ): Promise<AdminUserView> {
-  const [userRecord, audits] = await Promise.all([
-    adminUserRepository.findUserWithActiveBookingsById(userId, tx),
+  const [userRecord, bookings, audits, policy] = await Promise.all([
+    adminUserRepository.findUserById(userId, tx),
+    adminUserRepository.listBookingsForUsers(
+      [userId],
+      tx,
+      USER_LOCK_BOOKINGS_QUERY_FILTER,
+    ),
     adminUserRepository.listLatestUserModerationAudits([userId], tx),
+    policyContext?.claimWindowHours === undefined
+      ? bookingRepository.findPolicyValue(tx, "claim_window_hours")
+      : Promise.resolve(null),
   ]);
   if (!userRecord) {
     throw new AppError("ERR-SYS-001");
   }
+  const claimWindowHours =
+    policyContext?.claimWindowHours ?? getClaimWindowHours(policy?.value);
+  const blockingByUserId = mapBlockingBookingsByUserId(bookings, {
+    now: policyContext?.now ?? new Date(),
+    claimWindowHours,
+  });
   const latestMap = mapLatestAuditsByUserId(audits);
-  return formatAdminUserView(userRecord, latestMap.get(userId) ?? null);
+  return formatAdminUserView(
+    userRecord,
+    blockingByUserId.get(userId) ?? [],
+    latestMap.get(userId) ?? null,
+  );
 }
 
 /**
- * E3-F4-T1: Lấy danh sách tài khoản kèm các lượt thuê đang hoạt động và vết kiểm toán gần nhất.
+ * E3-F4-T1 & E4-F2-T4: Lấy danh sách tài khoản kèm các lượt thuê đang chặn khóa (Q9)
+ * và vết kiểm toán gần nhất.
  */
 export async function listAdminUsers(
   actor: AdminActor | null | undefined,
-  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
+  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient; now?: Date },
 ): Promise<AdminUserView[]> {
   const db: DbClient = options?.tx ?? options?.db ?? prisma;
   await assertActiveAdmin(actor, db);
 
-  const users = await adminUserRepository.listUsersWithActiveBookings(db);
-  const audits = await adminUserRepository.listLatestUserModerationAudits(
-    users.map((u) => u.id),
-    db,
-  );
+  const users = await adminUserRepository.listUsers(db);
+  const userIds = users.map((user) => user.id);
+  const [bookings, audits, policy] = await Promise.all([
+    adminUserRepository.listBookingsForUsers(
+      userIds,
+      db,
+      USER_LOCK_BOOKINGS_QUERY_FILTER,
+    ),
+    adminUserRepository.listLatestUserModerationAudits(userIds, db),
+    bookingRepository.findPolicyValue(db, "claim_window_hours"),
+  ]);
+  const blockingByUserId = mapBlockingBookingsByUserId(bookings, {
+    now: options?.now ?? new Date(),
+    claimWindowHours: getClaimWindowHours(policy?.value),
+  });
   const latestByUserId = mapLatestAuditsByUserId(audits);
 
   return users.map((user) =>
-    formatAdminUserView(user, latestByUserId.get(user.id) ?? null),
+    formatAdminUserView(
+      user,
+      blockingByUserId.get(user.id) ?? [],
+      latestByUserId.get(user.id) ?? null,
+    ),
   );
 }
 
 /**
- * E3-F4-T1 (AC-013-01, AC-013-06, Q9, Q10):
- * Khóa tài khoản vi phạm (ACTIVE -> LOCKED), chặn nếu còn booking đang chạy (ERR-USR-024),
- * ghi AuditLog bất biến và phát NTF-012 cho người bị khóa.
+ * E3-F4-T1 & E4-F2-T4 (AC-013-01, AC-013-06, Q9, Q10):
+ * Khóa tài khoản vi phạm (ACTIVE -> LOCKED) với khóa dòng theo thứ tự chuẩn
+ * (User -> Item -> Booking -> DamageClaim), chặn ERR-USR-024 nếu còn lượt thuê
+ * đang diễn ra hoặc RETURNED trong hạn claim_window_hours còn cọc HOLD / còn khiếu nại OPEN|UNDER_REVIEW,
+ * ghi đúng 1 AuditLog và thông báo NTF-012 nguyên tử trong cùng transaction.
  */
 export async function lockUserAccount(
   actor: AdminActor | null | undefined,
   rawUserId: unknown,
   rawInput: unknown,
-  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
+  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient; now?: Date },
 ): Promise<AdminUserView> {
-  const rootDb: DbClient = options?.tx ?? options?.db ?? prisma;
+  const dbClient = options?.db ?? prisma;
+  const rootDb: DbClient = options?.tx ?? dbClient;
   const admin = await assertActiveAdmin(actor, rootDb);
   const targetUserId = parseAdminUserId(rawUserId);
   const reason = parseAdminModerationReason(rawInput);
+  const now = options?.now ?? new Date();
 
-  async function executeLock(tx: Prisma.TransactionClient): Promise<AdminUserView> {
-    const target = await adminUserRepository.findUserById(targetUserId, tx);
-    if (!target) {
-      throw new AppError("ERR-USR-004");
-    }
-    if (target.id === admin.id || target.role === "ADMIN") {
-      throw new AppError("ERR-USR-008");
-    }
-    if (!target.isActive) {
-      throw new AppError("ERR-SYS-002");
-    }
-
-    const activeBookings = await adminUserRepository.findActiveBookingsForUser(
-      target.id,
-      tx,
-    );
-    if (activeBookings.length > 0) {
-      throw new AppError("ERR-USR-024");
-    }
-
-    const updated = await adminUserRepository.updateUserActiveState(tx, {
-      userId: target.id,
-      fromIsActive: true,
-      toIsActive: false,
-    });
-    if (updated.count !== 1) {
-      throw new AppError("ERR-SYS-002");
-    }
-
-    await adminUserRepository.createAuditLog(tx, {
+  async function executeLock(
+    tx: Prisma.TransactionClient,
+  ): Promise<AdminUserView> {
+    const { target, claimWindowHours } = await executeProtectedUserLockInTx(tx, {
+      targetUserId,
       actorId: admin.id,
-      action: "user.lock",
-      entityId: String(target.id),
-      detail: {
-        reason,
-        previousStatus: "ACTIVE",
-        nextStatus: "LOCKED",
-        targetEmail: target.email,
-        targetRole: target.role,
-      },
+      reason,
+      now,
     });
-
-    await emitNotification(tx, {
-      userId: target.id,
-      code: "NTF-012",
-    });
-
-    return loadFormattedUser(target.id, tx);
+    return loadFormattedUser(target.id, tx, { now, claimWindowHours });
   }
 
-  try {
-    if (options?.tx) {
-      return await executeLock(options.tx);
-    }
-    return await (options?.db ?? prisma).$transaction(executeLock, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
+  if (options?.tx) {
+    return executeLock(options.tx);
   }
+  return runTransactionWithRetry(dbClient, executeLock, {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+  });
 }
 
 /**
- * E3-F4-T1 (AC-013-02, BR-013-05, Q10):
- * Mở khóa tài khoản (LOCKED -> ACTIVE), ghi AuditLog bất biến, không phát thông báo riêng.
+ * E3-F4-T1 & E4-F2-T4 (AC-013-02, BR-013-05, Q10):
+ * Mở khóa tài khoản (LOCKED -> ACTIVE) với khóa dòng User FOR NO KEY UPDATE,
+ * ghi đúng 1 AuditLog bất biến, không phát thông báo riêng.
  */
 export async function unlockUserAccount(
   actor: AdminActor | null | undefined,
   rawUserId: unknown,
   rawInput: unknown,
-  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
+  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient; now?: Date },
 ): Promise<AdminUserView> {
-  const rootDb: DbClient = options?.tx ?? options?.db ?? prisma;
+  const dbClient = options?.db ?? prisma;
+  const rootDb: DbClient = options?.tx ?? dbClient;
   const admin = await assertActiveAdmin(actor, rootDb);
   const targetUserId = parseAdminUserId(rawUserId);
   const reason = parseAdminModerationReason(rawInput);
@@ -307,7 +320,11 @@ export async function unlockUserAccount(
   async function executeUnlock(
     tx: Prisma.TransactionClient,
   ): Promise<AdminUserView> {
-    const target = await adminUserRepository.findUserById(targetUserId, tx);
+    const [target] = await rowLockRepository.lockUsers(
+      tx,
+      [targetUserId],
+      "NO_KEY_UPDATE",
+    );
     if (!target) {
       throw new AppError("ERR-USR-004");
     }
@@ -340,23 +357,13 @@ export async function unlockUserAccount(
       },
     });
 
-    return loadFormattedUser(target.id, tx);
+    return loadFormattedUser(target.id, tx, { now: options?.now });
   }
 
-  try {
-    if (options?.tx) {
-      return await executeUnlock(options.tx);
-    }
-    return await (options?.db ?? prisma).$transaction(executeUnlock, {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    });
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
+  if (options?.tx) {
+    return executeUnlock(options.tx);
   }
+  return runTransactionWithRetry(dbClient, executeUnlock, {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+  });
 }
