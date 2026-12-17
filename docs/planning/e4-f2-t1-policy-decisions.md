@@ -385,10 +385,10 @@ Hành động liên quan chính sách: `booking.create`, `booking.approve`, `boo
 | Vai trò | Người | Trạng thái | Ngày duyệt | Ghi chú |
 | --- | --- | --- | --- | --- |
 | Phụ trách chính (P3) | **Quốc Anh** | ☐ **Chờ duyệt** | — | Duyệt toàn bộ §3–§6 |
-| Người phụ trách cơ sở dữ liệu (DB Owner) | [TÊN DB OWNER] | ☐ **Chờ duyệt** | — | §6 (ADR-010), §7, §8.2 |
+| Người phụ trách cơ sở dữ liệu (DB Owner) | Chờ nhóm xác nhận DB Owner | ☐ **Chờ duyệt** | — | §6 (ADR-010), §7, §8.2 |
 | Nhóm chịu ảnh hưởng | Các nhóm ở §8.1 | ☐ **Chờ duyệt** | — | Xác nhận không xung đột kế hoạch task |
 | Kiểm tra chéo P2 | **Hoàng / Bảo** | ☐ **Chờ duyệt** | — | Đối chiếu số liệu ví dụ và biên 48h |
-
+S
 Đối chiếu điều kiện nghiệm thu #277:
 
 | Điều kiện | Nơi đáp ứng |
