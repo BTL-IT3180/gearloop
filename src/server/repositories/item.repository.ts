@@ -178,7 +178,7 @@ export class ItemRepository {
       "NO_KEY_UPDATE",
     );
     return locked;
-  },
+  }
 
   async listBookingsForItem(
     itemId: number,
