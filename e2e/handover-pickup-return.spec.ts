@@ -207,6 +207,7 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
   } finally {
     if (bookingId !== undefined) {
       await prisma.notification.deleteMany({ where: { bookingId } });
+      await prisma.conditionPhotoUpload.deleteMany({ where: { bookingId } });
       const reports = await prisma.conditionReport.findMany({
         where: { bookingId },
         select: { id: true },
