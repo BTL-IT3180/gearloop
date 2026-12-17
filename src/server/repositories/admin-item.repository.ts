@@ -1,10 +1,14 @@
-import type { ItemStatus, Prisma, PrismaClient } from "@prisma/client";
+import type {
+  BookingStatus,
+  ItemStatus,
+  Prisma,
+  PrismaClient,
+} from "@prisma/client";
 import { prisma } from "../db/client";
-import { ACTIVE_BOOKING_STATUSES } from "./admin-user.repository";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
-const itemListSelect = {
+const itemDetailSelect = {
   id: true,
   title: true,
   status: true,
@@ -24,37 +28,39 @@ const itemListSelect = {
       isActive: true,
     },
   },
-  bookings: {
-    where: {
-      status: { in: [...ACTIVE_BOOKING_STATUSES] },
-    },
-    orderBy: [{ startDate: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      status: true,
-      startDate: true,
-      endDate: true,
-      renter: {
-        select: {
-          id: true,
-          fullName: true,
-        },
-      },
-    },
-  },
 } satisfies Prisma.ItemSelect;
 
-export type AdminItemListRecord = Prisma.ItemGetPayload<{
-  select: typeof itemListSelect;
+const itemBookingRecordSelect = {
+  id: true,
+  itemId: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+  renter: {
+    select: {
+      id: true,
+      fullName: true,
+    },
+  },
+} satisfies Prisma.BookingSelect;
+
+export type AdminItemRecord = Prisma.ItemGetPayload<{
+  select: typeof itemDetailSelect;
 }>;
 
+export type AdminItemBookingRecord = Prisma.BookingGetPayload<{
+  select: typeof itemBookingRecordSelect;
+}>;
+
+export type ItemBookingsQueryFilter = {
+  statuses?: readonly BookingStatus[];
+};
+
 export const adminItemRepository = {
-  async listItemsWithActiveBookings(
-    db: DbClient = prisma,
-  ): Promise<AdminItemListRecord[]> {
+  async listItems(db: DbClient = prisma): Promise<AdminItemRecord[]> {
     return db.item.findMany({
       orderBy: [{ status: "asc" }, { id: "asc" }],
-      select: itemListSelect,
+      select: itemDetailSelect,
     });
   },
 
@@ -70,26 +76,33 @@ export const adminItemRepository = {
     });
   },
 
-  async findItemWithActiveBookingsById(id: number, db: DbClient = prisma) {
+  async findItemDetailById(
+    id: number,
+    db: DbClient = prisma,
+  ): Promise<AdminItemRecord | null> {
     return db.item.findUnique({
       where: { id },
-      select: itemListSelect,
+      select: itemDetailSelect,
     });
   },
 
-  async findActiveBookingsForItem(itemId: number, db: DbClient = prisma) {
+  async listBookingsForItems(
+    itemIds: readonly number[],
+    db: DbClient = prisma,
+    filter?: ItemBookingsQueryFilter,
+  ): Promise<AdminItemBookingRecord[]> {
+    if (itemIds.length === 0) {
+      return [];
+    }
     return db.booking.findMany({
       where: {
-        itemId,
-        status: { in: [...ACTIVE_BOOKING_STATUSES] },
+        itemId: { in: [...itemIds] },
+        ...(filter?.statuses && filter.statuses.length > 0
+          ? { status: { in: [...filter.statuses] } }
+          : {}),
       },
       orderBy: [{ startDate: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        status: true,
-        startDate: true,
-        endDate: true,
-      },
+      select: itemBookingRecordSelect,
     });
   },
 
