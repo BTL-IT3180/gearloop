@@ -96,11 +96,27 @@ describe("condition-report pure validation", () => {
       }),
     ).toThrow();
 
-    expect(() =>
+    // E4-F3-T1 (#281): PNG đổi tên thành JPG vẫn nhận theo chữ ký nhị phân thật
+    expect(
       validateConditionPhotoFile({
         size: PNG_BYTES.length,
         type: "image/jpeg",
         bytes: PNG_BYTES,
+        capturedAt: VALID_CAPTURE,
+        now: NOW,
+      }),
+    ).toEqual({
+      format: "png",
+      mimeType: "image/png",
+      capturedAt: VALID_CAPTURE,
+    });
+
+    // Tệp giả chữ ký nhị phân bị từ chối
+    expect(() =>
+      validateConditionPhotoFile({
+        size: 4,
+        type: "image/jpeg",
+        bytes: new Uint8Array([0x47, 0x49, 0x46, 0x38]),
         capturedAt: VALID_CAPTURE,
         now: NOW,
       }),

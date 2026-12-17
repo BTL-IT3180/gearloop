@@ -16,6 +16,13 @@ const MAX_PHOTO_URL_LENGTH = 2000;
 const ISO_DATETIME_REGEX =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?$/i;
 const SAFE_RELATIVE_PHOTO_REGEX = /^\/(?![\\/])[^\\]*$/;
+const CONDITION_PHOTO_URL_REGEX =
+  /^\/api\/uploads\/condition-photos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png))$/;
+
+export function extractConditionPhotoFilename(photoUrl: string): string | null {
+  const match = CONDITION_PHOTO_URL_REGEX.exec(photoUrl.trim());
+  return match ? match[1] : null;
+}
 
 export type ConditionPhotoMimeType =
   (typeof ALLOWED_CONDITION_PHOTO_MIME_TYPES)[number];
@@ -143,20 +150,22 @@ export function validateConditionPhotoFile(input: {
 
   const normalizedType = input.type.trim().toLowerCase();
   if (
+    normalizedType !== "" &&
+    normalizedType !== "application/octet-stream" &&
     normalizedType !== "image/jpeg" &&
     normalizedType !== "image/png"
   ) {
     throw new AppError("ERR-USR-005", ["Ảnh đúng định dạng JPG hoặc PNG"], 400);
   }
 
+  // Tin chữ ký nhị phân thật (magic bytes): PNG đổi tên thành JPG vẫn nhận dạng PNG, tệp giả chữ ký bị từ chối.
   const detected = detectConditionPhotoFormat(input.bytes);
-  if (
-    !detected ||
-    (normalizedType === "image/jpeg" && detected !== "jpg") ||
-    (normalizedType === "image/png" && detected !== "png")
-  ) {
+  if (!detected) {
     throw new AppError("ERR-USR-005", ["Ảnh đúng định dạng JPG hoặc PNG"], 400);
   }
+
+  const resolvedMimeType: ConditionPhotoMimeType =
+    detected === "jpg" ? "image/jpeg" : "image/png";
 
   const capturedAtError = getCapturedAtError(input.capturedAt, input.now);
   if (capturedAtError) {
@@ -171,7 +180,7 @@ export function validateConditionPhotoFile(input: {
 
   return {
     format: detected,
-    mimeType: normalizedType,
+    mimeType: resolvedMimeType,
     capturedAt: new Date((input.capturedAt as string).trim()).toISOString(),
   };
 }

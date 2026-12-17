@@ -22,6 +22,7 @@ import {
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { isConcurrencyConflict, type BookingActor } from "./booking.service";
 import { emitNotification } from "./notification.service";
+import { attachConditionPhotosToReport } from "./upload.service";
 
 export type ChecklistTemplateItemView = {
   id: number;
@@ -360,6 +361,15 @@ export async function confirmBookingPickup(
             entries: parsed.entries,
           });
 
+        await attachConditionPhotosToReport(tx, {
+          actorId: renter.id,
+          bookingId: booking.id,
+          phase: "PICKUP",
+          reportId: createdReport.id,
+          photoUrls: parsed.entries.map((entry) => entry.photoUrl),
+          now: options?.now ?? new Date(),
+        });
+
         await bookingRepository.createAuditLog(tx, {
           actorId: renter.id,
           action: "booking.pickup",
@@ -476,6 +486,15 @@ export async function confirmBookingReturn(
             note: parsed.note,
             entries: parsed.entries,
           });
+
+        await attachConditionPhotosToReport(tx, {
+          actorId: owner.id,
+          bookingId: booking.id,
+          phase: "RETURN",
+          reportId: createdReport.id,
+          photoUrls: parsed.entries.map((entry) => entry.photoUrl),
+          now: options?.now ?? new Date(),
+        });
 
         const [detail, policy] = await Promise.all([
           conditionReportRepository.findBookingForHandover(tx, booking.id),

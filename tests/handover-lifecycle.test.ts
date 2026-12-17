@@ -91,7 +91,7 @@ function buildValidEntries(overrides?: {
     photoUrl:
       index === 0
         ? overrides?.firstPhotoUrl === undefined
-          ? "/api/uploads/condition-photos/11111111-1111-1111-1111-111111111111.jpg"
+          ? "https://cdn.gearloop.local/handover-pickup-default.jpg"
           : (overrides.firstPhotoUrl ?? undefined)
         : undefined,
   }));
@@ -288,7 +288,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
         note: "Nhận lại máy đầy đủ phụ kiện",
         entries: buildValidEntries({
           firstPhotoUrl:
-            "/api/uploads/condition-photos/22222222-2222-2222-2222-222222222222.png",
+            "https://cdn.gearloop.local/handover-return-default.png",
         }),
       },
       { db, now: CAPTURE_TIME },
@@ -539,7 +539,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
           firstState: "NOT_OK",
           firstNote: "Có vết xước nhỏ ở góc trái khi nhận",
           firstPhotoUrl:
-            "/api/uploads/condition-photos/33333333-3333-3333-3333-333333333333.jpg",
+            "https://cdn.gearloop.local/handover-pickup-notok.jpg",
         }),
       },
       { db, now: CAPTURE_TIME },
@@ -554,7 +554,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
           firstState: "NOT_OK",
           firstNote: "Nứt mặt kính bảo vệ cảm biến khi trả",
           firstPhotoUrl:
-            "/api/uploads/condition-photos/44444444-4444-4444-4444-444444444444.png",
+            "https://cdn.gearloop.local/handover-return-notok.png",
         }),
       },
       { db, now: CAPTURE_TIME },

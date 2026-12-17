@@ -229,6 +229,8 @@ export function ConditionReportForm({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("bookingId", String(bookingId));
+      formData.append("phase", phase);
       formData.append("capturedAt", isoTimestamp);
 
       const response = await fetch("/api/uploads/condition-photos", {
