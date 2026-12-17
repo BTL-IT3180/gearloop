@@ -200,6 +200,27 @@ export const bookingRepository = {
     return result.count;
   },
 
+  async findCalendarDaysInRange(
+    tx: Prisma.TransactionClient,
+    params: {
+      itemId: number;
+      startDate: Date;
+      endDate: Date;
+    },
+  ) {
+    return tx.calendarDay.findMany({
+      where: {
+        itemId: params.itemId,
+        date: { gte: params.startDate, lte: params.endDate },
+      },
+      select: {
+        date: true,
+        kind: true,
+        bookingId: true,
+      },
+    });
+  },
+
   async countReservedCalendarDays(
     tx: Prisma.TransactionClient,
     params: { itemId: number; bookingId: number },

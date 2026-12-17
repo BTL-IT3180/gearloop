@@ -228,7 +228,11 @@ export async function createBookingRequest(
           depositCapPercent,
         });
         if (!pricing) {
-          throw new AppError("ERR-USR-004");
+          throw new AppError(
+            "ERR-USR-005",
+            ["Thời lượng thuê phù hợp bậc giá của thiết bị"],
+            400,
+          );
         }
 
         const voucher = await bookingRepository.findNextAvailableVoucher(
@@ -252,6 +256,27 @@ export async function createBookingRequest(
           appliedVoucherId: voucherDiscountVnd > 0 ? voucher?.id ?? null : null,
         });
 
+        const reservedCount = await bookingRepository.reserveFreeCalendarDays(tx, {
+          itemId: item.id,
+          bookingId: created.id,
+          startDate: startDateObj,
+          endDate: endDateObj,
+        });
+        if (reservedCount !== days) {
+          const rangeDays = await bookingRepository.findCalendarDaysInRange(tx, {
+            itemId: item.id,
+            startDate: startDateObj,
+            endDate: endDateObj,
+          });
+          const hasBookedConflict = rangeDays.some(
+            (day) => day.kind === "BOOKED" && day.bookingId !== created.id,
+          );
+          if (hasBookedConflict) {
+            throw new AppError("ERR-USR-001");
+          }
+          throw new AppError("ERR-USR-005", ["Khung ngày đã mở cho thuê"], 400);
+        }
+
         if (voucher && voucherDiscountVnd > 0) {
           const redeemed = await bookingRepository.redeemVoucher(tx, {
             voucherId: voucher.id,
@@ -261,16 +286,6 @@ export async function createBookingRequest(
           if (redeemed !== 1) {
             throw new AppError("ERR-SYS-002");
           }
-        }
-
-        const reservedCount = await bookingRepository.reserveFreeCalendarDays(tx, {
-          itemId: item.id,
-          bookingId: created.id,
-          startDate: startDateObj,
-          endDate: endDateObj,
-        });
-        if (reservedCount !== days) {
-          throw new AppError("ERR-USR-001");
         }
 
         if (pricing.depositVnd > 0) {

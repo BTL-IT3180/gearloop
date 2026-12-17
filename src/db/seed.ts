@@ -170,7 +170,7 @@ async function seed(tx: Prisma.TransactionClient) {
       tiers: [
         { minDays: 1, maxDays: 2, price: 250_000 },
         { minDays: 3, maxDays: 6, price: 200_000 },
-        { minDays: 7, maxDays: 30, price: 150_000 },
+        { minDays: 7, maxDays: null, price: 150_000 },
       ],
       photos: [
         "https://picsum.photos/seed/gearloop-sony-1/800/600",
@@ -186,7 +186,7 @@ async function seed(tx: Prisma.TransactionClient) {
       depositPercent: 35,
       tiers: [
         { minDays: 1, maxDays: 2, price: 180_000 },
-        { minDays: 3, maxDays: 6, price: 150_000 },
+        { minDays: 3, maxDays: null, price: 150_000 },
       ],
       photos: ["https://picsum.photos/seed/gearloop-dji-1/800/600"],
     },
@@ -199,7 +199,7 @@ async function seed(tx: Prisma.TransactionClient) {
       depositPercent: 30,
       tiers: [
         { minDays: 1, maxDays: 2, price: 120_000 },
-        { minDays: 3, maxDays: 6, price: 90_000 },
+        { minDays: 3, maxDays: null, price: 90_000 },
       ],
       photos: ["https://picsum.photos/seed/gearloop-tent-1/800/600"],
     },
@@ -210,7 +210,10 @@ async function seed(tx: Prisma.TransactionClient) {
       description: "Bếp ga cắm trại 2 đầu, kèm 2 bình gas rỗng.",
       replacement: 1_200_000,
       depositPercent: 30,
-      tiers: [{ minDays: 1, maxDays: 3, price: 70_000 }],
+      tiers: [
+        { minDays: 1, maxDays: 3, price: 70_000 },
+        { minDays: 4, maxDays: null, price: 60_000 },
+      ],
       photos: ["https://picsum.photos/seed/gearloop-stove-1/800/600"],
     },
   ];
