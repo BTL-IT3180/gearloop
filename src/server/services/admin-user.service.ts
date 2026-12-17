@@ -16,13 +16,16 @@ import {
   type AdminUserBookingRecord,
   type AdminUserRecord,
 } from "../repositories/admin-user.repository";
+import { bookingRepository } from "../repositories/booking.repository";
 import { rowLockRepository } from "../repositories/row-lock.repository";
+import { getClaimWindowHours } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
 import {
   executeProtectedUserLockInTx,
   filterBookingsBlockingUserLock,
+  USER_LOCK_BOOKINGS_QUERY_FILTER,
+  type UserLockPolicyContext,
 } from "./moderation-policy.service";
-import { emitNotification } from "./notification.service";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -101,8 +104,9 @@ function mapLatestAuditsByUserId(
 
 function mapBlockingBookingsByUserId(
   bookings: readonly AdminUserBookingRecord[],
+  policyContext?: UserLockPolicyContext,
 ): Map<number, AdminActiveBookingSummary[]> {
-  const blocking = filterBookingsBlockingUserLock(bookings);
+  const blocking = filterBookingsBlockingUserLock(bookings, policyContext);
   const perUser = new Map<number, Map<number, AdminActiveBookingSummary>>();
 
   const addForUser = (
@@ -188,16 +192,29 @@ export async function assertActiveAdmin(
 async function loadFormattedUser(
   userId: number,
   tx: DbClient,
+  policyContext?: UserLockPolicyContext,
 ): Promise<AdminUserView> {
-  const [userRecord, bookings, audits] = await Promise.all([
+  const [userRecord, bookings, audits, policy] = await Promise.all([
     adminUserRepository.findUserById(userId, tx),
-    adminUserRepository.listBookingsForUsers([userId], tx),
+    adminUserRepository.listBookingsForUsers(
+      [userId],
+      tx,
+      USER_LOCK_BOOKINGS_QUERY_FILTER,
+    ),
     adminUserRepository.listLatestUserModerationAudits([userId], tx),
+    policyContext?.claimWindowHours === undefined
+      ? bookingRepository.findPolicyValue(tx, "claim_window_hours")
+      : Promise.resolve(null),
   ]);
   if (!userRecord) {
     throw new AppError("ERR-SYS-001");
   }
-  const blockingByUserId = mapBlockingBookingsByUserId(bookings);
+  const claimWindowHours =
+    policyContext?.claimWindowHours ?? getClaimWindowHours(policy?.value);
+  const blockingByUserId = mapBlockingBookingsByUserId(bookings, {
+    now: policyContext?.now ?? new Date(),
+    claimWindowHours,
+  });
   const latestMap = mapLatestAuditsByUserId(audits);
   return formatAdminUserView(
     userRecord,
@@ -212,18 +229,26 @@ async function loadFormattedUser(
  */
 export async function listAdminUsers(
   actor: AdminActor | null | undefined,
-  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
+  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient; now?: Date },
 ): Promise<AdminUserView[]> {
   const db: DbClient = options?.tx ?? options?.db ?? prisma;
   await assertActiveAdmin(actor, db);
 
   const users = await adminUserRepository.listUsers(db);
   const userIds = users.map((user) => user.id);
-  const [bookings, audits] = await Promise.all([
-    adminUserRepository.listBookingsForUsers(userIds, db),
+  const [bookings, audits, policy] = await Promise.all([
+    adminUserRepository.listBookingsForUsers(
+      userIds,
+      db,
+      USER_LOCK_BOOKINGS_QUERY_FILTER,
+    ),
     adminUserRepository.listLatestUserModerationAudits(userIds, db),
+    bookingRepository.findPolicyValue(db, "claim_window_hours"),
   ]);
-  const blockingByUserId = mapBlockingBookingsByUserId(bookings);
+  const blockingByUserId = mapBlockingBookingsByUserId(bookings, {
+    now: options?.now ?? new Date(),
+    claimWindowHours: getClaimWindowHours(policy?.value),
+  });
   const latestByUserId = mapLatestAuditsByUserId(audits);
 
   return users.map((user) =>
@@ -239,45 +264,40 @@ export async function listAdminUsers(
  * E3-F4-T1 & E4-F2-T4 (AC-013-01, AC-013-06, Q9, Q10):
  * Khóa tài khoản vi phạm (ACTIVE -> LOCKED) với khóa dòng theo thứ tự chuẩn
  * (User -> Item -> Booking -> DamageClaim), chặn ERR-USR-024 nếu còn lượt thuê
- * đang diễn ra hoặc RETURNED chưa quyết toán cọc / còn khiếu nại OPEN|UNDER_REVIEW,
- * ghi đúng 1 AuditLog trong transaction và CHỈ phát NTF-012 SAU KHI transaction commit.
+ * đang diễn ra hoặc RETURNED trong hạn claim_window_hours còn cọc HOLD / còn khiếu nại OPEN|UNDER_REVIEW,
+ * ghi đúng 1 AuditLog và thông báo NTF-012 nguyên tử trong cùng transaction.
  */
 export async function lockUserAccount(
   actor: AdminActor | null | undefined,
   rawUserId: unknown,
   rawInput: unknown,
-  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
+  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient; now?: Date },
 ): Promise<AdminUserView> {
   const dbClient = options?.db ?? prisma;
   const rootDb: DbClient = options?.tx ?? dbClient;
   const admin = await assertActiveAdmin(actor, rootDb);
   const targetUserId = parseAdminUserId(rawUserId);
   const reason = parseAdminModerationReason(rawInput);
+  const now = options?.now ?? new Date();
 
   async function executeLock(
     tx: Prisma.TransactionClient,
   ): Promise<AdminUserView> {
-    const target = await executeProtectedUserLockInTx(tx, {
+    const { target, claimWindowHours } = await executeProtectedUserLockInTx(tx, {
       targetUserId,
       actorId: admin.id,
       reason,
+      now,
     });
-    return loadFormattedUser(target.id, tx);
+    return loadFormattedUser(target.id, tx, { now, claimWindowHours });
   }
 
-  const lockedView = options?.tx
-    ? await executeLock(options.tx)
-    : await runTransactionWithRetry(dbClient, executeLock, {
-        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-      });
-
-  // Chỉ phát thông báo NTF-012 SAU KHI transaction đã commit thành công (hoặc bước khóa trong tx ngoài hoàn tất).
-  await emitNotification(options?.tx ?? dbClient, {
-    userId: lockedView.id,
-    code: "NTF-012",
+  if (options?.tx) {
+    return executeLock(options.tx);
+  }
+  return runTransactionWithRetry(dbClient, executeLock, {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
   });
-
-  return lockedView;
 }
 
 /**
@@ -289,7 +309,7 @@ export async function unlockUserAccount(
   actor: AdminActor | null | undefined,
   rawUserId: unknown,
   rawInput: unknown,
-  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient },
+  options?: { db?: PrismaClient; tx?: Prisma.TransactionClient; now?: Date },
 ): Promise<AdminUserView> {
   const dbClient = options?.db ?? prisma;
   const rootDb: DbClient = options?.tx ?? dbClient;
@@ -337,7 +357,7 @@ export async function unlockUserAccount(
       },
     });
 
-    return loadFormattedUser(target.id, tx);
+    return loadFormattedUser(target.id, tx, { now: options?.now });
   }
 
   if (options?.tx) {

@@ -228,7 +228,7 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       { status: "ARCHIVED" },
       { title: "Cố tình sửa tiêu đề tin bị đình chỉ" },
     ])(
-      "Owner bị từ chối sửa/mở lại/lưu trữ tin SUSPENDED với 409 ERR-USR-024: %j",
+      "Owner bị từ chối sửa/mở lại/lưu trữ tin SUSPENDED với 403 ERR-USR-008: %j",
       async (patchInput) => {
         const suspendedItem = { ...mockItem, status: "SUSPENDED" as ItemStatus };
         vi.spyOn(itemRepository, "findById").mockResolvedValue(suspendedItem);
@@ -239,9 +239,9 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
           .updateItem(10, patchInput, ownerSession)
           .catch((e) => e);
 
-        expect(err).toBeInstanceOf(AppError);
-        expect(err.code).toBe("ERR-USR-024");
-        expect(err.status).toBe(409);
+        expect(err).toBeInstanceOf(ForbiddenError);
+        expect(err.code).toBe("ERR-USR-008");
+        expect(err.status).toBe(403);
       },
     );
   });

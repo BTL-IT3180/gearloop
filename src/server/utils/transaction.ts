@@ -1,12 +1,17 @@
-import { Prisma, type PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { AppError } from "../errors";
 
 export const DEFAULT_CONCURRENCY_MAX_RETRIES = 2;
+export const DEFAULT_TRANSACTION_MAX_WAIT_MS = 5_000;
+export const DEFAULT_TRANSACTION_TIMEOUT_MS = 10_000;
 const DEFAULT_BASE_DELAY_MS = 15;
 
 /**
- * Nhận diện lỗi xung đột tương tranh PostgreSQL/Prisma
- * (serialization failure 40001 / P2034 hoặc deadlock detected 40P01).
+ * Nhận diện lỗi xung đột tương tranh / hết hạn transaction PostgreSQL/Prisma:
+ * - P2034: Prisma write conflict / deadlock
+ * - P2028: Prisma interactive transaction API error (expired / wait timeout)
+ * - 40001: PostgreSQL serialization_failure (kể cả qua P2010 raw query meta.code)
+ * - 40P01: PostgreSQL deadlock_detected (kể cả qua P2010 raw query meta.code)
  */
 export function isConcurrencyConflict(error: unknown): boolean {
   if (!error || typeof error !== "object") {
@@ -18,6 +23,7 @@ export function isConcurrencyConflict(error: unknown): boolean {
   };
   return (
     candidate.code === "P2034" ||
+    candidate.code === "P2028" ||
     candidate.code === "40001" ||
     candidate.code === "40P01" ||
     candidate.meta?.code === "40001" ||
@@ -33,17 +39,20 @@ function sleep(ms: number): Promise<void> {
 
 export type TransactionRetryOptions = {
   isolationLevel?: Prisma.TransactionIsolationLevel;
+  maxWait?: number;
+  timeout?: number;
   maxRetries?: number;
   baseDelayMs?: number;
+  shouldRetry?: (error: unknown, attempt: number) => boolean;
   onRetry?: (attempt: number, error: unknown) => void;
 };
 
 /**
- * Thực thi transaction PostgreSQL kèm retry có giới hạn khi gặp lỗi tương tranh
- * (40001 / P2034 serialization failure hoặc 40P01 deadlock).
+ * Thực thi transaction PostgreSQL kèm cấu hình timeout/maxWait rõ ràng và retry có giới hạn
+ * khi gặp lỗi tương tranh (P2034 / P2028 / 40001 / 40P01).
  *
- * - Không retry AppError (lỗi nghiệp vụ như ERR-USR-023, ERR-USR-024, ERR-USR-008...).
- * - Khi hết số lần retry, chuyển lỗi tương tranh sang AppError("ERR-SYS-002").
+ * - Không retry AppError (lỗi nghiệp vụ như ERR-USR-023, ERR-USR-024, ERR-USR-020, ERR-USR-008...).
+ * - Khi hết số lần retry (hoặc shouldRetry trả false), chuyển lỗi tương tranh sang AppError("ERR-SYS-002").
  */
 export async function runTransactionWithRetry<T>(
   db: PrismaClient,
@@ -52,9 +61,13 @@ export async function runTransactionWithRetry<T>(
 ): Promise<T> {
   const maxRetries = options.maxRetries ?? DEFAULT_CONCURRENCY_MAX_RETRIES;
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const txOptions = options.isolationLevel
-    ? { isolationLevel: options.isolationLevel }
-    : undefined;
+  const txOptions = {
+    maxWait: options.maxWait ?? DEFAULT_TRANSACTION_MAX_WAIT_MS,
+    timeout: options.timeout ?? DEFAULT_TRANSACTION_TIMEOUT_MS,
+    ...(options.isolationLevel
+      ? { isolationLevel: options.isolationLevel }
+      : {}),
+  };
 
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -66,7 +79,10 @@ export async function runTransactionWithRetry<T>(
       if (!isConcurrencyConflict(error)) {
         throw error;
       }
-      if (attempt >= maxRetries) {
+      if (
+        attempt >= maxRetries ||
+        (options.shouldRetry && !options.shouldRetry(error, attempt + 1))
+      ) {
         throw new AppError("ERR-SYS-002");
       }
       options.onRetry?.(attempt + 1, error);

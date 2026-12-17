@@ -143,9 +143,7 @@ export function AdminItemManagement({
         setFormError(message);
         if (
           "code" in payload &&
-          (payload.code === "ERR-USR-024" ||
-            payload.code === "ERR-USR-020" ||
-            payload.code === "ERR-SYS-002")
+          (payload.code === "ERR-USR-020" || payload.code === "ERR-SYS-002")
         ) {
           await refreshItemsList();
         }
@@ -336,7 +334,7 @@ export function AdminItemManagement({
                     {item.activeBookings.length > 0 && (
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                         <p className="font-semibold">
-                          Đang có {item.activeBookings.length} lượt thuê đang diễn ra (chặn ẩn tin với ERR-USR-024):
+                          Đang có {item.activeBookings.length} lượt thuê đang diễn ra (chặn ẩn tin với ERR-USR-020):
                         </p>
                         <ul className="space-y-1 text-xs">
                           {item.activeBookings.map((booking) => (

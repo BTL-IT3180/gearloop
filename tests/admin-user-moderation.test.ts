@@ -13,6 +13,7 @@ import {
   lockUserAccount,
   unlockUserAccount,
 } from "../src/server/services/admin-user.service";
+import { HOUR_MS } from "../src/server/utils/claim-window";
 import { withDepositBooking } from "./helpers/deposit-booking";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
@@ -204,13 +205,15 @@ describe("Admin user lock/unlock moderation (E3-F4-T1)", () => {
     },
   );
 
-  it("blocks locking renter and owner with ERR-USR-024 when RETURNED booking still has unsettled DEPOSIT_HELD (A4/A5)", async () => {
+  it("blocks locking renter and owner with ERR-USR-024 when RETURNED booking is within claim_window_hours with unsettled DEPOSIT_HELD (A4), and allows once expired without open claim", async () => {
     await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
       const admin = await getAdmin(tx);
-      await tx.booking.update({
+      const updatedBooking = await tx.booking.update({
         where: { id: bookingId },
         data: { status: "RETURNED" },
+        select: { returnedAt: true },
       });
+      const returnedAt = updatedBooking.returnedAt!;
       await tx.depositLedger.create({
         data: {
           bookingId,
@@ -222,10 +225,11 @@ describe("Admin user lock/unlock moderation (E3-F4-T1)", () => {
         },
       });
 
+      const withinWindowNow = new Date(returnedAt.getTime() + 48 * HOUR_MS - 1_000);
       const reason = "Khóa tài khoản khi lượt thuê RETURNED chưa quyết toán cọc";
       for (const targetId of [renterId, ownerId]) {
         await expect(
-          lockUserAccount(admin, targetId, { reason }, { tx }),
+          lockUserAccount(admin, targetId, { reason }, { tx, now: withinWindowNow }),
         ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
 
         expect(
@@ -249,6 +253,17 @@ describe("Admin user lock/unlock moderation (E3-F4-T1)", () => {
           }),
         ).toBe(0);
       }
+
+      // Quá hạn claim_window_hours (>= 48h) và không có claim OPEN/UNDER_REVIEW -> cho phép khóa (tránh kẹt vĩnh viễn)
+      const expiredWindowNow = new Date(returnedAt.getTime() + 48 * HOUR_MS);
+      const lockedAfterExpiry = await lockUserAccount(
+        admin,
+        renterId,
+        { reason: "Khóa sau khi đã quá hạn khiếu nại 48 giờ không có claim" },
+        { tx, now: expiredWindowNow },
+      );
+      expect(lockedAfterExpiry.isActive).toBe(false);
+      expect(lockedAfterExpiry.activeBookings).toEqual([]);
     });
   });
 

@@ -156,7 +156,7 @@ export class ItemService {
         // 3. Phân quyền dữ liệu: Chỉ chủ sở hữu mới được sửa tin của mình (BR-003-01, AC-003-07)
         requireOwnership(item, session);
 
-        // 4. Q9 (Bảng c C8): Tin bị Admin đình chỉ (SUSPENDED), Owner không được sửa/mở lại/lưu trữ -> 409 ERR-USR-024
+        // 4. Q9 (Bảng c C8 / AC-003-08): Tin bị Admin đình chỉ (SUSPENDED), Owner không được sửa/mở lại/lưu trữ -> 403 ERR-USR-008
         assertOwnerCanModifyItemStatus(item.status);
 
         // 5. Q9 (Bảng c C1–C7, BR-003-04): Lưu trữ tin (ACTIVE -> ARCHIVED) bị chặn ERR-USR-020 nếu còn booking đang chạy (gồm DEPOSIT_HELD)

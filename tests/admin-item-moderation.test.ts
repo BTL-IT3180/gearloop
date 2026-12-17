@@ -150,7 +150,7 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
   });
 
   it.each(["DEPOSIT_HELD", "APPROVED", "PICKED_UP", "RETURN_PENDING"] as const)(
-    "blocks suspending item with ERR-USR-024 when active %s booking exists (B1-B3)",
+    "blocks suspending item with ERR-USR-020 when active %s booking exists (B1-B3)",
     async (status: BookingStatus) => {
       await withDepositBooking(async (tx, { bookingId, ownerId }) => {
         const admin = await getAdmin(tx);
@@ -167,7 +167,7 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
             { reason: "Ẩn tin đăng đang có lượt thuê dở dang" },
             { tx },
           ),
-        ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
+        ).rejects.toMatchObject({ code: "ERR-USR-020", status: 409 });
 
         expect(
           await tx.item.findUniqueOrThrow({
@@ -413,14 +413,14 @@ describe("Admin item suspend/restore and audit trail (E3-F4-T2 & E3-F4-T3)", () 
         ),
       ).rejects.toMatchObject({ code: "ERR-USR-004", status: 404 });
 
-      // Q9 (Bảng c C8): Owner không thể tự bỏ ẩn tin bị Admin đình chỉ -> 409 ERR-USR-024
+      // Q9 (Bảng c C8 / AC-003-08): Owner không thể tự bỏ ẩn tin bị Admin đình chỉ -> 403 ERR-USR-008
       await expect(
         itemService.updateItem(
           tempItem.id,
           { status: "ACTIVE" },
           { user: { id: String(owner.id), role: "OWNER" } },
         ),
-      ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
+      ).rejects.toMatchObject({ code: "ERR-USR-008", status: 403 });
 
       await restoreItemListing(admin, tempItem.id, {
         reason: "Khôi phục hiển thị công khai sau khi hoàn tất kiểm tra",

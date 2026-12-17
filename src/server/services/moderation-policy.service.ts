@@ -6,12 +6,19 @@ import type {
   Prisma,
 } from "@prisma/client";
 import { summarizeDeposit } from "../../features/deposits/rules";
-import { AppError } from "../errors";
-import { adminUserRepository } from "../repositories/admin-user.repository";
+import { AppError, forbidden } from "../errors";
+import {
+  adminUserRepository,
+  type UserBookingsQueryFilter,
+} from "../repositories/admin-user.repository";
+import type { ItemBookingsQueryFilter } from "../repositories/admin-item.repository";
+import { bookingRepository } from "../repositories/booking.repository";
 import {
   rowLockRepository,
   type LockedUserRow,
 } from "../repositories/row-lock.repository";
+import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
+import { emitNotification } from "./notification.service";
 
 /**
  * Q9 (E4-F2-T2 / #278 & E4-F2-T4 / #280):
@@ -31,6 +38,23 @@ export const UNRESOLVED_CLAIM_STATUSES: readonly ClaimStatus[] = [
   "OPEN",
   "UNDER_REVIEW",
 ];
+
+export const USER_LOCK_CANDIDATE_BOOKING_STATUSES: readonly BookingStatus[] = [
+  ...IN_PROGRESS_BOOKING_STATUSES,
+  "RETURNED",
+  "DISPUTED",
+];
+
+export const USER_LOCK_BOOKINGS_QUERY_FILTER: UserBookingsQueryFilter = {
+  statuses: USER_LOCK_CANDIDATE_BOOKING_STATUSES,
+  claimStatuses: UNRESOLVED_CLAIM_STATUSES,
+};
+
+export const ITEM_MODERATION_BOOKINGS_QUERY_FILTER: ItemBookingsQueryFilter = {
+  statuses: IN_PROGRESS_BOOKING_STATUSES,
+};
+
+const DEFAULT_CLAIM_WINDOW_HOURS = getClaimWindowHours(undefined);
 
 const IN_PROGRESS_STATUS_SET: ReadonlySet<BookingStatus> = new Set(
   IN_PROGRESS_BOOKING_STATUSES,
@@ -53,8 +77,14 @@ export type ModerationBookingClaim = {
 export type ModerationBookingFact = {
   id: number;
   status: BookingStatus;
+  returnedAt?: Date | null;
   ledgerEntries: readonly ModerationBookingLedgerEntry[];
   claims: readonly ModerationBookingClaim[];
+};
+
+export type UserLockPolicyContext = {
+  now?: Date;
+  claimWindowHours?: number;
 };
 
 export function isInProgressBookingStatus(status: BookingStatus): boolean {
@@ -73,17 +103,34 @@ export function hasUnsettledDepositBalance(
   return summarizeDeposit(ledgerEntries).balanceVnd > 0;
 }
 
+export function isReturnClaimWindowExpired(
+  returnedAt: Date | null | undefined,
+  context?: UserLockPolicyContext,
+): boolean {
+  if (!returnedAt) {
+    return false;
+  }
+  const now = context?.now ?? new Date();
+  const claimWindowHours =
+    context?.claimWindowHours ?? DEFAULT_CLAIM_WINDOW_HOURS;
+  return now.getTime() - returnedAt.getTime() >= claimWindowHours * HOUR_MS;
+}
+
 /**
  * Bảng (a) E4-F2-T2 (A1–A9):
  * Khóa tài khoản bị chặn (ERR-USR-024) khi user (vai Renter hoặc Owner) còn:
  * - Lượt thuê đang chạy: DEPOSIT_HELD, APPROVED, PICKED_UP, RETURN_PENDING (A1–A3), HOẶC
- * - Lượt thuê RETURNED (hoặc DISPUTED) còn số dư cọc HOLD chưa quyết toán > 0 (A4–A5), HOẶC
- * - Khiếu nại DamageClaim ở trạng thái OPEN hoặc UNDER_REVIEW (A6–A7).
+ * - Khiếu nại DamageClaim ở trạng thái OPEN hoặc UNDER_REVIEW (A6–A7), HOẶC
+ * - Lượt thuê DISPUTED còn số dư cọc HOLD > 0, HOẶC
+ * - Lượt thuê RETURNED còn số dư cọc HOLD > 0 và CHƯA quá hạn claim_window_hours (A4).
  *
+ * Nếu RETURNED đã quá claim_window_hours và không có claim OPEN/UNDER_REVIEW thì không chặn khóa
+ * (tránh kẹt vĩnh viễn khi chưa có người mở /deposits để tự hoàn cọc).
  * Đã quyết toán (CLOSED / RESOLVED với số dư cọc = 0 và không còn claim mở, hoặc CANCELLED): cho phép (A8–A9).
  */
 export function isBookingBlockingUserLock(
   booking: ModerationBookingFact,
+  context?: UserLockPolicyContext,
 ): boolean {
   if (isInProgressBookingStatus(booking.status)) {
     return true;
@@ -91,10 +138,16 @@ export function isBookingBlockingUserLock(
   if (hasUnresolvedClaim(booking.claims)) {
     return true;
   }
-  if (
-    (booking.status === "RETURNED" || booking.status === "DISPUTED") &&
-    hasUnsettledDepositBalance(booking.ledgerEntries)
-  ) {
+  if (booking.status === "DISPUTED") {
+    return hasUnsettledDepositBalance(booking.ledgerEntries);
+  }
+  if (booking.status === "RETURNED") {
+    if (!hasUnsettledDepositBalance(booking.ledgerEntries)) {
+      return false;
+    }
+    if (isReturnClaimWindowExpired(booking.returnedAt, context)) {
+      return false;
+    }
     return true;
   }
   return false;
@@ -102,7 +155,7 @@ export function isBookingBlockingUserLock(
 
 /**
  * Bảng (b) E4-F2-T2 (B1–B7):
- * Admin đình chỉ tin (ACTIVE -> SUSPENDED) chỉ bị chặn (ERR-USR-024) khi tin còn
+ * Admin đình chỉ tin (ACTIVE -> SUSPENDED) chỉ bị chặn (ERR-USR-020) khi tin còn
  * lượt thuê đang chạy (DEPOSIT_HELD, APPROVED, PICKED_UP, RETURN_PENDING).
  * Lượt thuê RETURNED (kể cả còn cọc HOLD hoặc claim OPEN/UNDER_REVIEW) KHÔNG chặn ẩn tin,
  * vì quyết toán cọc và khiếu nại vận hành theo Booking.
@@ -126,8 +179,11 @@ export function isBookingBlockingOwnerItemArchive(
 
 export function filterBookingsBlockingUserLock<T extends ModerationBookingFact>(
   bookings: readonly T[],
+  context?: UserLockPolicyContext,
 ): T[] {
-  return bookings.filter((booking) => isBookingBlockingUserLock(booking));
+  return bookings.filter((booking) =>
+    isBookingBlockingUserLock(booking, context),
+  );
 }
 
 export function filterBookingsBlockingAdminItemSuspend<
@@ -148,8 +204,9 @@ export function filterBookingsBlockingOwnerItemArchive<
 
 export function assertUserCanBeLocked(
   bookings: readonly ModerationBookingFact[],
+  context?: UserLockPolicyContext,
 ): void {
-  if (filterBookingsBlockingUserLock(bookings).length > 0) {
+  if (filterBookingsBlockingUserLock(bookings, context).length > 0) {
     throw new AppError("ERR-USR-024");
   }
 }
@@ -158,7 +215,7 @@ export function assertItemCanBeSuspendedByAdmin(
   bookings: readonly Pick<ModerationBookingFact, "status">[],
 ): void {
   if (filterBookingsBlockingAdminItemSuspend(bookings).length > 0) {
-    throw new AppError("ERR-USR-024");
+    throw new AppError("ERR-USR-020");
   }
 }
 
@@ -171,13 +228,13 @@ export function assertItemCanBeArchivedByOwner(
 }
 
 /**
- * Bảng (c) C8 / Mục 2.1 E4-F2-T2:
- * Tin đang bị Admin đình chỉ (SUSPENDED): Owner không được tự mở lại, sửa nội dung
- * hoặc chuyển sang ARCHIVED -> 409 ERR-USR-024.
+ * Bảng (c) C8 / AC-003-08 / E-R9:
+ * Tin đang bị Admin đình chỉ (SUSPENDED): Owner không có quyền tự mở lại, sửa nội dung
+ * hoặc chuyển sang ARCHIVED -> 403 ERR-USR-008.
  */
 export function assertOwnerCanModifyItemStatus(currentStatus: ItemStatus): void {
   if (currentStatus === "SUSPENDED") {
-    throw new AppError("ERR-USR-024");
+    throw forbidden();
   }
 }
 
@@ -185,6 +242,7 @@ export type LockUserAccountInTxParams = {
   targetUserId: number;
   actorId: number | null;
   reason: string;
+  now?: Date;
   auditDetailExtra?: Record<string, Prisma.InputJsonValue>;
 };
 
@@ -198,12 +256,13 @@ export type LockUserAccountInTxParams = {
  *   3. Booking(renterId = targetUserId OR itemId IN ownedItems, ORDER BY id ASC) FOR SHARE
  *   4. DamageClaim(bookingId IN lockedBookings, ORDER BY id ASC) FOR SHARE
  *
- * Hàm KHÔNG phát thông báo NTF-012 — caller chỉ phát NTF-012 SAU KHI transaction commit thành công.
+ * Ghi User.isActive=false, đúng 1 AuditLog và thông báo NTF-012 nguyên tử trong cùng transaction:
+ * transaction rollback thì không đổi dữ liệu nghiệp vụ và không phát thông báo.
  */
 export async function executeProtectedUserLockInTx(
   tx: Prisma.TransactionClient,
   params: LockUserAccountInTxParams,
-): Promise<LockedUserRow> {
+): Promise<{ target: LockedUserRow; claimWindowHours: number }> {
   const [target] = await rowLockRepository.lockUsers(
     tx,
     [params.targetUserId],
@@ -237,11 +296,19 @@ export async function executeProtectedUserLockInTx(
   const lockedBookingIds = lockedBookings.map((booking) => booking.id);
   await rowLockRepository.lockClaimsForBookings(tx, lockedBookingIds, "SHARE");
 
-  const bookings = await adminUserRepository.listBookingsForUsers(
-    [target.id],
-    tx,
-  );
-  assertUserCanBeLocked(bookings);
+  const [bookings, policy] = await Promise.all([
+    adminUserRepository.listBookingsForUsers(
+      [target.id],
+      tx,
+      USER_LOCK_BOOKINGS_QUERY_FILTER,
+    ),
+    bookingRepository.findPolicyValue(tx, "claim_window_hours"),
+  ]);
+  const claimWindowHours = getClaimWindowHours(policy?.value);
+  assertUserCanBeLocked(bookings, {
+    now: params.now ?? new Date(),
+    claimWindowHours,
+  });
 
   const updated = await adminUserRepository.updateUserActiveState(tx, {
     userId: target.id,
@@ -266,5 +333,10 @@ export async function executeProtectedUserLockInTx(
     },
   });
 
-  return target;
+  await emitNotification(tx, {
+    userId: target.id,
+    code: "NTF-012",
+  });
+
+  return { target, claimWindowHours };
 }

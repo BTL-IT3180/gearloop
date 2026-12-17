@@ -21,6 +21,7 @@ import { assertActiveAdmin, type AdminActor } from "./admin-user.service";
 import {
   assertItemCanBeSuspendedByAdmin,
   filterBookingsBlockingAdminItemSuspend,
+  ITEM_MODERATION_BOOKINGS_QUERY_FILTER,
 } from "./moderation-policy.service";
 import { emitNotification } from "./notification.service";
 
@@ -152,7 +153,11 @@ async function loadFormattedItem(
 ): Promise<AdminItemView> {
   const [itemRecord, bookings, audits] = await Promise.all([
     adminItemRepository.findItemDetailById(itemId, tx),
-    adminItemRepository.listBookingsForItems([itemId], tx),
+    adminItemRepository.listBookingsForItems(
+      [itemId],
+      tx,
+      ITEM_MODERATION_BOOKINGS_QUERY_FILTER,
+    ),
     adminItemRepository.listLatestItemModerationAudits([itemId], tx),
   ]);
   if (!itemRecord) {
@@ -181,7 +186,11 @@ export async function listAdminItems(
   const items = await adminItemRepository.listItems(db);
   const itemIds = items.map((item) => item.id);
   const [bookings, audits] = await Promise.all([
-    adminItemRepository.listBookingsForItems(itemIds, db),
+    adminItemRepository.listBookingsForItems(
+      itemIds,
+      db,
+      ITEM_MODERATION_BOOKINGS_QUERY_FILTER,
+    ),
     adminItemRepository.listLatestItemModerationAudits(itemIds, db),
   ]);
   const blockingByItemId = mapBlockingBookingsByItemId(bookings);
@@ -199,9 +208,9 @@ export async function listAdminItems(
 /**
  * E3-F4-T2 & E4-F2-T4 (AC-013-03, AC-013-07, BR-013-02/04/05, Q9, Q10):
  * Đình chỉ tin đăng vi phạm (ACTIVE -> SUSPENDED) với khóa dòng theo thứ tự chuẩn
- * (Item -> Booking), chặn ERR-USR-024 nếu còn booking đang chạy (DEPOSIT_HELD/APPROVED/PICKED_UP/RETURN_PENDING),
+ * (Item -> Booking), chặn ERR-USR-020 nếu còn booking đang chạy (DEPOSIT_HELD/APPROVED/PICKED_UP/RETURN_PENDING),
  * cho phép khi chỉ còn RETURNED/CLOSED/RESOLVED/CANCELLED (Bảng T2 (b)),
- * ghi đúng 1 AuditLog trong transaction và CHỈ phát NTF-013 SAU KHI transaction commit.
+ * ghi đúng 1 AuditLog và thông báo NTF-013 nguyên tử trong cùng transaction.
  */
 export async function suspendItemListing(
   actor: AdminActor | null | undefined,
@@ -234,6 +243,7 @@ export async function suspendItemListing(
     const bookings = await adminItemRepository.listBookingsForItems(
       [target.id],
       tx,
+      ITEM_MODERATION_BOOKINGS_QUERY_FILTER,
     );
     assertItemCanBeSuspendedByAdmin(bookings);
 
@@ -259,23 +269,21 @@ export async function suspendItemListing(
       },
     });
 
+    await emitNotification(tx, {
+      userId: target.ownerId,
+      code: "NTF-013",
+      itemId: target.id,
+    });
+
     return loadFormattedItem(target.id, tx);
   }
 
-  const suspendedView = options?.tx
-    ? await executeSuspend(options.tx)
-    : await runTransactionWithRetry(dbClient, executeSuspend, {
-        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-      });
-
-  // Chỉ phát thông báo NTF-013 SAU KHI transaction đã commit thành công (hoặc bước đình chỉ trong tx ngoài hoàn tất).
-  await emitNotification(options?.tx ?? dbClient, {
-    userId: suspendedView.owner.id,
-    code: "NTF-013",
-    itemId: suspendedView.id,
+  if (options?.tx) {
+    return executeSuspend(options.tx);
+  }
+  return runTransactionWithRetry(dbClient, executeSuspend, {
+    isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
   });
-
-  return suspendedView;
 }
 
 /**

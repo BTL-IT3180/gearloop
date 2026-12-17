@@ -3,9 +3,10 @@ import path from "node:path";
 import { Prisma, type BookingStatus, type PrismaClient } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/server/db/client";
-import { AppError } from "../src/server/errors";
+import { AppError, ForbiddenError } from "../src/server/errors";
 import { adminItemRepository } from "../src/server/repositories/admin-item.repository";
 import { adminUserRepository } from "../src/server/repositories/admin-user.repository";
+import { bookingRepository } from "../src/server/repositories/booking.repository";
 import { notificationRepository } from "../src/server/repositories/notification.repository";
 import {
   normalizeSortedIds,
@@ -27,9 +28,14 @@ import {
   isBookingBlockingAdminItemSuspend,
   isBookingBlockingOwnerItemArchive,
   isBookingBlockingUserLock,
+  ITEM_MODERATION_BOOKINGS_QUERY_FILTER,
+  USER_LOCK_BOOKINGS_QUERY_FILTER,
   type ModerationBookingFact,
 } from "../src/server/services/moderation-policy.service";
+import { HOUR_MS } from "../src/server/utils/claim-window";
 import {
+  DEFAULT_TRANSACTION_MAX_WAIT_MS,
+  DEFAULT_TRANSACTION_TIMEOUT_MS,
   isConcurrencyConflict,
   runTransactionWithRetry,
 } from "../src/server/utils/transaction";
@@ -50,6 +56,7 @@ function makeBooking(
   return {
     id: 1,
     status: "CLOSED",
+    returnedAt: null,
     ledgerEntries: [],
     claims: [],
     ...overrides,
@@ -72,27 +79,74 @@ describe("Q9 moderation policy service — T2 matrix (E4-F2-T4 #280)", () => {
       },
     );
 
-    it("chặn khóa (ERR-USR-024) khi RETURNED còn cọc DEPOSIT_HELD chưa quyết toán (A4/A5)", () => {
+    it("chặn khóa (ERR-USR-024) khi RETURNED còn cọc DEPOSIT_HELD trong hạn claim_window_hours (A4)", () => {
+      const returnedAt = new Date("2026-12-16T00:00:00.000Z");
+      const withinWindow = new Date(returnedAt.getTime() + 48 * HOUR_MS - 1);
       const booking = makeBooking({
         status: "RETURNED",
+        returnedAt,
         ledgerEntries: [{ type: "DEPOSIT_HELD", amountVnd: 1_000_000 }],
       });
-      expect(isBookingBlockingUserLock(booking)).toBe(true);
-      expect(() => assertUserCanBeLocked([booking])).toThrow(
-        expect.objectContaining({ code: "ERR-USR-024", status: 409 }),
-      );
+      expect(
+        isBookingBlockingUserLock(booking, {
+          now: withinWindow,
+          claimWindowHours: 48,
+        }),
+      ).toBe(true);
+      expect(() =>
+        assertUserCanBeLocked([booking], {
+          now: withinWindow,
+          claimWindowHours: 48,
+        }),
+      ).toThrow(expect.objectContaining({ code: "ERR-USR-024", status: 409 }));
+    });
+
+    it("KHÔNG chặn khóa khi RETURNED đã quá hạn claim_window_hours (>= 48h) và không có claim đang mở (tránh kẹt vĩnh viễn)", () => {
+      const returnedAt = new Date("2026-12-16T00:00:00.000Z");
+      const atDeadline = new Date(returnedAt.getTime() + 48 * HOUR_MS);
+      const booking = makeBooking({
+        status: "RETURNED",
+        returnedAt,
+        ledgerEntries: [{ type: "DEPOSIT_HELD", amountVnd: 1_000_000 }],
+        claims: [],
+      });
+      expect(
+        isBookingBlockingUserLock(booking, {
+          now: atDeadline,
+          claimWindowHours: 48,
+        }),
+      ).toBe(false);
+      expect(() =>
+        assertUserCanBeLocked([booking], {
+          now: atDeadline,
+          claimWindowHours: 48,
+        }),
+      ).not.toThrow();
     });
 
     it.each(["OPEN", "UNDER_REVIEW"] as const)(
-      "chặn khóa (ERR-USR-024) khi RETURNED có DamageClaim %s (A6/A7)",
+      "vẫn chặn khóa (ERR-USR-024) khi RETURNED có DamageClaim %s kể cả đã quá hạn 48h (A6/A7)",
       (claimStatus) => {
+        const returnedAt = new Date("2026-12-10T00:00:00.000Z");
+        const afterWindow = new Date(returnedAt.getTime() + 96 * HOUR_MS);
         const booking = makeBooking({
           status: "RETURNED",
+          returnedAt,
           ledgerEntries: [{ type: "DEPOSIT_HELD", amountVnd: 1_000_000 }],
           claims: [{ id: 10, status: claimStatus }],
         });
-        expect(isBookingBlockingUserLock(booking)).toBe(true);
-        expect(() => assertUserCanBeLocked([booking])).toThrow(
+        expect(
+          isBookingBlockingUserLock(booking, {
+            now: afterWindow,
+            claimWindowHours: 48,
+          }),
+        ).toBe(true);
+        expect(() =>
+          assertUserCanBeLocked([booking], {
+            now: afterWindow,
+            claimWindowHours: 48,
+          }),
+        ).toThrow(
           expect.objectContaining({ code: "ERR-USR-024", status: 409 }),
         );
       },
@@ -134,12 +188,12 @@ describe("Q9 moderation policy service — T2 matrix (E4-F2-T4 #280)", () => {
 
   describe("Bảng (b) — Admin đình chỉ tin (B1–B7)", () => {
     it.each(["DEPOSIT_HELD", "APPROVED", "PICKED_UP", "RETURN_PENDING"] as const)(
-      "chặn đình chỉ tin với ERR-USR-024 khi còn booking đang chạy %s (B1–B3)",
+      "chặn đình chỉ tin với ERR-USR-020 khi còn booking đang chạy %s (B1–B3)",
       (status: BookingStatus) => {
         const booking = makeBooking({ status });
         expect(isBookingBlockingAdminItemSuspend(booking)).toBe(true);
         expect(() => assertItemCanBeSuspendedByAdmin([booking])).toThrow(
-          expect.objectContaining({ code: "ERR-USR-024", status: 409 }),
+          expect.objectContaining({ code: "ERR-USR-020", status: 409 }),
         );
       },
     );
@@ -196,9 +250,12 @@ describe("Q9 moderation policy service — T2 matrix (E4-F2-T4 #280)", () => {
       },
     );
 
-    it("chặn chủ đồ mở lại/sửa/lưu trữ tin SUSPENDED với 409 ERR-USR-024 (C8)", () => {
+    it("chặn chủ đồ mở lại/sửa/lưu trữ tin SUSPENDED với 403 ERR-USR-008 (C8 / AC-003-08)", () => {
+      expect(() => assertOwnerCanModifyItemStatus("SUSPENDED")).toThrowError(
+        ForbiddenError,
+      );
       expect(() => assertOwnerCanModifyItemStatus("SUSPENDED")).toThrow(
-        expect.objectContaining({ code: "ERR-USR-024", status: 409 }),
+        expect.objectContaining({ code: "ERR-USR-008", status: 403 }),
       );
       expect(() => assertOwnerCanModifyItemStatus("ACTIVE")).not.toThrow();
       expect(() => assertOwnerCanModifyItemStatus("ARCHIVED")).not.toThrow();
@@ -206,8 +263,8 @@ describe("Q9 moderation policy service — T2 matrix (E4-F2-T4 #280)", () => {
   });
 });
 
-describe("Repository purity — không còn quy tắc Q9 trong admin-user & admin-item repository", () => {
-  it("admin-user.repository.ts và admin-item.repository.ts không chứa hằng/filter trạng thái Q9", () => {
+describe("Repository purity — không còn quy tắc Q9 hardcode trong admin-user & admin-item repository", () => {
+  it("admin-user.repository.ts và admin-item.repository.ts không hardcode hằng/trạng thái Q9 và item repo không nạp ledger/claim thừa", () => {
     const repoDir = path.resolve(__dirname, "../src/server/repositories");
     const userRepoSrc = readFileSync(
       path.join(repoDir, "admin-user.repository.ts"),
@@ -225,6 +282,7 @@ describe("Repository purity — không còn quy tắc Q9 trong admin-user & admi
       "RETURN_PENDING",
       "UNDER_REVIEW",
       "ERR-USR-024",
+      "ERR-USR-020",
       "Q9",
     ];
 
@@ -232,10 +290,13 @@ describe("Repository purity — không còn quy tắc Q9 trong admin-user & admi
       expect(userRepoSrc).not.toContain(pattern);
       expect(itemRepoSrc).not.toContain(pattern);
     }
+
+    expect(itemRepoSrc).not.toContain("ledgerEntries");
+    expect(itemRepoSrc).not.toContain("claims");
   });
 });
 
-describe("Row lock ordering, post-commit notification, Q10 and retry helper", () => {
+describe("Row lock ordering, atomic notification, Q10 and retry helper", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -246,9 +307,10 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     ]);
   });
 
-  it("runTransactionWithRetry retry khi gặp 40001/40P01/P2034, không retry AppError", async () => {
+  it("runTransactionWithRetry nhận diện 40001/40P01/P2034/P2028, truyền maxWait/timeout, và không retry AppError", async () => {
     expect(isConcurrencyConflict({ code: "40001" })).toBe(true);
     expect(isConcurrencyConflict({ code: "40P01" })).toBe(true);
+    expect(isConcurrencyConflict({ code: "P2028" })).toBe(true);
     expect(isConcurrencyConflict({ meta: { code: "40P01" } })).toBe(true);
     expect(
       isConcurrencyConflict(
@@ -260,10 +322,21 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     ).toBe(true);
     expect(
       isConcurrencyConflict(
+        new Prisma.PrismaClientKnownRequestError("transaction expired", {
+          code: "P2028",
+          clientVersion: "6.16.0",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isConcurrencyConflict(
         new Prisma.PrismaClientKnownRequestError("raw serialization failure", {
           code: "P2010",
           clientVersion: "6.16.0",
-          meta: { code: "40001", message: "could not serialize access due to concurrent update" },
+          meta: {
+            code: "40001",
+            message: "could not serialize access due to concurrent update",
+          },
         }),
       ),
     ).toBe(true);
@@ -280,35 +353,64 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
 
     let attempts = 0;
     const fakeDb = {
-      $transaction: vi.fn(async (cb: (tx: Prisma.TransactionClient) => Promise<string>) => {
-        attempts += 1;
-        if (attempts < 3) {
-          throw { code: "40P01" };
-        }
-        return cb({} as Prisma.TransactionClient);
-      }),
+      $transaction: vi.fn(
+        async (
+          cb: (tx: Prisma.TransactionClient) => Promise<string>,
+          txOpts?: unknown,
+        ) => {
+          attempts += 1;
+          expect(txOpts).toEqual({
+            maxWait: DEFAULT_TRANSACTION_MAX_WAIT_MS,
+            timeout: DEFAULT_TRANSACTION_TIMEOUT_MS,
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          });
+          if (attempts === 1) {
+            throw { code: "P2028" };
+          }
+          if (attempts === 2) {
+            throw { code: "40P01" };
+          }
+          return cb({} as Prisma.TransactionClient);
+        },
+      ),
     } as unknown as PrismaClient;
 
     const result = await runTransactionWithRetry(fakeDb, async () => "ok", {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
       maxRetries: 2,
       baseDelayMs: 1,
     });
     expect(result).toBe("ok");
     expect(attempts).toBe(3);
 
-    // Hết retry -> ERR-SYS-002 (409)
-    const alwaysDeadlockDb = {
+    // Hết retry P2028 -> ERR-SYS-002 (409)
+    const expiredDb = {
       $transaction: vi.fn(async () => {
-        throw { code: "40001" };
+        throw { code: "P2028" };
       }),
     } as unknown as PrismaClient;
     await expect(
-      runTransactionWithRetry(alwaysDeadlockDb, async () => "never", {
+      runTransactionWithRetry(expiredDb, async () => "never", {
         maxRetries: 1,
         baseDelayMs: 1,
       }),
     ).rejects.toMatchObject({ code: "ERR-SYS-002", status: 409 });
-    expect(alwaysDeadlockDb.$transaction).toHaveBeenCalledTimes(2);
+    expect(expiredDb.$transaction).toHaveBeenCalledTimes(2);
+
+    // shouldRetry trả false -> dừng ngay và trả ERR-SYS-002
+    const noRetryDb = {
+      $transaction: vi.fn(async () => {
+        throw { code: "P2034" };
+      }),
+    } as unknown as PrismaClient;
+    await expect(
+      runTransactionWithRetry(noRetryDb, async () => "never", {
+        maxRetries: 2,
+        baseDelayMs: 1,
+        shouldRetry: () => false,
+      }),
+    ).rejects.toMatchObject({ code: "ERR-SYS-002", status: 409 });
+    expect(noRetryDb.$transaction).toHaveBeenCalledTimes(1);
 
     // AppError không retry
     const appErrorDb = {
@@ -325,7 +427,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     expect(appErrorDb.$transaction).toHaveBeenCalledTimes(1);
   });
 
-  it("lockUserAccount khóa dòng đúng thứ tự User -> Item -> Booking -> DamageClaim, ghi đúng 1 AuditLog và CHỈ phát NTF-012 SAU commit", async () => {
+  it("lockUserAccount khóa dòng User -> Item -> Booking -> DamageClaim, lọc query DB, ghi đúng 1 AuditLog và NTF-012 nguyên tử trong transaction", async () => {
     const events: string[] = [];
     const fakeTx = {} as Prisma.TransactionClient;
 
@@ -333,6 +435,9 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
       id: 1,
       role: "ADMIN",
       isActive: true,
+    });
+    vi.spyOn(bookingRepository, "findPolicyValue").mockResolvedValue({
+      value: "48",
     });
     vi.spyOn(prisma, "$transaction").mockImplementation((callback) => {
       if (typeof callback === "function") {
@@ -369,7 +474,9 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
       events.push("lock.DamageClaim");
       return [];
     });
-    vi.spyOn(adminUserRepository, "listBookingsForUsers").mockResolvedValue([]);
+    const listBookingsSpy = vi
+      .spyOn(adminUserRepository, "listBookingsForUsers")
+      .mockResolvedValue([]);
     vi.spyOn(adminUserRepository, "updateUserActiveState").mockImplementation(async () => {
       events.push("update.User");
       return { count: 1 };
@@ -392,7 +499,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     const notifySpy = vi
       .spyOn(notificationRepository, "create")
       .mockImplementation(async (dbArg, input) => {
-        events.push(`notify.${input.code}.${dbArg === prisma ? "postCommitDb" : "tx"}`);
+        events.push(`notify.${input.code}.${dbArg === fakeTx ? "tx" : "outside"}`);
         return {
           id: 1,
           userId: input.userId,
@@ -415,6 +522,11 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     expect(result.isActive).toBe(false);
     expect(auditSpy).toHaveBeenCalledTimes(1);
     expect(notifySpy).toHaveBeenCalledTimes(1);
+    expect(listBookingsSpy).toHaveBeenCalledWith(
+      [6],
+      fakeTx,
+      USER_LOCK_BOOKINGS_QUERY_FILTER,
+    );
     expect(events).toEqual([
       "tx.begin",
       "lock.User",
@@ -423,17 +535,20 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
       "lock.DamageClaim",
       "update.User",
       "audit.user.lock",
+      "notify.NTF-012.tx",
       "tx.commit",
-      "notify.NTF-012.postCommitDb",
     ]);
   });
 
-  it("lockUserAccount bị chặn Q9 (RETURNED + HOLD) hoặc lỗi commit KHÔNG đổi dữ liệu và KHÔNG phát NTF-012", async () => {
+  it("lockUserAccount bị chặn Q9 (RETURNED trong hạn 48h + HOLD) KHÔNG đổi dữ liệu và KHÔNG phát NTF-012", async () => {
     const fakeTx = {} as Prisma.TransactionClient;
     vi.spyOn(adminUserRepository, "findActorById").mockResolvedValue({
       id: 1,
       role: "ADMIN",
       isActive: true,
+    });
+    vi.spyOn(bookingRepository, "findPolicyValue").mockResolvedValue({
+      value: "48",
     });
     vi.spyOn(prisma, "$transaction").mockImplementation((callback) => {
       if (typeof callback === "function") {
@@ -478,6 +593,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
         { id: 1, role: "ADMIN" },
         6,
         { reason: "Lý do hợp lệ nhưng bị chặn do cọc chưa quyết toán" },
+        { now: new Date("2026-12-17T00:00:00.000Z") },
       ),
     ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
 
@@ -512,7 +628,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     expect(notifySpy).not.toHaveBeenCalled();
   });
 
-  it("suspendItemListing khóa Item -> Booking, ghi 1 AuditLog và CHỈ phát NTF-013 SAU commit; lỗi/chặn không phát NTF-013", async () => {
+  it("suspendItemListing khóa Item -> Booking, lọc query DB, ghi 1 AuditLog và NTF-013 nguyên tử trong transaction; bị chặn trả ERR-USR-020", async () => {
     const events: string[] = [];
     const fakeTx = {} as Prisma.TransactionClient;
 
@@ -520,6 +636,9 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
       id: 1,
       role: "ADMIN",
       isActive: true,
+    });
+    vi.spyOn(bookingRepository, "findPolicyValue").mockResolvedValue({
+      value: "48",
     });
     vi.spyOn(prisma, "$transaction").mockImplementation((callback) => {
       if (typeof callback === "function") {
@@ -539,21 +658,19 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
       events.push("lock.Booking");
       return [{ id: 50 }];
     });
-    // RETURNED + UNDER_REVIEW không chặn đình chỉ tin (Bảng T2 b: B6)
-    vi.spyOn(adminItemRepository, "listBookingsForItems").mockResolvedValue([
-      {
-        id: 50,
-        itemId: 10,
-        startDate: new Date("2026-12-10"),
-        endDate: new Date("2026-12-11"),
-        status: "RETURNED",
-        depositVnd: 1_000_000,
-        returnedAt: new Date("2026-12-16T00:00:00.000Z"),
-        renter: { id: 6, fullName: "Huy" },
-        ledgerEntries: [{ type: "DEPOSIT_HELD", amountVnd: 1_000_000 }],
-        claims: [{ id: 9, status: "UNDER_REVIEW" }],
-      },
-    ]);
+    // RETURNED không chặn đình chỉ tin (Bảng T2 b: B4-B6)
+    const listItemBookingsSpy = vi
+      .spyOn(adminItemRepository, "listBookingsForItems")
+      .mockResolvedValue([
+        {
+          id: 50,
+          itemId: 10,
+          startDate: new Date("2026-12-10"),
+          endDate: new Date("2026-12-11"),
+          status: "RETURNED",
+          renter: { id: 6, fullName: "Huy" },
+        },
+      ]);
     vi.spyOn(adminItemRepository, "updateItemStatus").mockImplementation(async () => {
       events.push("update.Item");
       return { count: 1 };
@@ -562,7 +679,12 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
       .spyOn(adminItemRepository, "createAuditLog")
       .mockImplementation(async () => {
         events.push("audit.item.suspend");
-        return { ...dummyAuditLog, action: "item.suspend", entity: "Item", entityId: "10" };
+        return {
+          ...dummyAuditLog,
+          action: "item.suspend",
+          entity: "Item",
+          entityId: "10",
+        };
       });
     vi.spyOn(adminItemRepository, "findItemDetailById").mockResolvedValue({
       id: 10,
@@ -582,7 +704,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     const notifySpy = vi
       .spyOn(notificationRepository, "create")
       .mockImplementation(async (dbArg, input) => {
-        events.push(`notify.${input.code}.${dbArg === prisma ? "postCommitDb" : "tx"}`);
+        events.push(`notify.${input.code}.${dbArg === fakeTx ? "tx" : "outside"}`);
         return {
           id: 2,
           userId: input.userId,
@@ -604,17 +726,22 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     expect(suspended.status).toBe("SUSPENDED");
     expect(auditSpy).toHaveBeenCalledTimes(1);
     expect(notifySpy).toHaveBeenCalledTimes(1);
+    expect(listItemBookingsSpy).toHaveBeenCalledWith(
+      [10],
+      fakeTx,
+      ITEM_MODERATION_BOOKINGS_QUERY_FILTER,
+    );
     expect(events).toEqual([
       "tx.begin",
       "lock.Item",
       "lock.Booking",
       "update.Item",
       "audit.item.suspend",
+      "notify.NTF-013.tx",
       "tx.commit",
-      "notify.NTF-013.postCommitDb",
     ]);
 
-    // Nếu bị chặn Q9 (DEPOSIT_HELD) -> ERR-USR-024, không phát thêm NTF-013
+    // Nếu bị chặn Q9 (DEPOSIT_HELD) -> ERR-USR-020, không phát thêm NTF-013
     notifySpy.mockClear();
     vi.spyOn(adminItemRepository, "listBookingsForItems").mockResolvedValue([
       {
@@ -623,11 +750,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
         startDate: new Date("2026-12-20"),
         endDate: new Date("2026-12-21"),
         status: "DEPOSIT_HELD",
-        depositVnd: 1_000_000,
-        returnedAt: null,
         renter: { id: 6, fullName: "Huy" },
-        ledgerEntries: [{ type: "DEPOSIT_HELD", amountVnd: 1_000_000 }],
-        claims: [],
       },
     ]);
     await expect(
@@ -636,7 +759,7 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
         10,
         { reason: "Cố tình đình chỉ tin đang có booking mới" },
       ),
-    ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
+    ).rejects.toMatchObject({ code: "ERR-USR-020", status: 409 });
     expect(notifySpy).not.toHaveBeenCalled();
 
     // Kiểm tra unlock và restore hoạt động chuẩn, ghi 1 AuditLog và KHÔNG phát thông báo
@@ -680,7 +803,12 @@ describe("Row lock ordering, post-commit notification, Q10 and retry helper", ()
     vi.spyOn(adminItemRepository, "updateItemStatus").mockResolvedValue({ count: 1 });
     const restoreAudit = vi
       .spyOn(adminItemRepository, "createAuditLog")
-      .mockResolvedValue({ ...dummyAuditLog, action: "item.restore", entity: "Item", entityId: "10" });
+      .mockResolvedValue({
+        ...dummyAuditLog,
+        action: "item.restore",
+        entity: "Item",
+        entityId: "10",
+      });
     vi.spyOn(adminItemRepository, "findItemDetailById").mockResolvedValue({
       id: 10,
       title: "Sony A7 III",

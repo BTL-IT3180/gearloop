@@ -491,7 +491,7 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
     } else {
       expect(newBookingResult.status).toBe("fulfilled");
       expect(suspendResult.reason).toBeInstanceOf(AppError);
-      expect((suspendResult.reason as AppError).code).toBe("ERR-USR-024");
+      expect((suspendResult.reason as AppError).code).toBe("ERR-USR-020");
       expect(itemAfter.status).toBe("ACTIVE");
       expect(newBookings).toHaveLength(1);
       expect(newBookings[0].status).toBe("DEPOSIT_HELD");

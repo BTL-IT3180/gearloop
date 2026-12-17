@@ -388,29 +388,32 @@ export async function approveBookingRequest(
   const bookingId = parseBookingId(rawBookingId);
   const session = toRbacSession(owner);
 
-  try {
-    const approved = await db.$transaction(
-      async (tx) => {
-        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
-        if (!scope) {
-          throw new AppError("ERR-USR-004");
-        }
-        const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
-          tx,
-          scope,
-        );
-        const lockedOwner = users.find((user) => user.id === owner.id);
-        if (lockedOwner && !lockedOwner.isActive) {
-          throw new AppError("ERR-USR-011");
-        }
+  let decisionSnapshotRead = false;
+  const approved = await runTransactionWithRetry(
+    db,
+    async (tx) => {
+      decisionSnapshotRead = false;
+      const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+      if (!scope) {
+        throw new AppError("ERR-USR-004");
+      }
+      const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
+        tx,
+        scope,
+      );
+      const lockedOwner = users.find((user) => user.id === owner.id);
+      if (lockedOwner && !lockedOwner.isActive) {
+        throw new AppError("ERR-USR-011");
+      }
 
-        const booking = await bookingRepository.findBookingForDecision(
-          tx,
-          bookingId,
-        );
-        if (!booking) {
-          throw new AppError("ERR-USR-004");
-        }
+      const booking = await bookingRepository.findBookingForDecision(
+        tx,
+        bookingId,
+      );
+      decisionSnapshotRead = true;
+      if (!booking) {
+        throw new AppError("ERR-USR-004");
+      }
 
         requireOwnership({ ownerId: booking.item.ownerId }, session);
 
@@ -467,19 +470,15 @@ export async function approveBookingRequest(
         }
         return detail;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      // Chỉ retry xung đột tương tranh xảy ra trước khi đọc snapshot quyết định (ví dụ khóa kiểm duyệt/P2028);
+      // nếu xung đột xảy ra khi hai thao tác quyết định cùng đua trên 1 booking (AC-007-06) -> trả 409 ERR-SYS-002.
+      shouldRetry: () => !decisionSnapshotRead,
+    },
+  );
 
-    return formatBookingView(approved);
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
-  }
+  return formatBookingView(approved);
 }
 
 /**
@@ -498,44 +497,44 @@ export async function rejectBookingRequest(
   const reason = parseOptionalBookingReason(rawInput);
   const session = toRbacSession(owner);
 
-  try {
-    const rejected = await db.$transaction(
-      async (tx) => {
-        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
-        if (!scope) {
-          throw new AppError("ERR-USR-004");
-        }
-        const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
-          tx,
-          scope,
-        );
-        const lockedOwner = users.find((user) => user.id === owner.id);
-        if (lockedOwner && !lockedOwner.isActive) {
-          throw new AppError("ERR-USR-011");
-        }
+  const rejected = await runTransactionWithRetry(
+    db,
+    async (tx) => {
+      const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+      if (!scope) {
+        throw new AppError("ERR-USR-004");
+      }
+      const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
+        tx,
+        scope,
+      );
+      const lockedOwner = users.find((user) => user.id === owner.id);
+      if (lockedOwner && !lockedOwner.isActive) {
+        throw new AppError("ERR-USR-011");
+      }
 
-        const booking = await bookingRepository.findBookingForDecision(
-          tx,
-          bookingId,
-        );
-        if (!booking) {
-          throw new AppError("ERR-USR-004");
-        }
+      const booking = await bookingRepository.findBookingForDecision(
+        tx,
+        bookingId,
+      );
+      if (!booking) {
+        throw new AppError("ERR-USR-004");
+      }
 
-        requireOwnership({ ownerId: booking.item.ownerId }, session);
+      requireOwnership({ ownerId: booking.item.ownerId }, session);
 
-        if (!PENDING_OWNER_DECISION_STATUSES.includes(booking.status)) {
-          throw new AppError("ERR-USR-009");
-        }
+      if (!PENDING_OWNER_DECISION_STATUSES.includes(booking.status)) {
+        throw new AppError("ERR-USR-009");
+      }
 
-        const updated = await bookingRepository.transitionBookingStatusFromAny(
-          tx,
-          {
-            bookingId: booking.id,
-            fromStatuses: PENDING_OWNER_DECISION_STATUSES,
-            toStatus: "CANCELLED",
-          },
-        );
+      const updated = await bookingRepository.transitionBookingStatusFromAny(
+        tx,
+        {
+          bookingId: booking.id,
+          fromStatuses: PENDING_OWNER_DECISION_STATUSES,
+          toStatus: "CANCELLED",
+        },
+      );
         if (updated !== 1) {
           throw new AppError("ERR-SYS-002");
         }
@@ -597,19 +596,10 @@ export async function rejectBookingRequest(
         }
         return detail;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 
-    return formatBookingView(rejected);
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
-  }
+  return formatBookingView(rejected);
 }
 
 /**
@@ -632,31 +622,34 @@ export async function cancelBookingBeforePickup(
   const session = toRbacSession(current);
   const now = options?.now ?? new Date();
 
-  try {
-    const result = await db.$transaction(
-      async (tx) => {
-        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
-        if (!scope) {
-          throw new AppError("ERR-USR-004");
-        }
-        const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
-          tx,
-          scope,
-        );
-        const lockedActor = users.find((user) => user.id === current.id);
-        if (lockedActor && !lockedActor.isActive) {
-          throw new AppError("ERR-USR-011");
-        }
+  let decisionSnapshotRead = false;
+  return runTransactionWithRetry(
+    db,
+    async (tx) => {
+      decisionSnapshotRead = false;
+      const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+      if (!scope) {
+        throw new AppError("ERR-USR-004");
+      }
+      const { users } = await rowLockRepository.lockBookingParticipantsAndItem(
+        tx,
+        scope,
+      );
+      const lockedActor = users.find((user) => user.id === current.id);
+      if (lockedActor && !lockedActor.isActive) {
+        throw new AppError("ERR-USR-011");
+      }
 
-        const booking = await bookingRepository.findBookingForDecision(
-          tx,
-          bookingId,
-        );
-        if (!booking) {
-          throw new AppError("ERR-USR-004");
-        }
+      const booking = await bookingRepository.findBookingForDecision(
+        tx,
+        bookingId,
+      );
+      decisionSnapshotRead = true;
+      if (!booking) {
+        throw new AppError("ERR-USR-004");
+      }
 
-        if (current.role === "RENTER") {
+      if (current.role === "RENTER") {
           requireOwnership({ ownerId: booking.renterId }, session);
         } else {
           requireOwnership({ ownerId: booking.item.ownerId }, session);
@@ -833,17 +826,10 @@ export async function cancelBookingBeforePickup(
           voucherIssued,
         };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
-
-    return result;
-  } catch (error) {
-    if (error instanceof AppError) {
-      throw error;
-    }
-    if (isConcurrencyConflict(error)) {
-      throw new AppError("ERR-SYS-002");
-    }
-    throw error;
-  }
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      // Không tự retry sau khi đã đọc snapshot quyết định để tránh Renter hủy đè ngay sau khi Owner vừa duyệt (AC-007-06).
+      shouldRetry: () => !decisionSnapshotRead,
+    },
+  );
 }

@@ -1,4 +1,9 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type {
+  BookingStatus,
+  ClaimStatus,
+  Prisma,
+  PrismaClient,
+} from "@prisma/client";
 import { prisma } from "../db/client";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -52,6 +57,11 @@ export type AdminUserBookingRecord = Prisma.BookingGetPayload<{
   select: typeof userBookingRecordSelect;
 }>;
 
+export type UserBookingsQueryFilter = {
+  statuses?: readonly BookingStatus[];
+  claimStatuses?: readonly ClaimStatus[];
+};
+
 export const adminUserRepository = {
   async findActorById(id: number, db: DbClient = prisma) {
     return db.user.findUnique({
@@ -84,14 +94,28 @@ export const adminUserRepository = {
   async listBookingsForUsers(
     userIds: readonly number[],
     db: DbClient = prisma,
+    filter?: UserBookingsQueryFilter,
   ): Promise<AdminUserBookingRecord[]> {
     if (userIds.length === 0) {
       return [];
     }
     const ids = [...userIds];
+    const conditionClauses: Prisma.BookingWhereInput[] = [];
+    if (filter?.statuses && filter.statuses.length > 0) {
+      conditionClauses.push({ status: { in: [...filter.statuses] } });
+    }
+    if (filter?.claimStatuses && filter.claimStatuses.length > 0) {
+      conditionClauses.push({
+        claims: { some: { status: { in: [...filter.claimStatuses] } } },
+      });
+    }
+
     return db.booking.findMany({
       where: {
-        OR: [{ renterId: { in: ids } }, { item: { ownerId: { in: ids } } }],
+        AND: [
+          { OR: [{ renterId: { in: ids } }, { item: { ownerId: { in: ids } } }] },
+          ...(conditionClauses.length > 0 ? [{ OR: conditionClauses }] : []),
+        ],
       },
       orderBy: [{ startDate: "asc" }, { id: "asc" }],
       select: userBookingRecordSelect,

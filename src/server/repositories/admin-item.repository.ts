@@ -1,4 +1,9 @@
-import type { ItemStatus, Prisma, PrismaClient } from "@prisma/client";
+import type {
+  BookingStatus,
+  ItemStatus,
+  Prisma,
+  PrismaClient,
+} from "@prisma/client";
 import { prisma } from "../db/client";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -31,27 +36,11 @@ const itemBookingRecordSelect = {
   startDate: true,
   endDate: true,
   status: true,
-  depositVnd: true,
-  returnedAt: true,
   renter: {
     select: {
       id: true,
       fullName: true,
     },
-  },
-  ledgerEntries: {
-    select: {
-      type: true,
-      amountVnd: true,
-    },
-    orderBy: { id: "asc" as const },
-  },
-  claims: {
-    select: {
-      id: true,
-      status: true,
-    },
-    orderBy: { id: "asc" as const },
   },
 } satisfies Prisma.BookingSelect;
 
@@ -62,6 +51,10 @@ export type AdminItemRecord = Prisma.ItemGetPayload<{
 export type AdminItemBookingRecord = Prisma.BookingGetPayload<{
   select: typeof itemBookingRecordSelect;
 }>;
+
+export type ItemBookingsQueryFilter = {
+  statuses?: readonly BookingStatus[];
+};
 
 export const adminItemRepository = {
   async listItems(db: DbClient = prisma): Promise<AdminItemRecord[]> {
@@ -96,6 +89,7 @@ export const adminItemRepository = {
   async listBookingsForItems(
     itemIds: readonly number[],
     db: DbClient = prisma,
+    filter?: ItemBookingsQueryFilter,
   ): Promise<AdminItemBookingRecord[]> {
     if (itemIds.length === 0) {
       return [];
@@ -103,6 +97,9 @@ export const adminItemRepository = {
     return db.booking.findMany({
       where: {
         itemId: { in: [...itemIds] },
+        ...(filter?.statuses && filter.statuses.length > 0
+          ? { status: { in: [...filter.statuses] } }
+          : {}),
       },
       orderBy: [{ startDate: "asc" }, { id: "asc" }],
       select: itemBookingRecordSelect,
