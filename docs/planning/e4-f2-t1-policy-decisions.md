@@ -182,6 +182,7 @@ Giữ Q1 (xem D1) và Q3 (xem D2). Bổ sung cho Q3: `ERR-USR-015` tiếp tục 
 - Trạng thái được hủy: `REQUESTED` / `DEPOSIT_HELD` / `APPROVED` (trước `PICKED_UP`). `PICKED_UP`, `RETURN_PENDING`, `RETURNED`, `CLOSED`, `DISPUTED`, `RESOLVED` → `ERR-USR-007` (đi đường trả đồ/khiếu nại).
 - Mọi lần hủy hợp lệ: `Booking → CANCELLED` (không xóa vật lý, BR-008-03), nhả mọi `CalendarDay` về `FREE`, ghi `DepositLedger(RELEASE, = toàn bộ HOLD)` trong **cùng transaction**, hoàn voucher đã áp dụng, ghi `AuditLog`, phát thông báo. Không ghi `RELEASE` nếu HOLD = 0. **Không dùng `VOID`** cho luồng mới (ADR-009).
 - Owner chỉ hủy được booking `APPROVED` của tin mình (`DEPOSIT_HELD` thì dùng "từ chối").
+- Lý do hủy (`reason`) tùy chọn khi Renter hủy được lưu ở `AuditLog(action='booking.cancel_by_renter').detail.reason`, không thêm cột mới trên `Booking`.
 
 **Ví dụ D6-A (Renter hủy khi chờ duyệt).** `R1` · booking `#105` `DEPOSIT_HELD`, HOLD `300.000`, 3 ngày lịch `BOOKED` · bấm "Hủy đơn" · `CANCELLED`; `DepositLedger RELEASE 300.000` (`booking:105:cancel:release`); 3 `CalendarDay → FREE`; `rentalRefundPolicyVnd = 0` (chưa thu tiền thuê); `AuditLog booking.cancel_by_renter` · `NTF-005` gửi Owner · task bị tác động: E2-F4-T2, E2-F5-T5.
 
@@ -216,7 +217,7 @@ Hiện **không có** chức năng này. Điều kiện đề xuất:
 1. **Quyền:** chỉ `ADMIN` đang `isActive`; không hủy booking mà chính Admin là bên liên quan (Admin không là Renter/Owner).
 2. **Trạng thái:** chỉ `DEPOSIT_HELD` hoặc `APPROVED` (trước `PICKED_UP`). `PICKED_UP`/`RETURN_PENDING` → `ERR-USR-007`; xử lý qua trả đồ/claim.
 3. **Lý do an toàn bắt buộc:** thuộc một trong — (a) tin/thiết bị bị báo nguy hiểm, (b) tài khoản Owner/Renter bị khóa hoặc đang chờ khóa (§5.4), (c) gian lận được xác minh, (d) yêu cầu pháp lý. Văn bản lý do ≥ 10 ký tự sau `trim`, thiếu → `ERR-USR-023` (Q10).
-4. **Hệ quả tài chính (mô phỏng):** `RELEASE` 100% HOLD; hoàn voucher đã áp dụng cho booking; `rentalRefundPolicyVnd = 100% tổng thuê` (không phải lỗi của Renter); nhả lịch `FREE`.
+4. **Hệ quả tài chính (mô phỏng):** `RELEASE` 100% HOLD; hoàn voucher đã áp dụng cho booking; `rentalRefundPolicyVnd = 0` nếu hủy ở `DEPOSIT_HELD` (chưa thu tiền thuê, khớp D6-A) và `= 100% tổng thuê` nếu hủy ở `APPROVED` (không phải lỗi của Renter); nhả lịch `FREE`. *Ghi chú phạm vi:* việc Admin hủy khẩn cấp chỉ áp dụng cho `APPROVED` hay cả `DEPOSIT_HELD` theo #295 bước 3 **còn chờ P3/Quốc Anh chốt** nếu chưa có kết luận.
 5. **Trách nhiệm:** mặc định **không** strike Owner và **không** cấp voucher; chỉ khi Admin chọn `faultParty = OWNER` thì áp dụng như Owner hủy (strike + voucher 10%).
 6. **Ghi vết:** `AuditLog(action='booking.cancel_by_admin', actorId=Admin, entity='Booking', detail={reason, safetyCategory, faultParty, previousStatus, releasedDepositVnd, rentalRefundPolicyVnd, voucherId?})`.
 
@@ -261,7 +262,7 @@ Hiện **không có** chức năng này. Điều kiện đề xuất:
 | Tiền mặt | **Không phạt tiền** Owner (Q6); chỉ strike (§5.4) + voucher |
 | Hoàn tiền thuê | Là con số mô phỏng `rentalRefundPolicyVnd`, **không** phải tiền đã hoàn (không có PSP) |
 
-Phần **sửa ADR-010** (đề xuất bản chữ, chưa áp dụng): bỏ câu "Mức 10% lấy từ ví dụ trong mô tả task"; thêm điều khoản "voucher giảm 0 đ không bị tiêu thụ" và "voucher tiêu thụ cũ nhất trước"; thêm "Admin hủy khẩn cấp hoàn voucher"; ghi rõ phạm vi 50%/0 của §5.2 **khi đã chốt**. Code hiện **đã khớp** các điều khoản trên (`booking.service.ts:234-264, 531-537, 676-682, 706-733`; `booking.repository.ts:121-155`).
+Phần **sửa ADR-010** (đề xuất bản chữ, chưa áp dụng): bỏ câu "Mức 10% lấy từ ví dụ trong mô tả task"; thêm điều khoản "voucher giảm 0 đ không bị tiêu thụ" và "voucher tiêu thụ cũ nhất trước"; thêm "Admin hủy khẩn cấp hoàn voucher"; ghi rõ phạm vi 50%/0 của §5.2 **khi đã chốt**. Code hiện **đã khớp** các điều khoản trên (`booking.service.ts:234-264, 531-537, 676-682, 706-733`; `booking.repository.ts:121-155`). Cơ chế "tự động áp dụng voucher cũ nhất" là mặc định hiện hành theo ADR-010; khi làm E4-F10 (#266, #314–#316, sau P0) sẽ mở rộng cho Renter chọn voucher theo #314.
 
 **Ví dụ D8-A (Owner hủy → Renter nhận voucher).** `O1` · booking `#113` `APPROVED` của `R2`, tiền thuê `1.234.569` · hủy · `RentalVoucher` mới: `code=GL-…`, `recipientId=R2`, `sourceBookingId=113`, `discountPercent=10`, `redeemedBookingId=null` · `NTF-006` tới `R2`; `O1` có 1 strike.
 
@@ -319,12 +320,12 @@ Bất biến: `DEPOSIT_HELD − RELEASE − DEDUCT − VOID ≥ 0`; không UPDAT
 
 ### 7.5 `AuditLog` (`schema.prisma:342-354`) — append-only
 
-Hành động liên quan chính sách: `booking.create`, `booking.approve`, `booking.reject`, `booking.cancel_by_renter`, `booking.cancel_by_owner`, `booking.cancel_by_admin` *(đề xuất)*, `booking.rent_refund_policy` (`simulated:true`, có `percent`), `owner.cancellation_strike`, `ledger.auto_release` (`actorId = NULL`), `user.lock`, `user.unlock`, `claim.resolve`.
+Hành động liên quan chính sách: `booking.create`, `booking.approve`, `booking.reject`, `booking.cancel_by_renter` (lưu `detail.reason` tùy chọn khi Renter hủy, không thêm cột mới trên `Booking`), `booking.cancel_by_owner`, `booking.cancel_by_admin` *(đề xuất)*, `booking.rent_refund_policy` (`simulated:true`, có `percent`), `owner.cancellation_strike`, `ledger.auto_release` (`actorId = NULL`), `user.lock`, `user.unlock`, `claim.resolve`.
 
 ### 7.6 Đề xuất cho DB Owner (chưa thực hiện, cần duyệt — xem §8)
 
 1. **Index** hỗ trợ đếm strike: `AuditLog(entity, entityId, action, createdAt)` (hiện chỉ có `(entity, entityId)`). Có thể bỏ nếu quy mô demo nhỏ.
-2. **Ràng buộc** `RentalVoucher.discountPercent BETWEEN 1 AND 100` và `redeemedAt IS NOT NULL ⇔ redeemedBookingId IS NOT NULL` (kiểm tra xem migration `20261214000000_protect_booking_voucher_snapshots` đã bao phủ chưa).
+2. **Ràng buộc trên `RentalVoucher`:** `discountPercent BETWEEN 1 AND 100` và `redeemedAt IS NOT NULL ⇔ redeemedBookingId IS NOT NULL` — `20261214000000_protect_booking_voucher_snapshots/migration.sql` hiện chỉ khóa bất biến các cột snapshot trên `Booking`, chưa có `CHECK discountPercent BETWEEN 1 AND 100` hay `redeemedAt IS NOT NULL <=> redeemedBookingId IS NOT NULL` trên `RentalVoucher`.
 3. **`Item` luôn có `DepositPolicy`** (hiện quan hệ 1–0..1; thiếu → cọc 0): ràng buộc ở service hoặc migration dữ liệu.
 4. **Mã thông báo** cho Admin hủy khẩn cấp: nếu dùng mã mới thì mở rộng CHECK `Notification.code`.
 5. Cân nhắc cột `cancelledAt/cancelledById/cancelledByRole` trên `Booking` (hiện chỉ suy ra từ `AuditLog`) — **CÒN CHỜ QUYẾT ĐỊNH, khuyến nghị không làm** trong 6 tuần.
@@ -388,7 +389,7 @@ Hành động liên quan chính sách: `booking.create`, `booking.approve`, `boo
 | Người phụ trách cơ sở dữ liệu (DB Owner) | Chờ nhóm xác nhận DB Owner | ☐ **Chờ duyệt** | — | §6 (ADR-010), §7, §8.2 |
 | Nhóm chịu ảnh hưởng | Các nhóm ở §8.1 | ☐ **Chờ duyệt** | — | Xác nhận không xung đột kế hoạch task |
 | Kiểm tra chéo P2 | **Hoàng / Bảo** | ☐ **Chờ duyệt** | — | Đối chiếu số liệu ví dụ và biên 48h |
-S
+
 Đối chiếu điều kiện nghiệm thu #277:
 
 | Điều kiện | Nơi đáp ứng |
