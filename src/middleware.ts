@@ -24,7 +24,11 @@ export default auth((req) => {
     return isApi ? apiError("ERR-SYS-003") : NextResponse.next();
   }
   if (isApi) return apiError("ERR-USR-008");
-  return forbiddenPage(req);
+  // Chỉ request tải trang (document) mới nhận HTML 403. Server action (POST tới URL
+  // hiện tại, ví dụ nút Đăng xuất) và điều hướng RSC phía client đi tiếp tới trang:
+  // trang hiện ForbiddenState (lớp 2) và mỗi action tự kiểm tra quyền.
+  const isDocumentRequest = (req.method === "GET" || req.method === "HEAD") && !req.headers.has("rsc");
+  return isDocumentRequest ? forbiddenPage(req) : NextResponse.next();
 });
 
 // Giữ nguyên URL, hiển thị trang lỗi quyền với HTTP 403 (không che bằng 404).
