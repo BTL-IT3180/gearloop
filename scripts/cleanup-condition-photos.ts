@@ -9,8 +9,13 @@ async function main() {
       scannedCount: result.scannedCount,
       deletedCount: result.deletedCount,
       skippedCount: result.skippedCount,
+      failedCount: result.failed.length,
     }),
   );
+  if (result.failed.length > 0) {
+    // Từng tệp lỗi đã được log kèm uploadId/filename; báo lỗi cho cron để có người xử lý.
+    process.exitCode = 1;
+  }
 }
 
 main()

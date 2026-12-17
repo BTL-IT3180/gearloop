@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Prisma, PrismaClient, ReportPhase, Role } from "@prisma/client";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   attachConditionPhotosToReport,
   cleanupExpiredConditionPhotoUploads,
@@ -199,6 +199,12 @@ describe("upload cleanup & persistent storage (E4-F3-T2 · #282)", () => {
       { db, uploadDir: tempDir, now: NOW },
     );
 
+    const pendingNotExpired = await saveConditionPhoto(
+      { id: 4, role: "RENTER" },
+      { bookingId: 10, phase: "PICKUP", type: "image/png", size: PNG_BYTES.length, bytes: PNG_BYTES, capturedAt: VALID_CAPTURE },
+      { db, uploadDir: tempDir, now: NOW },
+    );
+
     await attachConditionPhotosToReport(tx, {
       actorId: 4,
       bookingId: 10,
@@ -209,6 +215,11 @@ describe("upload cleanup & persistent storage (E4-F3-T2 · #282)", () => {
     });
 
     const afterExpiry = new Date(NOW.getTime() + PENDING_CONDITION_PHOTO_TTL_MS + 1000);
+    // Ảnh chờ thứ ba được tải lên muộn hơn nên còn hạn tại thời điểm dọn.
+    const pendingRow = uploads.find((row) => row.filename === pendingNotExpired.filename);
+    if (!pendingRow) throw new Error("pending upload row missing");
+    pendingRow.expiresAt = new Date(afterExpiry.getTime() + 60 * 60 * 1000);
+
     const cleanupResult = await cleanupExpiredConditionPhotoUploads({
       db,
       uploadDir: tempDir,
@@ -218,10 +229,14 @@ describe("upload cleanup & persistent storage (E4-F3-T2 · #282)", () => {
     expect(cleanupResult.scannedCount).toBe(1);
     expect(cleanupResult.deletedCount).toBe(1);
     expect(cleanupResult.skippedCount).toBe(0);
+    expect(cleanupResult.failed).toEqual([]);
     expect(cleanupResult.deletedFilenames).toEqual([expiredOrphan.filename]);
     expect(existsSync(path.join(tempDir, expiredOrphan.filename))).toBe(false);
     expect(existsSync(path.join(tempDir, attachedPhoto.filename))).toBe(true);
-    expect(uploads).toHaveLength(1);
+    expect(existsSync(path.join(tempDir, pendingNotExpired.filename))).toBe(true);
+    expect(uploads.map((row) => row.filename).sort()).toEqual(
+      [attachedPhoto.filename, pendingNotExpired.filename].sort(),
+    );
 
     // Ảnh đã gắn vẫn đọc được từng byte sau khi dọn
     const loaded = await readConditionPhoto({ id: 4, role: "RENTER" }, attachedPhoto.filename, {
@@ -276,6 +291,52 @@ describe("upload cleanup & persistent storage (E4-F3-T2 · #282)", () => {
     expect(result.skippedCount).toBe(1);
     expect(existsSync(path.join(tempDir, saved.filename))).toBe(true);
     expect(uploads[0].attachedReportId).toBe(777);
+  });
+
+  it("xóa tệp lỗi (khác ENOENT) không dừng cả lô: log uploadId/filename, không tính là đã xóa, vẫn dọn ảnh còn lại", async () => {
+    const { db, uploads } = createCleanupMockDb();
+    const upload = () =>
+      saveConditionPhoto(
+        { id: 4, role: "RENTER" },
+        { bookingId: 10, phase: "PICKUP", type: "image/png", size: PNG_BYTES.length, bytes: PNG_BYTES, capturedAt: VALID_CAPTURE },
+        { db, uploadDir: tempDir, now: NOW },
+      );
+    const stuck = await upload();
+    const removable = await upload();
+    const stuckId = uploads.find((row) => row.filename === stuck.filename)?.id;
+
+    // Thay tệp bằng thư mục cùng tên: unlink báo EISDIR/EPERM tùy hệ điều hành, không phải ENOENT.
+    const stuckPath = path.join(tempDir, stuck.filename);
+    unlinkSync(stuckPath);
+    mkdirSync(stuckPath);
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const result = await cleanupExpiredConditionPhotoUploads({
+        db,
+        uploadDir: tempDir,
+        now: new Date(NOW.getTime() + PENDING_CONDITION_PHOTO_TTL_MS + 1000),
+      });
+
+      expect(result.scannedCount).toBe(2);
+      expect(result.deletedCount).toBe(1);
+      expect(result.deletedFilenames).toEqual([removable.filename]);
+      expect(result.failed).toHaveLength(1);
+      expect(result.failed[0]).toMatchObject({ id: stuckId, filename: stuck.filename });
+      expect(result.failed[0].code).not.toBe("ENOENT");
+      expect(existsSync(path.join(tempDir, removable.filename))).toBe(false);
+      expect(uploads).toHaveLength(0);
+
+      expect(errorLog).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(errorLog.mock.calls[0][0]))).toMatchObject({
+        action: "uploads.cleanup.unlink_failed",
+        uploadId: stuckId,
+        filename: stuck.filename,
+      });
+    } finally {
+      errorLog.mockRestore();
+      rmSync(stuckPath, { recursive: true, force: true });
+    }
   });
 
   it("lưu vào vùng GEARLOOP_UPLOAD_DIR tách khỏi cây ứng dụng, so khớp từng byte và giữ chặn quyền đọc", async () => {

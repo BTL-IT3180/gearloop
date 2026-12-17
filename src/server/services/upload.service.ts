@@ -321,6 +321,14 @@ export type CleanupConditionPhotosResult = {
   deletedCount: number;
   skippedCount: number;
   deletedFilenames: string[];
+  /** Ảnh đã xóa bản ghi nhưng không xóa được tệp (tệp mồ côi cần xử lý tay). */
+  failed: CleanupConditionPhotoFailure[];
+};
+
+export type CleanupConditionPhotoFailure = {
+  id: number;
+  filename: string;
+  code: string;
 };
 
 const DEFAULT_CLEANUP_BATCH_SIZE = 100;
@@ -352,6 +360,7 @@ export async function cleanupExpiredConditionPhotoUploads(options?: {
   let deletedCount = 0;
   let skippedCount = 0;
   const deletedFilenames: string[] = [];
+  const failed: CleanupConditionPhotoFailure[] = [];
 
   for (const candidate of candidates) {
     const deleted = await db.$transaction(async (tx) =>
@@ -366,23 +375,24 @@ export async function cleanupExpiredConditionPhotoUploads(options?: {
       continue;
     }
 
+    // Bản ghi DB đã xóa (commit) nên không rollback được: lỗi xóa tệp chỉ ghi nhận và log theo
+    // từng ảnh để truy vết tệp mồ côi, rồi tiếp tục dọn các ảnh còn lại trong lô.
+    const unlinkError = await removeUploadFile(uploadDir, rootWithSep, candidate.filename);
+    if (unlinkError) {
+      failed.push({ id: candidate.id, filename: candidate.filename, code: unlinkError });
+      console.error(
+        JSON.stringify({
+          action: "uploads.cleanup.unlink_failed",
+          uploadId: candidate.id,
+          filename: candidate.filename,
+          code: unlinkError,
+        }),
+      );
+      continue;
+    }
+
     deletedCount += 1;
     deletedFilenames.push(candidate.filename);
-
-    const targetPath = path.resolve(uploadDir, candidate.filename);
-    if (targetPath.startsWith(rootWithSep)) {
-      await fs.unlink(targetPath).catch((error: unknown) => {
-        if (
-          error &&
-          typeof error === "object" &&
-          "code" in error &&
-          error.code === "ENOENT"
-        ) {
-          return;
-        }
-        throw error;
-      });
-    }
   }
 
   return {
@@ -390,5 +400,28 @@ export async function cleanupExpiredConditionPhotoUploads(options?: {
     deletedCount,
     skippedCount,
     deletedFilenames,
+    failed,
   };
+}
+
+/** Xóa tệp ảnh; trả về mã lỗi nếu thất bại, `null` nếu đã xóa hoặc tệp vốn không còn (ENOENT). */
+async function removeUploadFile(
+  uploadDir: string,
+  rootWithSep: string,
+  filename: string,
+): Promise<string | null> {
+  const targetPath = path.resolve(uploadDir, filename);
+  if (!targetPath.startsWith(rootWithSep)) {
+    return "OUTSIDE_UPLOAD_DIR";
+  }
+  try {
+    await fs.unlink(targetPath);
+    return null;
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error && typeof error.code === "string"
+        ? error.code
+        : "UNKNOWN";
+    return code === "ENOENT" ? null : code;
+  }
 }
