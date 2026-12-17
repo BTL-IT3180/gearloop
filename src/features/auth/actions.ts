@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { CredentialsSignin } from "next-auth";
 import { LockedAccountSignin, revokeAndSignOut, signIn } from "./auth";
 import { errorMessage } from "@/lib/error-catalog";
@@ -38,5 +39,9 @@ export async function loginAction(
 }
 
 export async function logoutAction(): Promise<void> {
+  // Bản production giữ cây giao diện đã cache khi redirect về đúng trang hiện tại,
+  // nên Navbar trong root layout vẫn hiện người dùng cũ. Đánh dấu toàn bộ layout
+  // cần tải lại trước khi signOut() redirect (redirect ném lỗi nên phải gọi trước).
+  revalidatePath("/", "layout");
   await revokeAndSignOut();
 }
