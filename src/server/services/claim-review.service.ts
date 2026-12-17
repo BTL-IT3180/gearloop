@@ -11,6 +11,7 @@ import { listLedgerAmounts, lockDepositBooking } from "../repositories/deposit-l
 import { claimDecisionSchema, claimIdSchema, openClaimSchema } from "../utils/claim-validation";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { parseInput, parseValidatedInput } from "../utils/validation";
+import { assertActiveAdmin } from "./admin-user.service";
 import { extractCapturedAtByPhase } from "./condition-report.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
@@ -22,13 +23,15 @@ export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   return actor.id;
 }
 
-export function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+// Màn xem khiếu nại đối chiếu lại admin trong PostgreSQL (còn hoạt động, đúng vai trò),
+// không chỉ tin vai trò trong phiên — kể cả khi service được gọi trực tiếp.
+export async function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
+  await assertActiveAdmin(actor, tx ?? prisma);
   return claimRepository.listPending(tx);
 }
 
 export async function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+  await assertActiveAdmin(actor, tx ?? prisma);
   const id = claimIdSchema.safeParse(rawId);
   if (!id.success) return null;
   const claim = await claimRepository.findDetail(id.data, tx);

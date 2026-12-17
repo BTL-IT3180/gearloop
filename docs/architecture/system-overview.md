@@ -79,7 +79,7 @@ Nền kèm theo: `prisma/schema.prisma` (nguồn sự thật 16 model) + 3 migra
 | --- | --- | --- |
 | Tầng services | `src/server/services/` | Chưa có thư mục/file nào — nghiệp vụ booking/claim chưa triển khai |
 | Tầng repositories | `src/server/repositories/` | Chưa có thư mục/file nào; các query Auth hiện nằm trong feature, chưa có query domain nào ngoài seed |
-| Guard UI (lớp 1 của RBAC) | `src/middleware.ts` | Chưa có (xem ADR-007 và mục 5) |
+| Guard UI (lớp 1 của RBAC) | `src/middleware.ts` | Đã có từ #279 cho `/admin/**`, `/disputes/**`, `/api/admin/**` (xem mục 5) |
 | Đọc và kiểm tra phiên đăng nhập | Auth.js `auth()` qua `src/lib/auth.ts` | Đã có; các guard domain còn triển khai theo từng endpoint |
 | Các endpoint domain | `src/app/api/items`, `bookings`, `claims`, … | Chưa có; trạng thái từng endpoint xem [api-contract.md](./api-contract.md) |
 
@@ -112,9 +112,13 @@ nghiệp vụ: [api-contract.md](./api-contract.md).
   `src/server/middleware/requireRole.ts` — Next.js không có middleware chain
   kiểu Express nên hàm được gọi tay ở đầu mỗi service/route; ném
   `unauthorized()`/`forbidden()` đã kết nối catalog lỗi.
-- **Kế hoạch — guard 2 lớp (ADR-007):** `src/middleware.ts` chặn route group
-  sai vai trò ở tầng UI (redirect/403) + `requireRole()` đầu mỗi service ở tầng
-  API (403). Nguyên tắc: **UI guard không bao giờ là lớp bảo vệ duy nhất**.
+- **Guard 2 lớp (ADR-007, #279):** `src/middleware.ts` (Node.js runtime) đọc
+  phiên qua `auth()` — vai trò, `isActive` và phiên thu hồi được đối chiếu lại
+  PostgreSQL mỗi request — rồi áp bảng `src/server/middleware/route-access.ts`:
+  chưa đăng nhập → `/login` (API: 401 `ERR-SYS-003`); sai vai trò → giữ URL,
+  hiện trang lỗi quyền với HTTP 403 `ERR-USR-008` (API: JSON 403), không che
+  bằng 404. Lớp 2 vẫn là `requireRole()`/`assertActiveAdmin()` đầu service.
+  Nguyên tắc: **UI guard không bao giờ là lớp bảo vệ duy nhất**.
 - Ma trận quyền (ngắn): Owner chỉ đụng item/booking của mình; Renter chỉ booking
   của mình; Admin toàn quyền đọc + quyền xét xử (claim, khóa), mọi thao tác ghi
   của Admin vào `audit_logs`. Cơ chế đăng nhập hiện dùng Auth.js Credentials,

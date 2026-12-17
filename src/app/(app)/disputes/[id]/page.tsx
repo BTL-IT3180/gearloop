@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
@@ -65,7 +66,7 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
 export default async function DisputePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "ADMIN") notFound();
+  if (user.role !== "ADMIN") return <ForbiddenState />;
   const claim = await getClaimDetail(user, (await params).id);
   if (!claim) notFound();
 
