@@ -1,8 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { summarizeDeposit } from "../../features/deposits/rules";
 import { prisma } from "../db/client";
-import { AppError, unauthorized } from "../errors";
-import { requireRole } from "../middleware/requireRole";
+import { AppError } from "../errors";
 import { bookingRepository } from "../repositories/booking.repository";
 import {
   findDueDepositBookingForUpdate,
@@ -12,6 +11,7 @@ import {
 import { rowLockRepository } from "../repositories/row-lock.repository";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
+import { assertActiveAccount } from "./active-account.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
 import { emitNotifications } from "./notification.service";
@@ -75,11 +75,10 @@ export async function listUserDepositHistory(
   now = new Date(),
   dbClient: PrismaClient = prisma,
 ) {
-  if (!actor) throw unauthorized();
-  requireRole({ user: { id: String(actor.id), role: actor.role } }, "OWNER", "RENTER");
-
   const readDb = tx ?? dbClient;
-  const scope = actor.role === "OWNER" ? { item: { ownerId: actor.id } } : { renterId: actor.id };
+  const account = await assertActiveAccount(actor, readDb, "OWNER", "RENTER");
+
+  const scope = account.role === "OWNER" ? { item: { ownerId: account.id } } : { renterId: account.id };
   const policy = await bookingRepository.findPolicyValue(readDb, "claim_window_hours");
   const claimWindowHours = getClaimWindowHours(policy?.value);
   const cutoff = new Date(now.getTime() - claimWindowHours * HOUR_MS);
