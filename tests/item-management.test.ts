@@ -3,7 +3,7 @@ import type { Role, ItemStatus } from "@prisma/client";
 import type { Session } from "next-auth";
 import { ItemService } from "../src/server/services/item.service";
 import { itemRepository, type ItemWithDetails } from "../src/server/repositories/item.repository";
-import { updateItemSchema } from "../src/lib/validation/item";
+import { updateItemSchema, type UpdateItemInput } from "../src/lib/validation/item";
 import { AppError, ForbiddenError } from "../src/server/errors";
 import { prisma } from "../src/server/db/client";
 
@@ -223,9 +223,9 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
   });
 
   describe("AC-003-08: Ràng buộc tin bị Admin xử lý vi phạm (E-R9, Q9 Bảng c C8)", () => {
-    it.each([
-      { status: "ACTIVE" as ItemStatus },
-      { status: "ARCHIVED" as ItemStatus },
+    it.each<UpdateItemInput>([
+      { status: "ACTIVE" },
+      { status: "ARCHIVED" },
       { title: "Cố tình sửa tiêu đề tin bị đình chỉ" },
     ])(
       "Owner bị từ chối sửa/mở lại/lưu trữ tin SUSPENDED với 409 ERR-USR-024: %j",

@@ -494,12 +494,14 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
       expect(ntf013Delta).toBe(0);
 
       // Dọn booking mới về CANCELLED để kịch bản tiếp theo chỉ còn đúng booking đang thử nghiệm.
-      await rejectBookingRequest(
-        owner,
-        newBookingResult.value.id,
-        { reason: "Dọn dẹp sau kịch bản kiểm thử đồng thời" },
-        { db },
-      );
+      if (newBookingResult.status === "fulfilled") {
+        await rejectBookingRequest(
+          owner,
+          newBookingResult.value.id,
+          { reason: "Dọn dẹp sau kịch bản kiểm thử đồng thời" },
+          { db },
+        );
+      }
     }
   });
 
