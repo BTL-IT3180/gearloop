@@ -32,6 +32,7 @@ const baseItem = {
   id: 1,
   title: "Máy ảnh mirrorless",
   description: "Máy ảnh full-frame dùng ít",
+  condition: "Mới 98%, cảm biến sạch, không trầy xước",
   replacementValueVnd: 55_000_000,
   createdAt: new Date("2026-10-01T00:00:00.000Z"),
   category: { id: 3, name: "Máy ảnh" },
@@ -236,11 +237,13 @@ describe("getPublicItemDetail — AC-004-04 chi tiết", () => {
     ]);
   });
 
-  it("giữ nguyên khung giá (kể cả maxDays null) và thứ tự ảnh", async () => {
+  it("giữ nguyên khung giá (kể cả maxDays null), tình trạng riêng và thứ tự ảnh", async () => {
     findPublicItemByIdMock.mockResolvedValue(detailFixture());
 
     const detail = await getPublicItemDetail(7);
 
+    expect(detail.condition).toBe("Mới 98%, cảm biến sạch, không trầy xước");
+    expect(detail.description).toBe("Máy ảnh full-frame dùng ít");
     expect(detail.rateTiers).toEqual([
       { id: 1, minDays: 1, maxDays: 2, pricePerDayVnd: 250_000 },
       { id: 2, minDays: 3, maxDays: 6, pricePerDayVnd: 200_000 },

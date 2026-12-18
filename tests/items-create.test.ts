@@ -44,7 +44,8 @@ const TODAY = "2030-05-10";
 function validPayload(overrides: Record<string, unknown> = {}) {
   return {
     title: "Sony A7 III + 24-70mm",
-    description: "Máy đẹp 98%, kèm 2 pin và sạc",
+    description: "Full-frame kèm 2 pin, sạc và túi chống sốc",
+    condition: "Máy đẹp 98%, cảm biến sạch, màn hình không trầy xước",
     categoryId: 1,
     pricePerDayVnd: 450000,
     replacementValueVnd: 32000000,
@@ -62,6 +63,8 @@ describe("US-002 validation (parseCreateItemInput)", () => {
   it("chấp nhận dữ liệu hợp lệ và bung đúng ngày UTC không trùng", () => {
     const parsed = parseCreateItemInput(validPayload(), TODAY);
     expect(parsed.title).toBe("Sony A7 III + 24-70mm");
+    expect(parsed.description).toBe("Full-frame kèm 2 pin, sạc và túi chống sốc");
+    expect(parsed.condition).toBe("Máy đẹp 98%, cảm biến sạch, màn hình không trầy xước");
     expect(parsed.depositPercent).toBe(30);
 
     const days = expandAvailabilityRanges(parsed.availabilityRanges);
@@ -80,6 +83,72 @@ describe("US-002 validation (parseCreateItemInput)", () => {
 
     try {
       parseCreateItemInput(validPayload({ title: "", photoUrls: [] }), TODAY);
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("ERR-USR-005");
+      expect((error as AppError).status).toBe(400);
+    }
+  });
+
+  it.each([
+    { label: "thiếu condition", overrides: { condition: undefined } },
+    { label: "condition rỗng", overrides: { condition: "" } },
+    { label: "condition chỉ khoảng trắng", overrides: { condition: "   \t\n " } },
+    { label: "thiếu description", overrides: { description: undefined } },
+    { label: "description rỗng", overrides: { description: "" } },
+    { label: "description chỉ khoảng trắng", overrides: { description: "   " } },
+  ])("#288: tạo tin $label trả ERR-USR-005", ({ overrides }) => {
+    try {
+      parseCreateItemInput(validPayload(overrides), TODAY);
+      expect.unreachable("Phải ném lỗi ERR-USR-005");
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe("ERR-USR-005");
+      expect((error as AppError).status).toBe(400);
+    }
+  });
+
+  it.each([0, 11, 12])(
+    "#288: tạo tin với %i ảnh bị từ chối bằng ERR-USR-005",
+    (photoCount) => {
+      const photoUrls = Array.from(
+        { length: photoCount },
+        (_, i) => `https://cdn.example.com/item-${i + 1}.jpg`,
+      );
+      try {
+        parseCreateItemInput(validPayload({ photoUrls }), TODAY);
+        expect.unreachable("Phải ném lỗi ERR-USR-005");
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).code).toBe("ERR-USR-005");
+        expect((error as AppError).status).toBe(400);
+      }
+    },
+  );
+
+  it.each([1, 10])(
+    "#288: tạo tin với %i ảnh URL hợp lệ (kể cả không có đuôi tệp theo Q7) được chấp nhận",
+    (photoCount) => {
+      const photoUrls = Array.from({ length: photoCount }, (_, i) =>
+        i === 0 ? "/images/camera-main" : `https://cdn.example.com/item/${i + 1}`,
+      );
+      const parsed = parseCreateItemInput(validPayload({ photoUrls }), TODAY);
+      expect(parsed.photoUrls).toHaveLength(photoCount);
+      expect(parsed.photoUrls).toEqual(photoUrls);
+    },
+  );
+
+  it.each([
+    "/api/uploads/condition-photos/550e8400-e29b-41d4-a716-446655440000.jpg",
+    "/api/uploads/condition-photos/evidence.png?token=1",
+    "https://gearloop.vn/api/uploads/condition-photos/evidence.jpg",
+    "ftp://example.com/camera.jpg",
+    "//evil.example.com/camera.jpg",
+    "javascript:alert(1)",
+  ])("#288 (Q7): chặn URL ảnh tin đăng không hợp lệ hoặc trỏ vào ảnh bằng chứng bàn giao (%s)", (badUrl) => {
+    try {
+      parseCreateItemInput(validPayload({ photoUrls: [badUrl] }), TODAY);
+      expect.unreachable("Phải ném lỗi ERR-USR-005");
     } catch (error) {
       expect(error).toBeInstanceOf(AppError);
       expect((error as AppError).code).toBe("ERR-USR-005");
@@ -239,7 +308,53 @@ describe("/api/items route handlers", () => {
     expect(mocks.createItemWithDetails).toHaveBeenCalledTimes(1);
     const createdArgs = mocks.createItemWithDetails.mock.calls[0][1];
     expect(createdArgs.ownerId).toBe(2);
+    expect(createdArgs.description).toBe("Full-frame kèm 2 pin, sạc và túi chống sốc");
+    expect(createdArgs.condition).toBe("Máy đẹp 98%, cảm biến sạch, màn hình không trầy xước");
+    expect(createdArgs.photoUrls).toEqual([
+      "/images/camera.jpg",
+      "https://example.com/a7iii.jpg",
+    ]);
     expect(createdArgs.calendarDates).toHaveLength(4);
+  });
+
+  it("#288: POST /api/items thiếu condition hoặc 0/11 ảnh trả 400 ERR-USR-005 và không tạo bản ghi", async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 2,
+      email: "mai@gearloop.local",
+      name: "Mai",
+      role: "OWNER",
+    });
+    mocks.findUserStatusById.mockResolvedValue({
+      id: 2,
+      role: "OWNER",
+      isActive: true,
+    });
+
+    const invalidPayloads = [
+      validPayload({ condition: "   " }),
+      validPayload({ description: "" }),
+      validPayload({ photoUrls: [] }),
+      validPayload({
+        photoUrls: Array.from({ length: 11 }, (_, i) => `https://cdn.example.com/p-${i + 1}.jpg`),
+      }),
+      validPayload({
+        photoUrls: ["/api/uploads/condition-photos/550e8400-e29b-41d4-a716-446655440000.jpg"],
+      }),
+    ];
+
+    for (const payload of invalidPayloads) {
+      const req = new Request("http://localhost/api/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const res = await POST(req, { params: Promise.resolve({}) });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { code?: string; error?: string };
+      expect(body.code).toBe("ERR-USR-005");
+    }
+
+    expect(mocks.createItemWithDetails).not.toHaveBeenCalled();
   });
 
   it("GET /api/items trả danh sách tin của Owner", async () => {

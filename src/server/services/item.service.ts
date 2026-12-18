@@ -4,6 +4,7 @@ import { resolveDepositCapPercent } from "../../features/deposits/rules";
 import {
   expandAvailabilityRanges,
   parseCreateItemInput,
+  parseUpdateItemInput,
   type UpdateItemInput,
 } from "../../lib/validation/item";
 import { requireOwnership, requireRole } from "../../lib/rbac";
@@ -59,6 +60,7 @@ export async function createOwnerItem(
       categoryId: input.categoryId,
       title: input.title,
       description: input.description,
+      condition: input.condition,
       replacementValueVnd: input.replacementValueVnd,
       pricePerDayVnd: input.pricePerDayVnd,
       depositPercent: input.depositPercent,
@@ -132,6 +134,7 @@ export class ItemService {
     requireRole(session, "OWNER");
     const actorId = Number(session?.user?.id);
     if (!Number.isSafeInteger(actorId) || actorId < 1) throw unauthorized();
+    const validatedInput = parseUpdateItemInput(input);
     const db = options?.db ?? prisma;
 
     return runTransactionWithRetry(
@@ -158,13 +161,13 @@ export class ItemService {
         assertOwnerCanModifyItemStatus(item.status);
 
         // 5. Q9 (Bảng c C1–C7, BR-003-04): Lưu trữ tin (ACTIVE -> ARCHIVED) bị chặn ERR-USR-020 nếu còn booking đang chạy (gồm DEPOSIT_HELD)
-        if (input.status === "ARCHIVED" && item.status !== "ARCHIVED") {
+        if (validatedInput.status === "ARCHIVED" && item.status !== "ARCHIVED") {
           const bookings = await itemRepository.listBookingsForItem(id, tx);
           assertItemCanBeArchivedByOwner(bookings);
         }
 
         // 6. Thực hiện cập nhật trong cùng transaction (ADR-006), bảo toàn snapshot tiền của các booking cũ
-        return itemRepository.update(id, input, tx);
+        return itemRepository.update(id, validatedInput, tx);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );

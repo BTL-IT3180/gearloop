@@ -10,6 +10,7 @@ export type CreateItemRecordInput = {
   categoryId: number;
   title: string;
   description: string;
+  condition: string;
   replacementValueVnd: number;
   pricePerDayVnd: number;
   depositPercent: number;
@@ -28,7 +29,8 @@ export type ItemWithDetails = Prisma.ItemGetPayload<{
 
 export interface UpdateItemRepoInput {
   title?: string;
-  description?: string | null;
+  description?: string;
+  condition?: string;
   replacementValueVnd?: number;
   status?: ItemStatus;
   rateTiers?: Array<{
@@ -99,6 +101,7 @@ export class ItemRepository {
         categoryId: data.categoryId,
         title: data.title,
         description: data.description,
+        condition: data.condition,
         replacementValueVnd: data.replacementValueVnd,
         status: "ACTIVE",
         photos: {
@@ -212,6 +215,7 @@ export class ItemRepository {
     const updateItemData: Prisma.ItemUpdateInput = { updatedAt: new Date() };
     if (data.title !== undefined) updateItemData.title = data.title;
     if (data.description !== undefined) updateItemData.description = data.description;
+    if (data.condition !== undefined) updateItemData.condition = data.condition;
     if (data.replacementValueVnd !== undefined) {
       updateItemData.replacementValueVnd = data.replacementValueVnd;
     }
@@ -241,10 +245,10 @@ export class ItemRepository {
       });
       if (data.photos.length > 0) {
         await client.itemPhoto.createMany({
-          data: data.photos.map((p) => ({
+          data: data.photos.map((p, index) => ({
             itemId: id,
             url: p.url,
-            isBaseline: p.isBaseline ?? false,
+            isBaseline: p.isBaseline ?? index === 0,
           })),
         });
       }
