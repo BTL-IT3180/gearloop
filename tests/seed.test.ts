@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { resolveBookingPricing } from "../src/lib/validation/booking";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 let admin: PrismaClient;
@@ -101,3 +102,40 @@ it.each(["audit-only", "booked-without-ledger", "ledger"])(
     expect(await snapshot()).toEqual(before);
   },
 );
+
+it("covers every advertised calendar duration (1..60 days) including 4-day stove rental", async () => {
+  const items = await db.item.findMany({
+    include: { rateTiers: { orderBy: { minDays: "asc" } }, depositPolicy: true },
+  });
+  expect(items).toHaveLength(4);
+
+  for (const item of items) {
+    for (let days = 1; days <= 60; days++) {
+      const pricing = resolveBookingPricing({
+        days,
+        rateTiers: item.rateTiers,
+        replacementValueVnd: item.replacementValueVnd,
+        depositPolicyPercent: item.depositPolicy?.percent ?? null,
+        depositCapPercent: 50,
+      });
+      expect(pricing).not.toBeNull();
+    }
+  }
+
+  const stove = items.find((it) => it.title.includes("Bếp du lịch"));
+  expect(stove).toBeDefined();
+  const stovePricing = resolveBookingPricing({
+    days: 4,
+    rateTiers: stove!.rateTiers,
+    replacementValueVnd: stove!.replacementValueVnd,
+    depositPolicyPercent: stove!.depositPolicy?.percent ?? null,
+    depositCapPercent: 50,
+  });
+  expect(stovePricing).toEqual({
+    days: 4,
+    pricePerDayVnd: 60_000,
+    totalVnd: 240_000,
+    depositPercent: 30,
+    depositVnd: 360_000,
+  });
+});
