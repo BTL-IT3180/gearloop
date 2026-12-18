@@ -13,6 +13,7 @@ import {
   lockUserAccount,
   unlockUserAccount,
 } from "../src/server/services/admin-user.service";
+import { HOUR_MS } from "../src/server/utils/claim-window";
 import { withDepositBooking } from "./helpers/deposit-booking";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
@@ -204,11 +205,146 @@ describe("Admin user lock/unlock moderation (E3-F4-T1)", () => {
     },
   );
 
-  it.each(["CANCELLED", "RETURNED", "CLOSED"] as const)(
-    "allows locking user when booking is in non-active status %s",
-    async (status: BookingStatus) => {
-      await withDepositBooking(async (tx, { bookingId, renterId }) => {
+  it("blocks locking renter and owner with ERR-USR-024 when RETURNED booking is within claim_window_hours with unsettled DEPOSIT_HELD (A4), and allows once expired without open claim", async () => {
+    await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
+      const admin = await getAdmin(tx);
+      const updatedBooking = await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: "RETURNED" },
+        select: { returnedAt: true },
+      });
+      const returnedAt = updatedBooking.returnedAt!;
+      await tx.depositLedger.create({
+        data: {
+          bookingId,
+          type: "DEPOSIT_HELD",
+          amountVnd: 1_000,
+          eventKey: `booking:${bookingId}:hold`,
+          reason: "Giữ cọc chờ hết cửa sổ 48h",
+          createdById: renterId,
+        },
+      });
+
+      const withinWindowNow = new Date(returnedAt.getTime() + 48 * HOUR_MS - 1_000);
+      const reason = "Khóa tài khoản khi lượt thuê RETURNED chưa quyết toán cọc";
+      for (const targetId of [renterId, ownerId]) {
+        await expect(
+          lockUserAccount(admin, targetId, { reason }, { tx, now: withinWindowNow }),
+        ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
+
+        expect(
+          await tx.user.findUniqueOrThrow({
+            where: { id: targetId },
+            select: { isActive: true },
+          }),
+        ).toEqual({ isActive: true });
+        expect(
+          await tx.notification.count({
+            where: { userId: targetId, code: "NTF-012" },
+          }),
+        ).toBe(0);
+        expect(
+          await tx.auditLog.count({
+            where: {
+              entity: "User",
+              entityId: String(targetId),
+              action: "user.lock",
+            },
+          }),
+        ).toBe(0);
+      }
+
+      // Quá hạn claim_window_hours (>= 48h) và không có claim OPEN/UNDER_REVIEW -> cho phép khóa (tránh kẹt vĩnh viễn)
+      const expiredWindowNow = new Date(returnedAt.getTime() + 48 * HOUR_MS);
+      const lockedAfterExpiry = await lockUserAccount(
+        admin,
+        renterId,
+        { reason: "Khóa sau khi đã quá hạn khiếu nại 48 giờ không có claim" },
+        { tx, now: expiredWindowNow },
+      );
+      expect(lockedAfterExpiry.isActive).toBe(false);
+      expect(lockedAfterExpiry.activeBookings).toEqual([]);
+    });
+  });
+
+  it.each(["OPEN", "UNDER_REVIEW"] as const)(
+    "blocks locking renter and owner with ERR-USR-024 when RETURNED booking has %s DamageClaim (A6/A7)",
+    async (claimStatus) => {
+      await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
         const admin = await getAdmin(tx);
+        await tx.booking.update({
+          where: { id: bookingId },
+          data: { status: "RETURNED" },
+        });
+        await tx.damageClaim.create({
+          data: {
+            bookingId,
+            openedById: ownerId,
+            status: claimStatus,
+            reason: "Thiết bị bị trầy xước khi bàn giao trả",
+            amountRequestedVnd: 400,
+          },
+        });
+
+        for (const targetId of [renterId, ownerId]) {
+          await expect(
+            lockUserAccount(
+              admin,
+              targetId,
+              { reason: "Khóa tài khoản trong lúc còn khiếu nại chưa phân xử" },
+              { tx },
+            ),
+          ).rejects.toMatchObject({ code: "ERR-USR-024", status: 409 });
+
+          expect(
+            await tx.notification.count({
+              where: { userId: targetId, code: "NTF-012" },
+            }),
+          ).toBe(0);
+        }
+      });
+    },
+  );
+
+  it.each(["CANCELLED", "CLOSED", "RESOLVED"] as const)(
+    "allows locking user when booking is settled in terminal status %s (A8)",
+    async (status: BookingStatus) => {
+      await withDepositBooking(async (tx, { bookingId, ownerId, renterId }) => {
+        const admin = await getAdmin(tx);
+        await tx.depositLedger.createMany({
+          data: [
+            {
+              bookingId,
+              type: "DEPOSIT_HELD",
+              amountVnd: 1_000,
+              eventKey: `booking:${bookingId}:hold`,
+              reason: "Giữ cọc",
+              createdById: renterId,
+            },
+            {
+              bookingId,
+              type: "RELEASE",
+              amountVnd: 1_000,
+              eventKey: `booking:${bookingId}:settle`,
+              reason: "Hoàn cọc tất toán",
+              createdById: admin.id,
+            },
+          ],
+        });
+        if (status === "RESOLVED") {
+          await tx.damageClaim.create({
+            data: {
+              bookingId,
+              openedById: ownerId,
+              status: "RESOLVED",
+              reason: "Đã phân xử xong",
+              amountRequestedVnd: 500,
+              amountAwardedVnd: 0,
+              resolvedById: admin.id,
+              resolvedAt: new Date(),
+            },
+          });
+        }
         await tx.booking.update({
           where: { id: bookingId },
           data: { status },
@@ -217,7 +353,7 @@ describe("Admin user lock/unlock moderation (E3-F4-T1)", () => {
         const locked = await lockUserAccount(
           admin,
           renterId,
-          { reason: "Khóa sau khi lượt thuê đã kết thúc" },
+          { reason: "Khóa sau khi lượt thuê đã quyết toán hoàn toàn" },
           { tx },
         );
         expect(locked.isActive).toBe(false);
