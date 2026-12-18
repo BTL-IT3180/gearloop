@@ -135,19 +135,23 @@ bộ query. Hợp đồng từng tầng:
 ```
 .
 ├── src/
-│   ├── app/                   giao diện + api/ (route handlers — tầng HTTP)
-│   ├── features/auth/         Auth.js Credentials, form và actions
-│   ├── lib/auth.ts            helper đọc user/session phía server
+│   ├── app/                   giao diện (gồm (app)/admin/) + api/ (route handlers — tầng HTTP)
+│   ├── features/              UI + logic theo miền (auth, items, bookings, disputes, admin, ...)
+│   ├── lib/
+│   │   ├── auth.ts            helper đọc user/session phía server
+│   │   └── validation/        Zod schemas dùng chung (auth, item, booking, condition-report, ...)
 │   ├── server/
 │   │   ├── services/          nghiệp vụ, transaction
 │   │   ├── repositories/      toàn bộ query Prisma
-│   │   ├── middleware/        requireRole (RBAC 3 vai trò)
-│   │   ├── utils/             zod schemas
+│   │   ├── middleware/        requireRole, route-access (RBAC 3 vai trò)
+│   │   ├── utils/             validation.ts, claim-validation.ts và helper server
 │   │   ├── api/withApi.ts     gói { data } / bắt AppError → { error }
 │   │   ├── errors.ts
 │   │   └── db/client.ts       Prisma singleton
 │   └── db/seed.ts             seed demo (idempotent)
-├── prisma/schema.prisma       NGUỒN SỰ THẬT schema (18 models)
+├── prisma/
+│   ├── schema.prisma          NGUỒN SỰ THẬT schema (20 models; mốc v1.0.0: 19 models)
+│   └── migrations/            9 SQL migrations (mốc v1.0.0: 7 migrations)
 ├── tests/                     vitest — cần database đang chạy
 ├── e2e/                       playwright — smoke test trình duyệt
 ├── docs/                      tài liệu kỹ thuật (mục lục: docs/README.md)
@@ -166,11 +170,7 @@ Lý do từng lựa chọn nằm trong [docs/architecture/adrs/](./docs/architec
 
 ## Mô hình dữ liệu
 
-**18 bảng**: `users`, `categories`, `checklist_template_items`, `items`,
-`item_photos`, `rate_tiers`, `deposit_policies`, `calendar_days`,
-`bookings`, `condition_reports`, `condition_report_entries`,
-`damage_claims`, `deposit_ledgers`, `reviews`, `policy_settings`,
-`audit_logs`, `revoked_auth_sessions`, `notifications`.
+**20 bảng** (20 model trong `prisma/schema.prisma`; mốc `v1.0.0` có 19 model, sau đó bổ sung `ConditionPhotoUpload` qua migration `20261217000000_add_condition_photo_uploads`): `User`, `RevokedAuthSession`, `Category`, `ChecklistTemplateItem`, `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay`, `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `PolicySetting`, `AuditLog`, `Notification`.
 
 Một (thiết bị, ngày) có đúng một dòng CalendarDay nhờ `UNIQUE(itemId, date)`.
 Chống đặt chồng còn cần UPDATE có điều kiện FREE, kiểm tra đủ số ngày và rollback
@@ -197,7 +197,7 @@ luồng xử lý từng endpoint và catalog lỗi:
 | `GET` | `/api/me` | đã đăng nhập | 🚧 S1 | Thông tin user hiện tại |
 | `GET/POST/PATCH` | `/api/admin/users*` | admin | 🚧 S1 | Quản lý user |
 | `GET/POST/PATCH` | `/api/items*` | Owner | ✅ | CRUD thiết bị |
-| `GET` | `/api/items/available?from=&to=` | Renter | ✅ | Tìm thiết bị trống theo khung ngày |
+| `GET` | `/api/items/search?from=&to=` | Renter | ✅ | Tìm thiết bị trống theo khung ngày |
 | `POST` | `/api/bookings` | Renter | ✅ | Đặt lịch (transaction: booking + lịch + cọc) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt/từ chối |
 | `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | ✅ | Biên bản nhận/trả |
