@@ -4,28 +4,77 @@ import { dateRangeSchema, type DateRangeInput } from "./date-range";
 
 export const DEPOSIT_MIN_PERCENT = 20;
 export const DEPOSIT_MAX_PERCENT = 50;
+export const MIN_ITEM_PHOTOS = 1;
 export const MAX_ITEM_PHOTOS = 10;
+export const MAX_ITEM_PHOTO_URL_LENGTH = 2000;
+export const CONDITION_UPLOAD_PATH_PREFIX = "/api/uploads/";
 
-const photoUrlSchema = z
+/**
+ * Q7 (D5): Đường dẫn ảnh tin đăng không được trỏ vào kho tệp bằng chứng bàn giao (/api/uploads/...).
+ */
+export function isConditionUploadUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/")) {
+    const pathname = trimmed.split(/[?#]/, 1)[0].toLowerCase();
+    return (
+      pathname === "/api/uploads" ||
+      pathname.startsWith(CONDITION_UPLOAD_PATH_PREFIX)
+    );
+  }
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const pathname = new URL(trimmed).pathname.toLowerCase();
+      return (
+        pathname === "/api/uploads" ||
+        pathname.startsWith(CONDITION_UPLOAD_PATH_PREFIX)
+      );
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Q7 (D5): Ảnh tin đăng là URL công khai (đường dẫn tương đối `/...` hoặc `http(s)://...`),
+ * không yêu cầu tải tệp lên và không được trỏ vào kho bằng chứng bàn giao `/api/uploads/...`.
+ */
+export function isValidItemPhotoUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > MAX_ITEM_PHOTO_URL_LENGTH) return false;
+  if (isConditionUploadUrl(trimmed)) return false;
+
+  if (trimmed.startsWith("/")) {
+    return !trimmed.startsWith("//");
+  }
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export const photoUrlSchema = z
   .string()
   .trim()
-  .min(1)
-  .refine(
-    (value) =>
-      value.startsWith("/") ||
-      value.startsWith("https://") ||
-      value.startsWith("http://"),
-    "URL ảnh không hợp lệ",
-  );
+  .min(1, "URL ảnh không được để trống")
+  .max(MAX_ITEM_PHOTO_URL_LENGTH, "URL ảnh quá dài")
+  .refine(isValidItemPhotoUrl, "URL ảnh thiết bị không hợp lệ");
 
 export const createItemInputSchema = z.object({
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().min(1).max(4000),
+  condition: z.string().trim().min(1).max(1000),
   categoryId: z.coerce.number().int().positive(),
   replacementValueVnd: z.coerce.number().int(),
   pricePerDayVnd: z.coerce.number().int(),
   depositPercent: z.coerce.number().int(),
-  photoUrls: z.array(photoUrlSchema).min(1).max(MAX_ITEM_PHOTOS),
+  photoUrls: z.array(photoUrlSchema).min(MIN_ITEM_PHOTOS).max(MAX_ITEM_PHOTOS),
   availabilityRanges: z.array(dateRangeSchema).min(1),
 });
 
@@ -49,12 +98,17 @@ function collectMissingRequiredLabels(raw: Record<string, unknown>): string[] {
   if (typeof raw.description !== "string" || !raw.description.trim()) {
     missing.push("Mô tả");
   }
+  if (typeof raw.condition !== "string" || !raw.condition.trim()) {
+    missing.push("Tình trạng thiết bị");
+  }
   const categoryId = Number(raw.categoryId);
   if (!Number.isSafeInteger(categoryId) || categoryId < 1) {
     missing.push("Danh mục");
   }
-  if (!Array.isArray(raw.photoUrls) || raw.photoUrls.length < 1) {
+  if (!Array.isArray(raw.photoUrls) || raw.photoUrls.length < MIN_ITEM_PHOTOS) {
     missing.push("Ảnh thiết bị");
+  } else if (raw.photoUrls.length > MAX_ITEM_PHOTOS) {
+    missing.push("Ảnh thiết bị (tối đa 10 ảnh)");
   } else if (
     raw.photoUrls.some((url) => !photoUrlSchema.safeParse(url).success)
   ) {
@@ -203,7 +257,7 @@ export const rateTierInputSchema = z
 
 export const itemPhotoInputSchema = z.object({
   id: z.number().int().positive().optional(),
-  url: z.string().min(1, "URL ảnh không được để trống"),
+  url: photoUrlSchema,
   isBaseline: z.boolean().optional(),
 });
 
@@ -217,8 +271,14 @@ export const updateItemSchema = z.object({
   description: z
     .string()
     .trim()
-    .max(5000, "Mô tả không được vượt quá 5000 ký tự")
-    .nullable()
+    .min(1, "Mô tả không được để trống")
+    .max(4000, "Mô tả không được vượt quá 4000 ký tự")
+    .optional(),
+  condition: z
+    .string()
+    .trim()
+    .min(1, "Tình trạng thiết bị không được để trống")
+    .max(1000, "Tình trạng thiết bị không được vượt quá 1000 ký tự")
     .optional(),
   replacementValueVnd: z
     .number()
@@ -229,9 +289,57 @@ export const updateItemSchema = z.object({
   rateTiers: z.array(rateTierInputSchema).optional(),
   photos: z
     .array(itemPhotoInputSchema)
-    .min(1, "Tin đăng phải có tối thiểu 1 ảnh")
+    .min(MIN_ITEM_PHOTOS, "Tin đăng phải có tối thiểu 1 ảnh")
+    .max(MAX_ITEM_PHOTOS, "Tin đăng chỉ được tối đa 10 ảnh")
     .optional(),
 });
+
+/**
+ * Kiểm tra dữ liệu cập nhật tin đăng (US-003 / E4-F4-T2 #288):
+ * - Nếu gửi `description` hoặc `condition` thì không được rỗng/chỉ khoảng trắng/null (ERR-USR-005).
+ * - Nếu gửi `photos` thì phải từ 1–10 URL hợp lệ theo cùng quy tắc Q7 (không trỏ vào `/api/uploads/...`).
+ */
+export function parseUpdateItemInput(input: unknown): UpdateItemInput {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new AppError("ERR-USR-005", ["Dữ liệu cập nhật"], 400);
+  }
+
+  const raw = input as Record<string, unknown>;
+  const missing: string[] = [];
+
+  if ("description" in raw && raw.description !== undefined) {
+    if (typeof raw.description !== "string" || !raw.description.trim()) {
+      missing.push("Mô tả");
+    }
+  }
+  if ("condition" in raw && raw.condition !== undefined) {
+    if (typeof raw.condition !== "string" || !raw.condition.trim()) {
+      missing.push("Tình trạng thiết bị");
+    }
+  }
+  if ("photos" in raw && raw.photos !== undefined) {
+    if (!Array.isArray(raw.photos) || raw.photos.length < MIN_ITEM_PHOTOS) {
+      missing.push("Ảnh thiết bị");
+    } else if (raw.photos.length > MAX_ITEM_PHOTOS) {
+      missing.push("Ảnh thiết bị (tối đa 10 ảnh)");
+    } else if (
+      raw.photos.some((photo) => !itemPhotoInputSchema.safeParse(photo).success)
+    ) {
+      missing.push("Ảnh thiết bị hợp lệ");
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new AppError("ERR-USR-005", missing, 400);
+  }
+
+  const parsed = updateItemSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AppError("ERR-USR-005", ["Dữ liệu cập nhật"], 400);
+  }
+
+  return parsed.data;
+}
 
 export const itemIdParamSchema = z.object({
   id: z.coerce.number().int().positive("Mã thiết bị không hợp lệ"),
