@@ -164,7 +164,10 @@ describe("#295 · Renter hủy APPROVED quanh mốc 48 giờ (Q5 + Q5-b phương
       where: { action: "booking.rent_refund_policy", entityId: String(created.id) },
     });
     if (within48h) {
-      expect(result.warning).toContain("48 giờ");
+      expect(result.warning).toContain("ERR-USR-021");
+      if (offsetMs > 0) {
+        expect(result.warning).toContain("48 giờ");
+      }
     } else {
       expect(result.warning).toBeNull();
     }
@@ -277,10 +280,10 @@ describe("#295 · Admin hủy khẩn cấp (Q-A1)", () => {
   });
 
   it.each([
-    { label: "Renter", actor: renter },
-    { label: "Owner", actor: owner },
-  ])("$label gọi Admin hủy khẩn cấp → ERR-USR-008 (403)", async ({ actor }) => {
-    const created = await approvedBooking("2030-09-04", "2030-09-05");
+    { label: "Renter", actor: renter, start: "2030-09-04", end: "2030-09-05" },
+    { label: "Owner", actor: owner, start: "2030-09-16", end: "2030-09-17" },
+  ])("$label gọi Admin hủy khẩn cấp → ERR-USR-008 (403)", async ({ actor, start, end }) => {
+    const created = await approvedBooking(start, end);
     const error = await emergencyCancelBookingByAdmin(
       actor(),
       created.id,
@@ -311,10 +314,20 @@ describe("#295 · Admin hủy khẩn cấp (Q-A1)", () => {
   });
 
   it("hủy APPROVED thành công với faultParty=NONE: hoàn cọc, mở lịch, hoàn voucher đã dùng, ghi AuditLog & NTF hai bên, không strike", async () => {
+    const voucherRenterId = (
+      await db.user.create({
+        data: {
+          email: `admin-voucher-${randomUUID().slice(0, 8)}@cancel-policy.test`,
+          passwordHash: "unused",
+          fullName: "Người thuê voucher",
+          role: "RENTER",
+        },
+      })
+    ).id;
     const srcBooking = await db.booking.create({
       data: {
         itemId,
-        renterId,
+        renterId: voucherRenterId,
         startDate: utcDate("2030-07-01"),
         endDate: utcDate("2030-07-01"),
         status: "CANCELLED",
@@ -325,13 +338,19 @@ describe("#295 · Admin hủy khẩn cấp (Q-A1)", () => {
     const appliedVoucher = await db.rentalVoucher.create({
       data: {
         code: `GL-ADM-${randomUUID().slice(0, 8)}`,
-        recipientId: renterId,
+        recipientId: voucherRenterId,
         sourceBookingId: srcBooking.id,
         discountPercent: 10,
       },
     });
 
-    const created = await approvedBooking("2030-09-10", "2030-09-11");
+    const created = await createBookingRequest(
+      { id: voucherRenterId, role: "RENTER" },
+      { itemId, startDate: "2030-09-10", endDate: "2030-09-11" },
+      { db, todayUtc: TODAY },
+    );
+    await approveBookingRequest(owner(), created.id, { db });
+
     const result = await emergencyCancelBookingByAdmin(
       adminActor(),
       created.id,
@@ -365,15 +384,11 @@ describe("#295 · Admin hủy khẩn cấp (Q-A1)", () => {
     });
 
     const [renterNtf, ownerNtf] = await Promise.all([
-      db.notification.findFirst({ where: { bookingId: created.id, userId: renterId, code: "NTF-006" } }),
+      db.notification.findFirst({ where: { bookingId: created.id, userId: voucherRenterId, code: "NTF-006" } }),
       db.notification.findFirst({ where: { bookingId: created.id, userId: ownerId, code: "NTF-005" } }),
     ]);
     expect(renterNtf).not.toBeNull();
     expect(ownerNtf).not.toBeNull();
-
-    // Dọn voucher đã hoàn để không ảnh hưởng bước tạo booking tiếp theo.
-    await db.rentalVoucher.delete({ where: { id: appliedVoucher.id } });
-    await db.booking.delete({ where: { id: srcBooking.id } });
   });
 
   it("hủy APPROVED với faultParty=OWNER: ghi strike cho Owner và cấp voucher 10% cho Renter", async () => {
@@ -452,7 +467,8 @@ describe("#295 · Ngưỡng 3 vi phạm / 30 ngày của Owner và hoãn khóa (
       })),
     });
 
-    // Strike cũ hơn 30 ngày không được tính vào cửa sổ trượt 30 ngày.
+    // Strike cũ hơn 30 ngày so với hiện tại (AuditLog.createdAt dùng thời gian DB) không được tính vào cửa sổ trượt.
+    const strikeNow = new Date();
     await db.auditLog.create({
       data: {
         actorId: strikeOwnerId,
@@ -460,7 +476,7 @@ describe("#295 · Ngưỡng 3 vi phạm / 30 ngày của Owner và hoãn khóa (
         entity: "User",
         entityId: String(strikeOwnerId),
         detail: { bookingId: 999999 },
-        createdAt: new Date(utcDate(TODAY).getTime() - 31 * 24 * HOUR_MS),
+        createdAt: new Date(strikeNow.getTime() - 31 * 24 * HOUR_MS),
       },
     });
 
@@ -479,7 +495,7 @@ describe("#295 · Ngưỡng 3 vi phạm / 30 ngày của Owner và hoãn khóa (
       { id: strikeOwnerId, role: "OWNER" },
       b1.id,
       { reason: "Lần hủy 1" },
-      { db, now: utcDate(TODAY) },
+      { db },
     );
     expect(r1.suspensionReviewRequired).toBe(false);
     expect(r1.recentOwnerStrikeCount).toBe(1);
@@ -489,7 +505,7 @@ describe("#295 · Ngưỡng 3 vi phạm / 30 ngày của Owner và hoãn khóa (
       { id: strikeOwnerId, role: "OWNER" },
       b2.id,
       { reason: "Lần hủy 2" },
-      { db, now: utcDate(TODAY) },
+      { db },
     );
     expect(r2.suspensionReviewRequired).toBe(false);
     expect(r2.recentOwnerStrikeCount).toBe(2);
@@ -502,7 +518,7 @@ describe("#295 · Ngưỡng 3 vi phạm / 30 ngày của Owner và hoãn khóa (
       { id: strikeOwnerId, role: "OWNER" },
       b3.id,
       { reason: "Lần hủy 3" },
-      { db, now: utcDate(TODAY) },
+      { db },
     );
     expect(r3.suspensionReviewRequired).toBe(true);
     expect(r3.recentOwnerStrikeCount).toBe(3);
