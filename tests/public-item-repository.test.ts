@@ -404,24 +404,108 @@ describe("Kho tin công khai (public-item-repository)", () => {
       expect(page.total).toBe(2);
     });
 
-    it("ngày BLOCKED của chủ không loại tin: tin B vẫn xuất hiện", async () => {
+    // #292: chỉ cần một ngày trong khoảng không phải FREE (BLOCKED, BOOKED hay thiếu dòng) là loại tin.
+    it("#292: ngày BLOCKED (bảo trì) trong khoảng loại tin B, ngoài khoảng thì không", async () => {
       const blockedDay = shiftIsoDay(fixture.today, 2);
-      const dayRef = { itemId_date: { itemId: fixture.items.b, date: utcDay(blockedDay) } };
-      await db.calendarDay.update({ where: dayRef, data: { kind: "BLOCKED" } });
-      try {
-        const page = await repository.findPublicItems({
-          from: shiftIsoDay(fixture.today, 1),
-          to: shiftIsoDay(fixture.today, 3),
-          sort: "newest",
-          page: 1,
-          pageSize: 12,
-        });
+      await db.calendarDay.update({
+        where: { itemId_date: { itemId: fixture.items.b, date: utcDay(blockedDay) } },
+        data: { kind: "BLOCKED" },
+      });
 
-        expect(page.items.map((row) => row.id)).toContain(fixture.items.b);
-        expect(page.total).toBe(2);
-      } finally {
-        await db.calendarDay.update({ where: dayRef, data: { kind: "FREE" } });
+      const covering = await repository.findPublicItems({
+        from: shiftIsoDay(fixture.today, 1), to: shiftIsoDay(fixture.today, 3),
+        sort: "newest", page: 1, pageSize: 12,
+      });
+      expect(covering.items.map((row) => row.id)).toEqual([fixture.items.a]);
+      expect(covering.total).toBe(1);
+
+      const after = await repository.findPublicItems({
+        from: shiftIsoDay(fixture.today, 3), to: shiftIsoDay(fixture.today, 4),
+        sort: "newest", page: 1, pageSize: 12,
+      });
+      expect(after.items.map((row) => row.id)).toEqual([fixture.items.b, fixture.items.a]);
+    });
+
+    it("#292: ngày thiếu dòng CalendarDay (chưa mở cho thuê) loại tin, kể cả khoảng vượt cuối lịch", async () => {
+      await db.calendarDay.delete({
+        where: { itemId_date: { itemId: fixture.items.a, date: utcDay(shiftIsoDay(fixture.today, 10)) } },
+      });
+      const gap = await repository.findPublicItems({
+        from: shiftIsoDay(fixture.today, 9), to: shiftIsoDay(fixture.today, 11),
+        sort: "newest", page: 1, pageSize: 12,
+      });
+      expect(gap.items.map((row) => row.id)).toEqual([fixture.items.b]);
+
+      // Lịch B chỉ tới hôm nay + 59, lịch A tới hôm nay + 60.
+      const beyond = await repository.findPublicItems({
+        from: shiftIsoDay(fixture.today, 59), to: shiftIsoDay(fixture.today, 60),
+        sort: "newest", page: 1, pageSize: 12,
+      });
+      expect(beyond.items.map((row) => row.id)).toEqual([fixture.items.a]);
+      expect(beyond.total).toBe(1);
+    });
+
+    it("#292: tin của chủ bị khóa không vào kết quả dù đủ mọi ngày FREE", async () => {
+      await db.calendarDay.create({
+        data: { itemId: fixture.items.e, date: utcDay(shiftIsoDay(fixture.today, 1)), kind: "FREE" },
+      });
+      const page = await repository.findPublicItems({
+        from: shiftIsoDay(fixture.today, 1), to: shiftIsoDay(fixture.today, 1),
+        sort: "newest", page: 1, pageSize: 12,
+      });
+      expect(page.items.map((row) => row.id)).not.toContain(fixture.items.e);
+      expect(page.total).toBe(2);
+    });
+  });
+
+  describe("#292 — thứ tự cố định và phân trang trong cơ sở dữ liệu", () => {
+    // 7 tin cùng createdAt, cùng giá: chỉ id phân xử thứ tự.
+    const createTiedItems = async () => {
+      const ids: number[] = [];
+      for (let index = 0; index < 7; index += 1) {
+        const item = await db.item.create({ data: {
+          ownerId: fixture.ownerSecond.id,
+          categoryId: fixture.toolsCategory.id,
+          title: `Khoan cùng giá ${index}`,
+          replacementValueVnd: 2_000_000,
+          status: "ACTIVE",
+          createdAt: new Date("2026-11-10T00:00:00.000Z"),
+          rateTiers: { create: [{ minDays: 1, maxDays: null, pricePerDayVnd: 50_000 }] },
+        } satisfies Prisma.ItemUncheckedCreateInput });
+        ids.push(item.id);
       }
+      return ids;
+    };
+
+    it.each(["newest", "price_asc", "price_desc"] as const)(
+      "sort=%s: các trang pageSize 3 ghép lại không lặp, không sót và theo id giảm dần khi hòa",
+      async (sort) => {
+        const tiedIds = await createTiedItems();
+        const filters = { categoryId: fixture.toolsCategory.id, sort, pageSize: 3 };
+        const pages = await Promise.all(
+          [1, 2, 3].map((page) => repository.findPublicItems({ ...filters, page })),
+        );
+
+        expect(pages.map((page) => page.items.length)).toEqual([3, 3, 1]);
+        expect(pages.every((page) => page.total === 7)).toBe(true);
+        const seen = pages.flatMap((page) => page.items.map((row) => row.id));
+        expect(seen).toEqual([...tiedIds].sort((a, b) => b - a));
+      },
+    );
+
+    it("từ khóa chứa % hoặc _ chỉ khớp đúng ký tự đó, không thành ký tự đại diện", async () => {
+      await db.item.create({ data: {
+        ownerId: fixture.ownerSecond.id,
+        categoryId: fixture.toolsCategory.id,
+        title: "Pin sạc 100% dung lượng",
+        replacementValueVnd: 500_000,
+        status: "ACTIVE",
+      } satisfies Prisma.ItemUncheckedCreateInput });
+
+      const percent = await repository.findPublicItems({ q: "100%", sort: "newest", page: 1, pageSize: 12 });
+      expect(percent.items.map((row) => row.title)).toEqual(["Pin sạc 100% dung lượng"]);
+      const wildcard = await repository.findPublicItems({ q: "L_u", sort: "newest", page: 1, pageSize: 12 });
+      expect(wildcard.total).toBe(0);
     });
   });
 
