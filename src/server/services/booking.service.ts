@@ -276,6 +276,13 @@ export async function approveBookingRequest(
         throw new AppError("ERR-SYS-002");
       }
 
+      if (
+        !checkFullDepositHeld(booking.ledgerEntries, booking.depositVnd)
+          .isConsistent
+      ) {
+        throw new AppError("ERR-SYS-001");
+      }
+
       const updated = await bookingRepository.transitionBookingStatusFromAny(
         tx,
         {
