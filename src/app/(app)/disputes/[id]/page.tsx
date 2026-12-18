@@ -83,7 +83,9 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
         <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
         {claim.reportedEntryLabel && <p className="text-sm">Hạng mục khiếu nại · {claim.reportedEntryLabel}</p>}
-        <p className="whitespace-pre-wrap break-words">{claim.reason}</p>
+        <p className="whitespace-pre-wrap break-words">
+          <span className="font-medium">Lý do mở khiếu nại:</span> {claim.reason}
+        </p>
         {claim.status === "OPEN" && <ReviewClaimButton claimId={claim.id} />}
         {claim.status === "UNDER_REVIEW" && <Badge variant="info">Đang xem xét</Badge>}
         {claim.status === "RESOLVED" && <Badge variant="success">Đã phân xử</Badge>}
