@@ -15,7 +15,7 @@ Stack hiện tại:
 - Tailwind CSS v4.
 - Prisma và PostgreSQL 16; Neon trên cloud, Docker ở local.
 - Xác thực bằng Auth.js Credentials, bcrypt và JWT session cookie `httpOnly`; không tự tạo hệ thống session song song.
-- Zod để kiểm tra dữ liệu đầu vào; schema validation đặt theo cấu trúc hiện có trong `src/server/utils/`.
+- Zod để kiểm tra dữ liệu đầu vào; schema validation đặt theo cấu trúc hiện có trong `src/lib/validation/` và `src/server/utils/{validation,claim-validation}.ts`.
 - Vitest để kiểm thử.
 
 Không tự ý đổi framework, package manager, dependency cốt lõi hoặc cách tổ chức dự án nếu chưa được phê duyệt theo quy trình của nhóm.
@@ -63,11 +63,12 @@ Không tự ý chuyển từ kiến trúc API Routes sang Server Actions, không
 
 ### Cấu trúc thư mục dự án
 
-- `src/app/`: giao diện và API routes.
+- `src/app/`: giao diện (gồm trang quản trị tại `src/app/(app)/admin/`) và API routes.
+- `src/lib/validation/`: Zod schemas dùng chung giữa form và API.
 - `src/server/services/`: nghiệp vụ và transaction.
 - `src/server/repositories/`: truy vấn dữ liệu.
 - `src/server/middleware/`: session và phân quyền.
-- `src/server/utils/`: Zod schemas và helper.
+- `src/server/utils/`: helper validation phía server (`src/server/utils/validation.ts`, `src/server/utils/claim-validation.ts`) và tiện ích transaction/claim-window.
 - `src/server/errors.ts`: `AppError` và các tiện ích xử lý lỗi.
 - `src/server/db/client.ts`: Prisma Client.
 - `src/db/seed.ts`: dữ liệu mẫu.
@@ -76,7 +77,7 @@ Không tự ý chuyển từ kiến trúc API Routes sang Server Actions, không
 - `docs/`: toàn bộ tài liệu dự án (mục lục tại `docs/README.md`, ADR tại `docs/architecture/adrs/`).
 - `.github/`: CI/CD, template và quy ước cộng tác.
 
-> Ghi chú hiện trạng: các tầng `services/`, `repositories/`, session middleware và `src/middleware.ts` đang được dựng dần theo sprint và **chưa đầy đủ trong repo** tại thời điểm 12/11/2026; hiện trạng triển khai xem `docs/architecture/system-overview.md`.
+> Ghi chú hiện trạng: các tầng `src/server/services/`, `src/server/repositories/`, `src/server/middleware/` và `src/middleware.ts` đã được triển khai theo kiến trúc phân tầng; chi tiết đối chiếu hiện trạng xem `docs/architecture/system-overview.md`.
 
 Chỉ thay đổi cấu trúc trên khi có quyết định được phê duyệt.
 
@@ -217,7 +218,7 @@ Phân công hiện tại:
 |---|---|
 | A | Auth/RBAC/users, CI/CD; `src/app/(auth)`, `src/server/middleware/`, `.github/` |
 | B | Domain, schema và repository; `prisma/`, `src/server/repositories/`, domain services |
-| C | Transaction và admin; booking/claim/ledger services, `src/app/(admin)` |
+| C | Transaction và admin; booking/claim/ledger services, `src/app/(app)/admin/` |
 | D | QA, seed và tài liệu; `tests/`, `src/db/`, `docs/` |
 
 Quy tắc:

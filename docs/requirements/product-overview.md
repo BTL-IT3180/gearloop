@@ -71,7 +71,7 @@ số 5). Ma trận quyền chi tiết:
 | Ràng buộc | Nội dung | Nguồn |
 | --- | --- | --- |
 | Thời hạn | Demo cuối + nộp báo cáo **08/12/2026**; lộ trình 6 tuần 28/10 → 08/12/2026 (S1–S3 + Sprint 0, freeze 05/12) | [../planning/gearloop_project_plan.md](../planning/gearloop_project_plan.md) §1.1, §1.2 |
-| Quy mô dữ liệu | Schema **16 models** (nguồn sự thật: `prisma/schema.prisma`): User, Category, ChecklistTemplateItem, Item, ItemPhoto, RateTier, DepositPolicy, CalendarDay, Booking, ConditionReport, ConditionReportEntry, DamageClaim, DepositLedger, Review, PolicySetting, AuditLog | README § Mô hình dữ liệu; [../architecture/database-design.md](../architecture/database-design.md) §1 |
+| Quy mô dữ liệu | Schema **20 models** (mốc `v1.0.0`: 19 models; nguồn sự thật: `prisma/schema.prisma`): `User`, `RevokedAuthSession`, `Category`, `ChecklistTemplateItem`, `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay`, `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `PolicySetting`, `AuditLog`, `Notification` | README § Mô hình dữ liệu; [../architecture/database-design.md](../architecture/database-design.md) §1 |
 | Tài chính | Cọc = **sổ ghi nội bộ**; không cổng thanh toán thật (Stripe/MoMo); có thể thay bằng mock PSP sau nếu giảng viên yêu cầu | `prod.md` cũ §3 (đã hợp nhất); plan §7.1 A7 |
 | Không AI/ML | Không gợi ý giá, không chấm ảnh hư hỏng, không phát hiện gian lận — **giới hạn cứng của môn học** | `prod.md` cũ §3 (đã hợp nhất) |
 | RBAC | Đúng 3 vai trò, mỗi vai có CRUD thực sự; thêm vai phải sửa enum — chủ ý không làm | [../architecture/adrs/007-rbac-3-roles.md](../architecture/adrs/007-rbac-3-roles.md) |

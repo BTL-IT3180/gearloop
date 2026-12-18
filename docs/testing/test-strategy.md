@@ -61,7 +61,7 @@ migrate/seed:
 - `auth.spec.ts`: thông tin đăng nhập sai dùng ERR-USR-010 chung; đăng nhập
   đúng role từ DB và đăng xuất xóa session.
 - Chạy local bằng `npx playwright install chromium` (một lần), sau đó
-  `DATABASE_URL=... npm run test:e2e`.
+  `DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm run test:e2e`.
 
 `src/features/auth/credentials.test.ts` kiểm tra xác thực credentials bằng
 PostgreSQL đã seed: mật khẩu/role hợp lệ, mật khẩu sai, user không tồn tại,
@@ -90,7 +90,9 @@ Test plan chi tiết theo từng AC/BR của Sprint 1 (US-001→US-004): [test-p
 
 ```bash
 docker compose up -d db
-DATABASE_URL="postgres://gearloop:gearloop@localhost:55432/gearloop_test" npm test
+DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm run db:deploy
+DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm run db:seed
+DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm test
 ```
-(DB test phải được migrate và seed trước; có thể dùng `make test` theo Makefile.
-CI tự migrate và seed DB trống. Không dùng `db push`: nó bỏ qua CHECK/trigger.)
+(Luôn chạy migration `npm run db:deploy` / `npx prisma migrate deploy` **trước** khi nạp dữ liệu mẫu `npm run db:seed`; có thể dùng `make test` theo Makefile — cổng Compose là `4300` cho app và `55433` cho PostgreSQL.
+CI tự migrate trước rồi seed DB trống. Không dùng `db push`: nó bỏ qua CHECK/trigger.)
