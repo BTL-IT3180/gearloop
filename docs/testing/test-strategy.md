@@ -2,9 +2,22 @@
 
 Mục đích: Chiến lược kiểm thử và regression của GearLoop; bảng kiểm kê chi tiết từng suite hiện có nằm ở [test-cases.md](./test-cases.md).
 
-Triết lý mirror từ template: **bộ test bảo vệ tính năng đã có**, chạy lại sau
-mỗi story mới để code mới không làm vỡ luồng cũ. Test dùng HTTP thật và
-PostgreSQL thật — **không mock** (mock chỉ che giấu lỗi tích hợp).
+Triết lý của bộ test: **bảo vệ tính năng đã có**, chạy lại sau mỗi story mới
+để code mới không làm vỡ luồng cũ. Thay vì khẳng định chung "không giả lập",
+dự án phân tách rõ phạm vi được phép giả lập và phạm vi bắt buộc chạy tích hợp
+thật:
+
+- **Kiểm thử đường dẫn API (API route tests):** được phép giả lập xác thực
+  (auth) và dịch vụ (service) để kiểm tra nhanh hợp đồng HTTP, validate đầu vào,
+  mã trạng thái và envelope `{ data }` / `{ error }`.
+- **Kiểm thử chặn yêu cầu giao diện & kiểm tra nhanh (smoke check):** việc chặn
+  request để trả lỗi `409` (như kịch bản kiểm tra xung đột giao diện) hoặc chạy
+  smoke check (`e2e/smoke.spec.ts`) chỉ xác minh phản ứng giao diện (trạng thái
+  nút, thông báo lỗi, giữ input, render cơ bản), **không chứng minh được tích
+  hợp HTTP và PostgreSQL thật**.
+- **Kiểm thử tích hợp & E2E thật:** các suite DB trong `tests/` và các luồng
+  trình duyệt thật trong `e2e/` (không intercept HTTP, không bỏ qua luồng UI)
+  mới là bằng chứng cho tích hợp giữa giao diện, API HTTP và PostgreSQL thật.
 
 ## 1. Phạm vi hiện tại (S1)
 
@@ -57,9 +70,30 @@ mẫu lỗi giữa chừng. Kiểm tra exit code và dữ liệu trước/sau, k
 `e2e/` — kiểm tra luồng trình duyệt với Playwright Chromium và PostgreSQL đã
 migrate/seed:
 
-- `smoke.spec.ts`: mở trang chủ và xác nhận heading hiển thị.
+- `smoke.spec.ts`: kiểm tra nhanh mở trang chủ và xác nhận heading hiển thị
+  (chỉ xác minh phản ứng giao diện cơ bản, không thay thế bằng chứng tích hợp
+  HTTP + PostgreSQL).
 - `auth.spec.ts`: thông tin đăng nhập sai dùng ERR-USR-010 chung; đăng nhập
   đúng role từ DB và đăng xuất xóa session.
+- `renter-booking-journey.spec.ts`:
+  - Hai kịch bản theo viewport (mobile `390x844` và desktop `1440x900`) chặn
+    `POST /api/bookings` để trả lỗi `409`: chỉ xác minh phản ứng giao diện
+    (validate ngày, trạng thái đang gửi `disabled`/`aria-busy`, hiển thị lỗi và
+    giữ nguyên giá trị đã nhập), **không chứng minh tích hợp HTTP và PostgreSQL
+    thật**.
+  - Kịch bản đặt chỗ thành công thật (không mock/intercept HTTP, không tạo đơn
+    trực tiếp bằng API hay Prisma): dùng Chromium thật mở trang thiết bị cô lập,
+    chọn khung ngày hợp lệ, gửi biểu mẫu đặt thuê qua UI, sau đó tải lại trang
+    (`page.reload()`) để chứng minh tích hợp đầu cuối giữa UI, API HTTP và
+    PostgreSQL thật:
+    1. Đơn đặt (`Booking`) được lưu thực tế ở trạng thái `DEPOSIT_HELD` và vẫn
+       hiển thị trên `/bookings` sau khi tải lại trang.
+    2. Lịch thiết bị (`CalendarDay`) chuyển sang `BOOKED` gắn đúng `bookingId`
+       cho khoảng ngày đã chọn, đồng thời khung ngày trống trên trang chi tiết
+       thiết bị cập nhật tách khoảng sau khi tải lại trang.
+    3. Sổ giao dịch đặt cọc (`DepositLedger`) tạo bản ghi `DEPOSIT_HELD` tương
+       ứng đúng số tiền cọc và khóa `booking:<id>:hold`, khớp với mục `Đã ghi
+       sổ HOLD` trên UI.
 - Chạy local bằng `npx playwright install chromium` (một lần), sau đó
   `DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm run test:e2e`.
 

@@ -129,6 +129,7 @@ const itemDetailSelect = {
   id: true,
   title: true,
   description: true,
+  condition: true,
   replacementValueVnd: true,
   createdAt: true,
   category: { select: { id: true, name: true } },

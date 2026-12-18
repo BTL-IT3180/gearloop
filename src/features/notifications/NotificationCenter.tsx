@@ -81,6 +81,9 @@ export function NotificationCenter({
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
   const selected =
     items.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+  const missingSelected =
+    initialSelectedId !== null &&
+    !items.some((item) => item.id === initialSelectedId);
   const bookingListPath =
     userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
   const claimHref = selected && (selected.code === "NTF-010" || selected.code === "NTF-011") &&
@@ -182,6 +185,15 @@ export function NotificationCenter({
           )}
         </div>
       </div>
+
+      {missingSelected && (
+        <div
+          role="status"
+          className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-4 py-3 text-sm text-[var(--color-text-muted)]"
+        >
+          Thông báo được chọn không còn khả dụng hoặc không thuộc tài khoản của bạn.
+        </div>
+      )}
 
       {visibleItems.length === 0 ? (
         <EmptyState

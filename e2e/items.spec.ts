@@ -64,8 +64,11 @@ test("OWNER validates, publishes, hides and restores an item", async ({ page, br
 
     await page.getByLabel("Tiêu đề thiết bị").fill(uniqueTitle);
     await page
-      .getByLabel(/Mô tả & tình trạng thiết bị/)
-      .fill("Gimbal chống rung 3 trục kèm hộp cứng, hoạt động ổn định.");
+      .getByLabel(/Mô tả chi tiết/)
+      .fill("Gimbal chống rung 3 trục kèm hộp cứng và dây sạc.");
+    await page
+      .getByLabel(/Tình trạng thiết bị/)
+      .fill("Mới 98%, trục gimbal hoạt động ổn định, không va đập.");
     await page.getByLabel("Giá thuê / ngày (VND)").fill("250000");
     await page.getByLabel("Giá trị thay thế (VND)").fill("12000000");
     await page.getByLabel("Mức cọc (%)").fill("60");
@@ -116,6 +119,9 @@ test("OWNER validates, publishes, hides and restores an item", async ({ page, br
       await guest.goto(searchUrl);
       await result.click();
       await expect(guest.getByRole("heading", { name: uniqueTitle, exact: true })).toBeVisible();
+      await expect(
+        guest.getByText("Mới 98%, trục gimbal hoạt động ổn định, không va đập."),
+      ).toBeVisible();
     } finally {
       await guest.close();
     }
