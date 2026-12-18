@@ -17,6 +17,7 @@ import { errorMessage as catalogErrorMessage } from "@/lib/error-catalog";
 import {
   ALLOWED_CONDITION_PHOTO_MIME_TYPES,
   getCapturedAtError,
+  isValidConditionPhotoUrl,
   MAX_CONDITION_PHOTO_BYTES,
   validateConditionReportDraft,
   type ConditionReportDraftValidation,
@@ -30,7 +31,6 @@ interface EntryDraft {
   state: "OK" | "NOT_OK" | "";
   note: string;
   photoUrl: string;
-  photoSource: "upload" | "url" | null;
   uploadedFileName: string | null;
   uploading: boolean;
   uploadError: string | null;
@@ -41,7 +41,6 @@ function createEmptyEntryDraft(): EntryDraft {
     state: "",
     note: "",
     photoUrl: "",
-    photoSource: null,
     uploadedFileName: null,
     uploading: false,
     uploadError: null,
@@ -63,16 +62,10 @@ function toIsoTimestamp(localValue: string): string {
   return parsed.toISOString();
 }
 
+/** Chỉ xem trước ảnh do hệ thống lưu (#281); không tải URL ngoài vào trình duyệt. */
 function safePreviewUrl(value: string): string | null {
   const trimmed = value.trim();
-  if (
-    trimmed &&
-    (/^\/(?![\\/])[^\\]*$/.test(trimmed) ||
-      (/^https?:\/\//i.test(trimmed) && URL.canParse(trimmed)))
-  ) {
-    return trimmed;
-  }
-  return null;
+  return trimmed && isValidConditionPhotoUrl(trimmed) ? trimmed : null;
 }
 
 export function ConditionReportForm({
@@ -229,6 +222,8 @@ export function ConditionReportForm({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("bookingId", String(bookingId));
+      formData.append("phase", phase);
       formData.append("capturedAt", isoTimestamp);
 
       const response = await fetch("/api/uploads/condition-photos", {
@@ -258,7 +253,6 @@ export function ConditionReportForm({
         uploading: false,
         uploadError: null,
         photoUrl: payload.data!.url,
-        photoSource: "upload",
         uploadedFileName: file.name,
       }));
     } catch {
@@ -276,7 +270,6 @@ export function ConditionReportForm({
     updateDraft(checklistItemId, (prev) => ({
       ...prev,
       photoUrl: "",
-      photoSource: null,
       uploadedFileName: null,
       uploadError: null,
     }));
@@ -537,7 +530,7 @@ export function ConditionReportForm({
                     fullWidth
                   />
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4">
                     <div className="flex flex-col gap-1.5">
                       <label
                         htmlFor={`upload-${phase}-${item.id}`}
@@ -569,37 +562,17 @@ export function ConditionReportForm({
                           Đang kiểm tra định dạng và tải ảnh...
                         </p>
                       )}
-                      {draft.uploadError && (
+                      {(draft.uploadError ||
+                        entryError?.photoUrl ||
+                        (validation?.photosError && !draft.photoUrl.trim())) && (
                         <p className="text-xs font-medium text-[var(--color-status-error)]">
-                          {draft.uploadError}
+                          {draft.uploadError ??
+                            entryError?.photoUrl ??
+                            "Cần tối thiểu 1 ảnh cho biên bản."}
                         </p>
                       )}
                     </div>
 
-                    <Input
-                      label="Hoặc URL ảnh minh chứng"
-                      placeholder="/api/uploads/condition-photos/... hoặc https://..."
-                      value={draft.photoUrl}
-                      error={
-                        entryError?.photoUrl ??
-                        (validation?.photosError && !draft.photoUrl.trim()
-                          ? "Cần tối thiểu 1 ảnh cho biên bản."
-                          : undefined)
-                      }
-                      onChange={(event) => {
-                        const nextUrl = event.target.value;
-                        clearFileInputElement(item.id);
-                        updateDraft(item.id, (prev) => ({
-                          ...prev,
-                          photoUrl: nextUrl,
-                          photoSource: nextUrl.trim() ? "url" : null,
-                          uploadedFileName: null,
-                          uploadError: null,
-                        }));
-                        clearEntryValidationField(item.id, "photoUrl");
-                      }}
-                      fullWidth
-                    />
                   </div>
 
                   {draft.photoUrl.trim() && (
@@ -608,10 +581,9 @@ export function ConditionReportForm({
                         <span>
                           Ảnh đang dùng:{" "}
                           <strong className="text-[var(--color-navy)]">
-                            {draft.photoSource === "upload" &&
-                            draft.uploadedFileName
+                            {draft.uploadedFileName
                               ? `Tệp đã tải lên (${draft.uploadedFileName})`
-                              : "Liên kết URL"}
+                              : "Tệp đã tải lên"}
                           </strong>
                         </span>
                         <button
