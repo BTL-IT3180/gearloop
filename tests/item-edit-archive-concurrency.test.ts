@@ -71,11 +71,25 @@ function book(itemId: number, startDate: string, endDate: string) {
   );
 }
 
-function reportPayload() {
+/** Biên bản có ảnh chờ hợp lệ (#281) của đúng người thao tác, lượt thuê và giai đoạn. */
+async function reportPayload(uploaderId: number, bookingId: number, phase: "PICKUP" | "RETURN") {
+  const filename = `${randomUUID()}.jpg`;
+  await db.conditionPhotoUpload.create({
+    data: {
+      filename,
+      uploaderId,
+      bookingId,
+      phase,
+      mimeType: "image/jpeg",
+      sizeBytes: 1024,
+      capturedAt: CAPTURE_NOW,
+      expiresAt: new Date(CAPTURE_NOW.getTime() + 24 * 60 * 60 * 1000),
+    },
+  });
   return {
     capturedAt: "2030-09-05T09:50:00.000Z",
     note: "Nguyên vẹn",
-    entries: [{ checklistItemId, state: "OK" as const, note: null, photoUrl: "/api/uploads/condition-photos/sample.jpg" }],
+    entries: [{ checklistItemId, state: "OK" as const, note: null, photoUrl: `/api/uploads/condition-photos/${filename}` }],
   };
 }
 
@@ -374,9 +388,9 @@ describe("E4-F4-T1 (#287): sửa và lưu trữ tin an toàn khi chạy đồng 
     await expectArchiveBlocked(); // C1 DEPOSIT_HELD
     await approveBookingRequest(owner, created.id, { db });
     await expectArchiveBlocked(); // C2 APPROVED
-    await confirmBookingPickup({ id: renterId, role: "RENTER" }, created.id, reportPayload(), { db, now: CAPTURE_NOW });
+    await confirmBookingPickup({ id: renterId, role: "RENTER" }, created.id, await reportPayload(renterId, created.id, "PICKUP"), { db, now: CAPTURE_NOW });
     await expectArchiveBlocked(); // C3 PICKED_UP
-    await confirmBookingReturn(owner, created.id, reportPayload(), { db, now: CAPTURE_NOW });
+    await confirmBookingReturn(owner, created.id, await reportPayload(ownerId, created.id, "RETURN"), { db, now: CAPTURE_NOW });
 
     // C4: RETURNED chưa quyết toán -> cho phép; lượt thuê và sổ cọc không đổi.
     const beforeArchive = await bookingRows(created.id);
