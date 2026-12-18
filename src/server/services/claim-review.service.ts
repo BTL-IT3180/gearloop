@@ -13,6 +13,7 @@ import { claimDecisionSchema, claimIdSchema, openClaimSchema } from "../utils/cl
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
 import { parseInput, parseValidatedInput } from "../utils/validation";
+import { assertActiveAccount } from "./active-account.service";
 import { extractCapturedAtByPhase } from "./condition-report.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
@@ -24,18 +25,15 @@ export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   return actor.id;
 }
 
-export function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+// Xem và phân xử khiếu nại đối chiếu lại admin trong PostgreSQL (còn hoạt động, đúng
+// vai trò), không chỉ tin vai trò trong phiên — kể cả khi service được gọi trực tiếp.
+export async function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
   return claimRepository.listPending(tx);
 }
 
 export async function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
-  const actorId = requireClaimAdmin(actor);
-  const db = tx ?? prisma;
-  const actorRecord = await bookingRepository.findUserById(actorId, db);
-  if (!actorRecord) throw new AppError("ERR-SYS-003");
-  if (!actorRecord.isActive) throw new AppError("ERR-USR-011");
-  if (actorRecord.role !== "ADMIN") throw new AppError("ERR-USR-008");
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
   const id = claimIdSchema.safeParse(rawId);
   if (!id.success) return null;
   const claim = await claimRepository.findDetail(id.data, tx);
@@ -58,6 +56,7 @@ export async function startClaimReview(
 ) {
   const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
+  await assertActiveAccount(actor, tx ?? dbClient, "ADMIN");
 
   async function startReview(db: Prisma.TransactionClient) {
     const scope = await rowLockRepository.findClaimLockScope(db, id);
@@ -233,6 +232,7 @@ export async function resolveClaim(
     defaultCode: "ERR-USR-019",
     codeByPath: { reason: "ERR-USR-023" },
   });
+  await assertActiveAccount(actor, tx ?? dbClient, "ADMIN");
 
   async function settle(db: Prisma.TransactionClient) {
     const scope = await rowLockRepository.findClaimLockScope(db, id);
