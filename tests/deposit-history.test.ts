@@ -71,10 +71,13 @@ describe("deposit history", () => {
         select: { id: true, role: true },
       });
       expect(otherActors).toHaveLength(2);
-      for (const actor of [...otherActors, { id: renterId, role: "OWNER" as const },
-        { id: ownerId, role: "RENTER" as const }]) {
+      for (const actor of otherActors) {
         const history = await listUserDepositHistory(actor, tx);
         expect(history.map((booking) => booking.bookingId)).not.toContain(bookingId);
+      }
+      // #279: vai trò lấy từ PostgreSQL — gọi với vai trò giả mạo bị từ chối hẳn.
+      for (const forged of [{ id: renterId, role: "OWNER" as const }, { id: ownerId, role: "RENTER" as const }]) {
+        await expect(listUserDepositHistory(forged, tx)).rejects.toMatchObject({ code: "ERR-USR-008" });
       }
 
       await expect(listUserDepositHistory(null, tx)).rejects.toMatchObject({ code: "ERR-SYS-003" });
@@ -93,7 +96,8 @@ describe("deposit history", () => {
       expect(before.find((booking) => booking.bookingId === bookingId)?.balanceVnd).toBe(1_000);
       expect(await settleDueDeposits({ now: new Date(dueAt.getTime() - 1), tx }))
         .toEqual({ examinedCount: 0, settledCount: 0 });
-      await listUserDepositHistory({ id: ownerId, role: "RENTER" }, tx);
+      await expect(listUserDepositHistory({ id: ownerId, role: "RENTER" }, tx))
+        .rejects.toMatchObject({ code: "ERR-USR-008" });
       expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
         .toMatchObject({ status: "RETURNED" });
 
@@ -156,4 +160,20 @@ describe("deposit history", () => {
       });
     },
   );
+
+  it("rejects a locked account before reading, leaving the hold untouched", async () => {
+    await withDepositBooking(async (tx, { bookingId, renterId }) => {
+      await returnBookingWithHold(tx, bookingId);
+      await tx.user.update({ where: { id: renterId }, data: { isActive: false } });
+
+      // #279: phiên cũ còn mang role RENTER nhưng PostgreSQL nói tài khoản đã khóa.
+      await expect(listUserDepositHistory({ id: renterId, role: "RENTER" }, tx))
+        .rejects.toMatchObject({ code: "ERR-USR-011" });
+      expect(await tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
+        .toMatchObject({ status: "RETURNED" });
+      expect(await tx.depositLedger.findMany({ where: { bookingId }, select: { type: true } }))
+        .toEqual([{ type: "DEPOSIT_HELD" }]);
+      expect(await tx.notification.count({ where: { bookingId } })).toBe(0);
+    });
+  });
 });

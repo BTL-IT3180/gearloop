@@ -41,6 +41,18 @@ describe("JWT session revocation", () => {
     expect(await validateSessionToken(second, false)).toMatchObject({ sessionId: second.sessionId });
   });
 
+  it("takes the role from PostgreSQL, not from a forged token claim", async () => {
+    const renter = await prisma.user.findUniqueOrThrow({
+      where: { email: "an@gearloop.local" },
+      select: { id: true },
+    });
+    const session = await validateSessionToken({ sub: String(renter.id) }, true);
+    if (!session) throw new Error("Sign-in failed");
+
+    const forged = await validateSessionToken({ ...session, role: "ADMIN" }, false);
+    expect(forged).toMatchObject({ sub: String(renter.id), role: "RENTER" });
+  });
+
   it("requires login again for a legacy JWT without a session ID", async () => {
     expect(await validateSessionToken({ sub: "1", role: "OWNER" }, false)).toBeNull();
   });
