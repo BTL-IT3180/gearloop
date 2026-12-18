@@ -39,6 +39,15 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
     },
   };
 
+  const activeOwnerRow = {
+    id: 1,
+    email: "mai@gearloop.local",
+    fullName: "Mai",
+    role: "OWNER" as Role,
+    isActive: true,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+  };
+
   beforeEach(() => {
     vi.restoreAllMocks();
     itemService = new ItemService();
@@ -50,6 +59,7 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       }
       return Promise.all(callback);
     });
+    vi.spyOn(itemRepository, "lockActorById").mockResolvedValue(activeOwnerRow);
     vi.spyOn(itemRepository, "lockItemById").mockResolvedValue({
       id: mockItem.id,
       ownerId: mockItem.ownerId,
@@ -219,6 +229,25 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       expect(err).toBeInstanceOf(ForbiddenError);
       expect(err.code).toBe("ERR-USR-008");
       expect(err.status).toBe(403);
+    });
+
+    it("#287: Owner vừa bị khóa tài khoản bị từ chối ERR-USR-011 trước khi đọc hoặc ghi tin", async () => {
+      vi.spyOn(itemRepository, "lockActorById").mockResolvedValue({
+        ...activeOwnerRow,
+        isActive: false,
+      });
+      const findById = vi.spyOn(itemRepository, "findById");
+      const update = vi.spyOn(itemRepository, "update");
+
+      const err = await itemService
+        .updateItem(10, { status: "ARCHIVED" }, mockSession("1", "OWNER"))
+        .catch((e) => e);
+
+      expect(err).toBeInstanceOf(AppError);
+      expect(err.code).toBe("ERR-USR-011");
+      expect(itemRepository.lockItemById).not.toHaveBeenCalled();
+      expect(findById).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
     });
   });
 

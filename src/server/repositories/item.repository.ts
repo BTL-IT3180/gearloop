@@ -171,6 +171,12 @@ export class ItemRepository {
     });
   }
 
+  /** Rank 1: khóa FOR SHARE dòng User của người thao tác, chặn Admin khóa tài khoản chen giữa. */
+  async lockActorById(userId: number, tx: Prisma.TransactionClient) {
+    const [locked = null] = await rowLockRepository.lockUsers(tx, [userId], "SHARE");
+    return locked;
+  }
+
   async lockItemById(itemId: number, tx: Prisma.TransactionClient) {
     const [locked = null] = await rowLockRepository.lockItems(
       tx,
@@ -201,7 +207,9 @@ export class ItemRepository {
   async update(id: number, data: UpdateItemRepoInput, tx?: PrismaTx): Promise<ItemWithDetails> {
     const client = this.getClient(tx);
 
-    const updateItemData: Prisma.ItemUpdateInput = {};
+    // Luôn ghi dòng Item (kể cả khi chỉ đổi bảng giá/ảnh): giao dịch đặt thuê Serializable đang chờ
+    // khóa Item sẽ gặp 40001 và thử lại với giá mới, thay vì tính tiền từ snapshot cũ.
+    const updateItemData: Prisma.ItemUpdateInput = { updatedAt: new Date() };
     if (data.title !== undefined) updateItemData.title = data.title;
     if (data.description !== undefined) updateItemData.description = data.description;
     if (data.replacementValueVnd !== undefined) {
