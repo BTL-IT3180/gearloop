@@ -161,6 +161,8 @@ docker compose cp ./gearloop-backup.sql db:/tmp/gearloop-backup.sql
 docker compose exec -T db psql -U gearloop -d gearloop -v ON_ERROR_STOP=1 -f /tmp/gearloop-backup.sql
 ```
 
+> Lưu ý: `gearloop-backup.sql` (và các tệp `.sql` sao lưu cục bộ ngoài `prisma/migrations/`) đã được loại khỏi cả `.gitignore` và `.dockerignore`; tuyệt đối không commit hay chia sẻ nội dung bản sao lưu chứa dữ liệu nhạy cảm.
+
 Chi tiết kịch bản demo và tài khoản seed: [./demo-seed-checklist.md](./demo-seed-checklist.md).
 
 ## 9. Xử lý sự cố
