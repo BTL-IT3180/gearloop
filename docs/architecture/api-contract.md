@@ -92,6 +92,8 @@ POST /api/bookings { itemId, startDate, endDate }
   2. Tính totalVnd từ rate_tiers (khoảng ngày áp tier nào) — snapshot;
      tự áp dụng voucher 10% chưa dùng (nếu có), chỉ cho Renter nhận voucher,
      giảm làm tròn xuống đến VND nguyên, depositVnd không đổi
+     [ĐỀ XUẤT US-016 #314: thêm voucherId?: number | null — không gửi thì
+      không dùng phiếu; phiếu sai/đã dùng → ERR-USR-025]
   3. Tính depositVnd = replacement_value_vnd × percent / 100 (≤ deposit_cap_percent)
   4. prisma.$transaction:
        a. INSERT Booking (REQUESTED, snapshot tiền)
@@ -250,6 +252,7 @@ sprint, chưa tồn tại.
 | `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
 | `DELETE` | `/api/items/:id` | Owner | 🚧 S1 | Xóa mềm/lưu trữ nâng cao ngoài phạm vi `PATCH` (US-003 dùng `PATCH` status `ARCHIVED`) |
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
+| `GET` | `/api/vouchers` | Renter | 🚧 | Đề xuất — ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016, chờ duyệt #314) |
 | `GET` | `/api/bookings/owner` | Owner | ✅ | Danh sách đơn thuê thuộc thiết bị của Owner (US-007) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
 | `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `RELEASE` 100% cọc + `NTF-003`, US-007) |

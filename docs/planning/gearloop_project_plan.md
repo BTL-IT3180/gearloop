@@ -211,6 +211,17 @@
 
 **Đối chiếu tổng:** Epic 0 = 35 SP · Epic 1 = 51 SP · Epic 2 = 69 SP · Epic 3 = 62 SP → **217 SP / 98 task** (xem kiểm tra capacity ở §4).
 
+### 3.1 Bổ sung Sprint 4 — E4-F10 Ví voucher (đề xuất US-016, chưa phê duyệt)
+
+Bảng trên là kế hoạch 6 tuần gốc (E0–E3). Dòng dưới chỉ thêm feature E4-F10; các feature E4 khác theo dõi ở Epic #256. AC/BR: specs mục US-016; hợp đồng: [e4-f10-t1-voucher-wallet-contract.md](./e4-f10-t1-voucher-wallet-contract.md).
+
+| AT RISK | Level | Task ID (WBS) | TASK NAME | FEATURE TYPE | RESPONSIBLE | STORY POINTS | START | FINISH | DURATION (DAYS) | STATUS | COMMENTS |
+|---|---|---|---|---|---|---:|---|---|---:|---|---|
+| Yes | L2 — Feature | E4-F10 | Ví voucher và quyền chọn dùng phiếu (#266) | Booking | Nguyễn Hồng Đức (Lê Anh Dũng tư vấn) | 10 | 19/12 | 21/12 | 3 | In Progress | 3 task · 10 SP · chỉ bắt đầu sau khi đóng hết P0 (E4-F2, E4-F3) |
+| Yes | L3 — Task | E4-F10-T1 | Chốt đặc tả ví voucher (#314) | Booking | Nguyễn Hồng Đức | 2 | 19/12 | 19/12 | 1 | In Progress | US-016 · AC-016-01…08 · BR-016-01…05 · ADR-010 sửa đổi; kiểm tra độc lập: Phạm Trung Anh |
+| Yes | L3 — Task | E4-F10-T2 | API ví và dùng phiếu khi tạo đơn thuê (#315) | Booking | Nguyễn Hồng Đức | 5 | 19/12 | 20/12 | 2 | Not Started | AC-016-01…08 · `ERR-USR-025` · không migration; phụ thuộc E4-F10-T1 được duyệt |
+| Yes | L3 — Task | E4-F10-T3 | Giao diện chọn phiếu và kiểm thử đầu cuối (#316) | Booking | Nguyễn Hồng Đức | 3 | 20/12 | 20/12 | 1 | Not Started | AC-016-02/03/06 trên Playwright bản release; phụ thuộc E4-F10-T2 |
+
 ## 4. Kiểm tra capacity (tổng SP chia theo tuần làm việc)
 
 **[ASSUMPTION]** Capacity ~40 SP/tuần cho 8 người (≈ 5 SP/người/tuần) → 6 tuần làm việc = **240 SP**. Kế hoạch: **217 SP** (≈ 90%), buffer **23 SP (~9%)** dùng để hấp thụ rủi ro chưa chốt (Q1–Q12) và slip 1–2 ngày trên đường găng.
@@ -236,6 +247,8 @@
 | P3 | Vũ Đức Hiếu + Nguyễn Quốc Anh | Search & Booking flow | E0-F4, US-004, US-005, US-007, US-008, QA chéo | 55 |
 | P4 | Trần Tiến Đạt + Phạm Trung Anh | Auth/RBAC, Deposit ledger, Dispute | E0-F2, US-001, US-009, US-012, QA chéo | 51 |
 | — | Task toàn nhóm (gate/review/freeze/demo) | — | — | 13 |
+
+**Sprint 4 (17–21/12):** E4-F10 thêm 10 SP cho cặp P1, ngoài 217 SP của kế hoạch gốc; nằm trong khung chốt cứng 22:00 21/12/2026.
 
 ## 5. Project Network Diagram (CPM — finish→start, lag 0)
 
@@ -343,6 +356,8 @@
 | E3-F6-T4 | E3-F6-T3, E3-F5-T4 | 06/12 | 06/12 | 06/12 | 06/12 | 1 | 0 |
 | E3-F6-T5 | E3-F6-T4 | 07/12 | 07/12 | 07/12 | 07/12 | 1 | 0 |
 | E3-F6-T6 | E3-F6-T5 | 08/12 | 08/12 | 08/12 | 08/12 | 1 | 0 |
+
+**Sprint 4 — E4-F10 (finish→start):** đóng hết P0 E4-F2, E4-F3 → `E4-F10-T1` (duyệt Contract) → `E4-F10-T2` → `E4-F10-T3`. Chuỗi này không thuộc đường găng của demo v1; trễ thì US-016 giữ trạng thái đề xuất, không chặn phát hành v2.
 
 ### 5.1 Xác định đường găng (Slack = 0)
 
@@ -491,5 +506,6 @@ flowchart LR
 | Q12 | Thời lượng phiên đăng nhập — **đã chốt 13/11/2026: 8 giờ** (nửa thời lượng; ADR-008) | E1-F1-T1, E1-F1-T4 | 04/11 | Cấu hình timeout (đề xuất 8h); khóa user → hủy hiệu lực phiên — nửa xử lý phiên khi tài khoản bị khóa: vẫn mở (pod A) |
 | Q13 | US-012 Should → Must? | — (ưu tiên E3-F3) | 01/11 | Đề xuất nâng Must (đường găng) |
 | Q14 | Chat/thương lượng giá có làm không? | — | 01/11 | Giữ Won't cho 6 tuần |
+| Q15 | US-016: Renter tự chọn voucher thay cho tự áp dụng (ADR-010)? | E4-F10-T2, E4-F10-T3 | 19/12 | Giữ tự áp dụng phiếu cũ nhất như ADR-010; không làm ví |
 
 *Q1–Q12 lấy từ `gearloop_user_story_specs.md` Phụ lục D; Q13–Q14 từ câu hỏi mở trong `gearloop_user_stories.md`. Không hạng mục nào gắn [ĐỀ XUẤT] được coi là acceptance contract cuối cho tới khi nhóm chốt.*
