@@ -10,6 +10,7 @@ type DepositBookingFixture = {
 
 export async function withDepositBooking(
   run: (tx: Prisma.TransactionClient, fixture: DepositBookingFixture) => Promise<void>,
+  options?: { depositVnd?: number },
 ) {
   requireTestDatabaseUrl();
   const rollback = new Error("Rollback deposit test fixture");
@@ -30,7 +31,7 @@ export async function withDepositBooking(
           startDate: new Date("2030-01-01"),
           endDate: new Date("2030-01-02"),
           totalVnd: 3_000,
-          depositVnd: 1_000,
+          depositVnd: options?.depositVnd ?? 1_000,
         },
         select: { id: true },
       });

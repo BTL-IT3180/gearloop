@@ -102,7 +102,7 @@ describe("Admin claim settlement", () => {
       });
       await tx.booking.update({
         where: { id: bookingId },
-        data: { status: "RETURNED", depositVnd: 19_250_000 },
+        data: { status: "RETURNED" },
       });
       await tx.conditionReport.createMany({
         data: [
@@ -211,7 +211,7 @@ describe("Admin claim settlement", () => {
           amountAwardedVnd: 500_000,
         }),
       );
-    });
+    }, { depositVnd: 19_250_000 });
   });
 
   it("E4-F3-T6 (#286): cho phép phán quyết 0 VND (không trừ cọc) không cần deductPercent", async () => {
