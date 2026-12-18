@@ -19,9 +19,12 @@ import {
   type BookingHandoverRecord,
   type DbClient,
 } from "../repositories/condition-report.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
+import { runTransactionWithRetry } from "../utils/transaction";
 import { isConcurrencyConflict, type BookingActor } from "./booking.service";
 import { emitNotification } from "./notification.service";
+import { attachConditionPhotosToReport } from "./upload.service";
 
 export type ChecklistTemplateItemView = {
   id: number;
@@ -317,8 +320,23 @@ export async function confirmBookingPickup(
   const session = toRbacSession(renter);
 
   try {
-    return await db.$transaction(
+    return await runTransactionWithRetry(
+      db,
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingHierarchy(
+          tx,
+          scope,
+          "NO_KEY_UPDATE",
+        );
+        const lockedRenter = users.find((user) => user.id === renter.id);
+        if (lockedRenter && !lockedRenter.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await conditionReportRepository.findBookingForHandover(
           tx,
           bookingId,
@@ -359,6 +377,15 @@ export async function confirmBookingPickup(
             note: parsed.note,
             entries: parsed.entries,
           });
+
+        await attachConditionPhotosToReport(tx, {
+          actorId: renter.id,
+          bookingId: booking.id,
+          phase: "PICKUP",
+          reportId: createdReport.id,
+          photoUrls: parsed.entries.map((entry) => entry.photoUrl),
+          now: options?.now ?? new Date(),
+        });
 
         await bookingRepository.createAuditLog(tx, {
           actorId: renter.id,
@@ -433,8 +460,23 @@ export async function confirmBookingReturn(
   const session = toRbacSession(owner);
 
   try {
-    return await db.$transaction(
+    return await runTransactionWithRetry(
+      db,
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingHierarchy(
+          tx,
+          scope,
+          "NO_KEY_UPDATE",
+        );
+        const lockedOwner = users.find((user) => user.id === owner.id);
+        if (lockedOwner && !lockedOwner.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await conditionReportRepository.findBookingForHandover(
           tx,
           bookingId,
@@ -476,6 +518,15 @@ export async function confirmBookingReturn(
             note: parsed.note,
             entries: parsed.entries,
           });
+
+        await attachConditionPhotosToReport(tx, {
+          actorId: owner.id,
+          bookingId: booking.id,
+          phase: "RETURN",
+          reportId: createdReport.id,
+          photoUrls: parsed.entries.map((entry) => entry.photoUrl),
+          now: options?.now ?? new Date(),
+        });
 
         const [detail, policy] = await Promise.all([
           conditionReportRepository.findBookingForHandover(tx, booking.id),

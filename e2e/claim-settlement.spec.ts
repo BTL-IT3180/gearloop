@@ -3,6 +3,26 @@ import { PrismaClient } from "@prisma/client";
 import { formatVnd } from "../src/features/items/format";
 import { requireTestDatabaseUrl } from "../tests/helpers/test-database";
 
+const MINIMAL_PNG_BUFFER = Buffer.from(
+  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082",
+  "hex",
+);
+
+/** Tải ảnh bàn giao thật qua API (#281): biên bản chỉ nhận ảnh do hệ thống lưu. */
+async function uploadEvidence(page: Page, bookingId: number, phase: "PICKUP" | "RETURN") {
+  const response = await page.request.post("/api/uploads/condition-photos", {
+    multipart: {
+      file: { name: `${phase.toLowerCase()}-evidence.png`, mimeType: "image/png", buffer: MINIMAL_PNG_BUFFER },
+      bookingId: String(bookingId),
+      phase,
+      capturedAt: new Date().toISOString(),
+    },
+  });
+  const body = await response.json();
+  expect(response.status(), JSON.stringify(body)).toBe(200);
+  return (body.data as { url: string }).url;
+}
+
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -29,7 +49,6 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     });
     const date = available.date.toISOString().slice(0, 10);
     const checklist = available.item.category.checklistItems;
-    const evidencePhoto = "/images/demo/sony-a7iii.jpg";
 
     await signIn(renter, "an@gearloop.local");
     const created = await renter.request.post("/api/bookings", {
@@ -41,15 +60,17 @@ test("opens a claim after return and settles the deposit exactly once", async ({
 
     await signIn(owner, "mai@gearloop.local");
     expect((await owner.request.post(`/api/bookings/${bookingId}/approve`)).status()).toBe(200);
+    const pickupPhoto = await uploadEvidence(renter, bookingId, "PICKUP");
     expect((await renter.request.post(`/api/bookings/${bookingId}/pickup`, { data: {
       capturedAt: new Date().toISOString(), note: "Thiết bị nguyên vẹn khi nhận",
-      entries: checklist.map(({ id }, index) => ({ checklistItemId: id, state: "OK", photoUrl: index === 0 ? evidencePhoto : null })),
+      entries: checklist.map(({ id }, index) => ({ checklistItemId: id, state: "OK", photoUrl: index === 0 ? pickupPhoto : null })),
     } })).status()).toBe(200);
+    const returnPhoto = await uploadEvidence(owner, bookingId, "RETURN");
     expect((await owner.request.post(`/api/bookings/${bookingId}/return`, { data: {
       capturedAt: new Date().toISOString(), note: "Phát hiện vết xước khi trả",
       entries: checklist.map(({ id }, index) => ({
         checklistItemId: id, state: index === 0 ? "NOT_OK" : "OK",
-        note: index === 0 ? "Vết xước trên thân thiết bị" : null, photoUrl: index === 0 ? evidencePhoto : null,
+        note: index === 0 ? "Vết xước trên thân thiết bị" : null, photoUrl: index === 0 ? returnPhoto : null,
       })),
     } })).status()).toBe(200);
 
