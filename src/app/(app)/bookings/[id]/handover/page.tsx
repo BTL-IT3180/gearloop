@@ -187,6 +187,8 @@ export default async function BookingHandoverPage({
               <p className="font-semibold">
                 Khiếu nại #{claim.id} · {claim.status === "RESOLVED" ? "Đã phân xử" : "Đang chờ phân xử"}
               </p>
+              <p className="font-semibold">Lý do mở khiếu nại</p>
+              <p className="whitespace-pre-wrap break-words">{claim.reason}</p>
               <p>Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
               {claim.amountAwardedVnd !== null && (
                 <p>Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(booking.depositVnd - claim.amountAwardedVnd)}</p>
@@ -233,7 +235,11 @@ export default async function BookingHandoverPage({
         </div>
       )}
       {detail.canOpenClaim && returnReport && (
-        <OpenClaimForm bookingId={booking.id} entries={returnReport.entries.filter(({ state }) => state === "NOT_OK")} />
+        <OpenClaimForm
+          bookingId={booking.id}
+          depositVnd={booking.depositVnd}
+          entries={returnReport.entries.filter(({ state }) => state === "NOT_OK")}
+        />
       )}
     </div>
   );

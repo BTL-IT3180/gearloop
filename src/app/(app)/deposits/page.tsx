@@ -1,4 +1,4 @@
-import type { LedgerEntryType } from "@prisma/client";
+import type { BookingStatus, LedgerEntryType } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
 import { formatVnd } from "@/features/items/format";
@@ -13,6 +13,19 @@ const labels: Record<LedgerEntryType, string> = {
   RELEASE: "Hoàn cọc",
   DEDUCT: "Khấu trừ",
   VOID: "Hủy giữ cọc",
+};
+
+const statusLabels: Record<BookingStatus, string> = {
+  REQUESTED: "Chờ xử lý",
+  DEPOSIT_HELD: "Đã giữ cọc",
+  APPROVED: "Đã duyệt",
+  PICKED_UP: "Đang thuê",
+  RETURN_PENDING: "Chờ xác nhận trả",
+  RETURNED: "Đã trả",
+  CLOSED: "Đã tất toán",
+  DISPUTED: "Đang tranh chấp",
+  RESOLVED: "Đã phân xử",
+  CANCELLED: "Đã hủy",
 };
 
 const formatTime = new Intl.DateTimeFormat("vi-VN", {
@@ -47,13 +60,15 @@ export default async function DepositsPage() {
           description="Số dư cọc và lịch sử sẽ hiện ở đây khi có lượt thuê."
         />
       ) : (
-        bookings.map(({ bookingId, itemTitle, balanceVnd, entries }) => (
+        bookings.map(({ bookingId, itemTitle, status, balanceVnd, entries }) => (
           <Card key={bookingId}>
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <CardTitle>{itemTitle}</CardTitle>
-                  <p className="text-sm text-[var(--color-text-muted)]">Lượt thuê #{bookingId}</p>
+                  <p className="text-sm text-[var(--color-text-muted)]">
+                    Lượt thuê #{bookingId} · {statusLabels[status]}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-[var(--color-text-muted)]">Cọc còn giữ</p>
@@ -80,9 +95,12 @@ export default async function DepositsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--color-border-subtle)]">
-                      {entries.map(({ id, type, amountVnd, createdAt }) => (
+                      {entries.map(({ id, type, amountVnd, reason, createdAt }) => (
                         <tr key={id}>
-                          <td className="py-3 pr-4 font-medium text-[var(--color-text-main)]">{labels[type]}</td>
+                          <td className="py-3 pr-4 text-[var(--color-text-main)]">
+                            <p className="font-medium">{labels[type]}</p>
+                            <p className="mt-1 text-[var(--color-text-muted)]">{reason}</p>
+                          </td>
                           <td className="whitespace-nowrap py-3 pr-4 text-[var(--color-text-muted)]">
                             <time dateTime={createdAt.toISOString()}>{formatTime.format(createdAt)}</time>
                           </td>

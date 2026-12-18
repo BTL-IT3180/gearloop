@@ -77,12 +77,48 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     await owner.goto("/requests");
     await owner.locator(`#booking-${bookingId}`).getByRole("link", { name: "Xem biên bản giao nhận" }).click();
     await expect(owner).toHaveURL(`/bookings/${bookingId}/handover`);
+    const returnEntry = await db.conditionReportEntry.findFirstOrThrow({
+      where: { report: { bookingId, phase: "RETURN" }, state: "NOT_OK" },
+      select: { id: true },
+    });
+    const claimReason = "Thiết bị có vết xước mới trong biên bản trả";
+    const claimInput = {
+      bookingId,
+      conditionReportEntryId: returnEntry.id,
+      reason: claimReason,
+    };
+    const amountInput = owner.getByLabel("Số tiền yêu cầu (VND)");
+    await expect(amountInput).toHaveAttribute("min", "1");
+    await expect(amountInput).toHaveAttribute("max", String(depositVnd));
+    await expect(owner.getByText(`Nhập số nguyên từ 1 đến ${formatVnd(depositVnd)}.`)).toBeVisible();
+
+    for (const amountRequestedVnd of [0, depositVnd + 1]) {
+      const invalid = await owner.request.post("/api/claims", {
+        data: { ...claimInput, amountRequestedVnd },
+      });
+      expect(invalid.status()).toBe(400);
+      expect(await invalid.json()).toMatchObject({
+        code: "ERR-USR-005",
+        error: expect.stringContaining("Số tiền yêu cầu"),
+      });
+    }
+    expect(await db.damageClaim.count({ where: { bookingId } })).toBe(0);
+    expect(await db.notification.count({ where: { bookingId, code: "NTF-010" } })).toBe(0);
+
     await owner.getByLabel("Hạng mục hư hỏng").selectOption({ label: checklist[0].label });
-    await owner.getByLabel("Số tiền yêu cầu (VND)").fill(String(depositVnd));
-    await owner.getByLabel("Lý do mở khiếu nại").fill("Thiết bị có vết xước mới trong biên bản trả");
+    await amountInput.fill(String(depositVnd));
+    await owner.getByLabel("Lý do mở khiếu nại").fill(claimReason);
     await owner.getByRole("button", { name: "Gửi khiếu nại" }).click();
     await expect(owner.getByText(/Khiếu nại #\d+ · Đang chờ phân xử/)).toBeVisible();
+    await expect(owner.getByText(claimReason, { exact: true })).toBeVisible();
     const claim = await db.damageClaim.findFirstOrThrow({ where: { bookingId } });
+    const duplicateOpenRequest = await owner.request.post("/api/claims", {
+      data: { ...claimInput, amountRequestedVnd: depositVnd },
+    });
+    expect(duplicateOpenRequest.status()).toBe(409);
+    expect(await duplicateOpenRequest.json()).toMatchObject({ code: "ERR-USR-018" });
+    expect(await db.damageClaim.count({ where: { bookingId } })).toBe(1);
+    expect(await db.notification.count({ where: { bookingId, code: "NTF-010" } })).toBe(2);
 
     await signIn(admin, "admin@gearloop.local");
     await admin.goto("/disputes");
@@ -131,6 +167,7 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     await renter.getByRole("link", { name: "Xem khiếu nại" }).click();
     await expect(renter).toHaveURL(`/bookings/${bookingId}/handover`);
     await expect(renter.getByText(`Khiếu nại #${claim.id} · Đã phân xử`)).toBeVisible();
+    await expect(renter.getByText(claimReason, { exact: true })).toBeVisible();
     await expect(renter.getByText(`Trừ cọc ${formatVnd(deductVnd)} · Hoàn cọc ${formatVnd(releaseVnd)}`)).toBeVisible();
 
     expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ status: "RESOLVED" });

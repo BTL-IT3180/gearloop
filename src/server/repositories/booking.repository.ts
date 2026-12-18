@@ -89,7 +89,7 @@ export const bookingRepository = {
     });
   },
 
-  async findPolicyValue(tx: Prisma.TransactionClient, key: string) {
+  async findPolicyValue(tx: DbClient, key: string) {
     return tx.policySetting.findUnique({
       where: { key },
       select: { value: true },

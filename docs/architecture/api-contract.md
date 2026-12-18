@@ -123,13 +123,20 @@ phỏng 100% `totalVnd`; hủy trong vòng 48 giờ chỉ hoàn cọc theo Q5.
 
 ## 5. Nhả cọc tự động (S2)
 
-Khi chủ đồ hoặc người thuê mở trang Tiền cọc, hệ thống kiểm tra booking thuộc
-phạm vi của họ. Hệ thống hoàn toàn bộ số tiền đang giữ nếu booking ở trạng thái
-`RETURNED`, đã qua ít nhất `claim_window_hours` (mặc định 48 giờ) kể từ
-`returnedAt` và chưa có khiếu nại. Cùng một transaction ghi bút toán `RELEASE`,
+Cron nền chạy mỗi phút và gọi service tất toán; việc mở trang Tiền cọc không
+kích hoạt xử lý tài chính. Service chọn các booking `RETURNED` đã qua ít nhất
+`claim_window_hours` (mặc định 48 giờ) kể từ `returnedAt` và chưa có khiếu nại,
+sau đó khóa booking và đọc lại điều kiện trong transaction. Cùng một transaction
+ghi bút toán `RELEASE`,
 ghi `AuditLog("ledger.auto_release", actorId=null)`, chuyển booking sang
 `CLOSED` và gửi `NTF-009` cho cả chủ đồ và người thuê. Booking có cọc bằng
 0 được đóng và ghi nhật ký, không phát sinh bút toán hay thông báo hoàn cọc.
+Cron route `/api/cron/deposits` yêu cầu header `Authorization: Bearer <CRON_SECRET>`;
+giá trị secret phải được cấu hình trong môi trường deploy. Lịch Vercel Cron mỗi
+phút yêu cầu gói Vercel Pro; thời điểm chạy thực tế phụ thuộc độ trễ của
+Vercel Cron.
+Lịch sử đọc trong một transaction `RepeatableRead` để người thuê và chủ thiết bị
+thấy snapshot nhất quán.
 
 `returnedAt` do DB ghi một lần khi status chuyển sang RETURNED, không cho client
 gán hoặc sửa lại. Các cập nhật booking/ledger sau đó không dịch mốc này. Mốc thời
@@ -149,12 +156,19 @@ nhận. `conditionReportEntryId` phải trỏ đến một hạng mục `NOT_OK`
 ban đầu. Booking phải ở `RETURNED` và chưa có khiếu nại. Đến mốc
 `returnedAt + claim_window_hours`, yêu cầu mở trả `409 ERR-USR-012`.
 `GET /api/bookings/:id/handover` cung cấp `claim` (khiếu nại hiện có hoặc
-`null`) và `canOpenClaim` theo quyền, dữ liệu biên bản và thời hạn.
+`null`, gồm lý do mở khiếu nại) và `canOpenClaim` theo quyền, dữ liệu biên bản
+và thời hạn. Lý do được hiển thị lại cho Owner/Renter của lượt thuê.
 
 Khi mở khiếu nại, transaction khóa dòng booking để phối hợp với đối soát cọc, tạo
 `DamageClaim` ở `OPEN`, lưu `claim.open` kèm hạng mục được dẫn chiếu và phát
 `NTF-010` cho phía đối diện và Admin đang hoạt động. Booking giữ `RETURNED`
-và cọc tiếp tục được giữ. Một yêu cầu mở trùng trả `409 ERR-USR-018`.
+và cọc tiếp tục được giữ. `amountRequestedVnd` là số nguyên VND trong khoảng
+`1..depositVnd`; giới hạn được kiểm tra trong service khi booking đã khóa.
+`reason` được trim trước khi lưu. Số tiền không hợp lệ trả `400 ERR-USR-005`;
+vai trò hợp lệ nhưng không thuộc lượt thuê trả `404 ERR-USR-004`, còn sai vai
+trò trả `403 ERR-USR-008`. Tài khoản và role được đối chiếu với PostgreSQL.
+Một yêu cầu mở trùng trả `409 ERR-USR-018`; chỉ yêu cầu lưu thành công mới ghi
+AuditLog và phát `NTF-010`.
 
 Hàng đợi `/disputes` dành cho Admin hiển thị `OPEN` và `UNDER_REVIEW`. Trang
 chi tiết đặt hai biên bản `PICKUP` và `RETURN` cạnh nhau, kèm thời điểm chụp
@@ -218,6 +232,7 @@ sprint, chưa tồn tại.
 | Method | Đường dẫn | Vai trò | Trạng thái | Mô tả |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | công khai | ✅ | Kiểm tra app + database |
+| `GET` | `/api/cron/deposits` | Vercel Cron (`CRON_SECRET`) | ✅ | Tất toán booking đến hạn, nguyên tử và có thể chạy lại an toàn |
 | `GET/POST` | `/api/auth/[...nextauth]` | công khai | ✅ | Auth.js handlers |
 | `GET` | `/login` | công khai | ✅ | Trang đăng nhập |
 | Server Action | `loginAction` | công khai | ✅ | Đăng nhập Credentials, lỗi chung ERR-USR-010 |
