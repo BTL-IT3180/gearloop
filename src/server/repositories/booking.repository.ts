@@ -365,4 +365,24 @@ export const bookingRepository = {
       orderBy: { createdAt: "desc" },
     });
   },
+
+  async listOwnerCancellationStrikesSince(
+    tx: Prisma.TransactionClient,
+    params: { ownerId: number; since: Date },
+  ) {
+    return tx.auditLog.findMany({
+      where: {
+        action: "owner.cancellation_strike",
+        entity: "User",
+        entityId: String(params.ownerId),
+        createdAt: { gt: params.since },
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        detail: true,
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+  },
 };
