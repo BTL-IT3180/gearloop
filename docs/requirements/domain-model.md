@@ -49,15 +49,15 @@ mỗi mục, không đồng bộ tùy tiện.
 
 ## 3. Bản đồ thực thể mức khái niệm
 
-16 models chia 4 nhóm (Nguồn:
+**20 models** (mốc `v1.0.0`: 19 models; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`) chia 4 nhóm (Nguồn:
 [../architecture/database-design.md](../architecture/database-design.md) §1):
 
 | Nhóm | Thực thể | Bản chất |
 | --- | --- | --- |
-| Con người | `User` | Ai đăng nhập, vai trò nào |
+| Con người | `User`, `RevokedAuthSession` | Ai đăng nhập, vai trò nào và các phiên đã thu hồi |
 | Danh mục (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting` | Cấu hình vận hành, Admin khai |
 | Tài sản | `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, giá theo ngày, % cọc, lịch ngày |
-| Giao dịch (đổi liên tục) | `Booking`, `ConditionReport`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog` | Lượt thuê và vòng đời của nó |
+| Giao dịch (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Lượt thuê, voucher, biên bản/ảnh chứng cứ, khiếu nại, sổ cọc, nhật ký và thông báo |
 
 Tóm tắt một câu: một **Owner** đăng một **Item** thuộc một **Category** kèm
 bảng giá (**RateTier**) và % cọc (**DepositPolicy**); lịch cho thuê là các dòng
