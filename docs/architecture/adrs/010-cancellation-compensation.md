@@ -32,3 +32,15 @@ của voucher chưa được chốt. Sản phẩm chưa có PSP hoặc rental pa
   định trên, phải đổi policy và tests trước khi merge.
 - Khi có PSP/payment ledger, thay bản ghi mô phỏng bằng quy trình refund thật;
   không được diễn giải `rentalRefundPolicyVnd` là tiền đã hoàn.
+
+## Sửa đổi đề xuất cho US-016 (#314) — chưa áp dụng
+
+Trạng thái ADR **không đổi** ở PR này; chỉ đổi khi P3/Quốc Anh và DB OWNER ký.
+
+- Thay "tự áp dụng một lần, phiếu cũ nhất" bằng: **Renter chọn 0 hoặc 1 phiếu** khi
+  gửi yêu cầu thuê (`voucherId` tùy chọn), mặc định không dùng phiếu.
+- Giữ nguyên: 10% tiền thuê, làm tròn xuống VND nguyên, không giảm cọc, giảm 0 đ không
+  tiêu thụ, dùng một lần, **không hết hạn**, hoàn đúng một lần khi đơn bị từ chối hoặc
+  hủy trước `PICKED_UP`, không chuyển nhượng, không tiền mặt (Q6).
+- Không đổi schema. Chi tiết:
+  [e4-f10-t1-voucher-wallet-contract.md](../../planning/e4-f10-t1-voucher-wallet-contract.md).

@@ -23,6 +23,16 @@
 
 **Tổng: 13 story (≤15) · 10 Must / 3 Should · Sprint 1: 4 · Sprint 2: 4 (+cọc) · Sprint 3: 4 (+hoàn/trừ cọc).**
 
+## Đề xuất Sprint 4 (chưa phê duyệt)
+
+Các story dưới đây là **đề xuất** của Epic 4; không tính vào 13 story nền cho tới khi PR Contract tương ứng được duyệt.
+
+| Mã | Tên story | Mô tả ngắn | Vai trò | Tôi muốn | Để đạt được | Mức ưu tiên | Trạng thái | Sprint dự kiến |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| US-016 | Ví voucher và quyền chọn dùng phiếu | Xem phiếu giảm giá được cấp khi chủ đồ hủy; chọn dùng một phiếu hoặc giữ lại khi đặt thuê | Renter | xem các voucher mình có và tự chọn dùng hay giữ lại khi đặt thuê | dùng phiếu cho lượt thuê mình thấy có lợi nhất thay vì bị tự áp dụng | Đề xuất P1 (Could) | Chờ duyệt Contract #314 | Sprint 4 |
+
+**Mục tiêu US-016:** Renter chủ động với quyền lợi đền bù của mình (E-R5, ADR-010). Đặc tả: `gearloop_user_story_specs.md` mục US-016; hợp đồng chi tiết: `../planning/e4-f10-t1-voucher-wallet-contract.md`.
+
 ## Báo cáo xây dựng lại (thêm / sửa / gộp)
 
 **Chuẩn hóa 7 story khung xương → 6 story mới:**

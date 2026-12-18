@@ -79,6 +79,12 @@ Nguồn chính:
 | --- | --- | --- | :-: | :-: | :-: | --- |
 | US-013 | Admin tạm khóa/mở khóa tài khoản vi phạm và ẩn/bỏ ẩn tin không phù hợp, không xóa dữ liệu vật lý; mọi thao tác ghi audit log | Admin | Should | 3 | 8 | stories · Bảng US nền (US-013); specs · US-013 §4–§5 |
 
+### 2.9 Đề xuất Sprint 4 — Ví voucher (chưa phê duyệt)
+
+| Mã | Yêu cầu | Vai trò | MoSCoW | Sprint | Số AC | Nguồn |
+| --- | --- | --- | :-: | :-: | :-: | --- |
+| US-016 | Renter xem ví voucher của mình (`AVAILABLE`/`IN_USE`/`USED`) và chọn dùng 0 hoặc 1 phiếu khi đặt thuê; máy chủ kiểm tra lại phiếu trong cùng transaction tạo đơn | Renter | Could (đề xuất P1) | 4 | 8 | specs US-016; [hợp đồng #314](../planning/e4-f10-t1-voucher-wallet-contract.md) |
+
 ## 3. Yêu cầu xuyên suốt
 
 | Mã | Yêu cầu | Vai trò | MoSCoW | Sprint | Nguồn |

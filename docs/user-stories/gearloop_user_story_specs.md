@@ -23,8 +23,9 @@
 | US-003 | Quản lý tin đã đăng | Owner | Should | Sprint 1 | Chưa làm | 8 | 4 |
 | US-012 | Phân xử tranh chấp hư hỏng | Admin | Should | Sprint 3 | Chưa làm | 8 | 8 |
 | US-013 | Quản trị người dùng & tin đăng | Admin | Should | Sprint 3 | Chưa làm | 8 | 6 |
+| US-016 | Ví voucher và quyền chọn dùng phiếu `[ĐỀ XUẤT P1 — CHỜ DUYỆT]` | Renter | Could | Sprint 4 | Chưa làm | 8 | 5 |
 
-**Tổng: 95 AC, 68 BR.** Must trước, Should sau. Cọc (US-009) thuộc System; quyết định phân xử/DEDUCT thuộc Admin; không có vai trung gian.
+**Tổng: 95 AC, 68 BR** cho 13 story nền; US-016 (8 AC, 5 BR) là đề xuất Sprint 4, không cộng vào tổng nền cho tới khi được duyệt. Must trước, Should sau. Cọc (US-009) thuộc System; quyết định phân xử/DEDUCT thuộc Admin; không có vai trung gian.
 
 ## Đặc tả User Story
 ## 1. US-001: Đăng nhập & phân quyền
@@ -1437,6 +1438,88 @@ Cung cấp khả năng cho Quản trị viên kiểm duyệt và can thiệp b�
 ---
 
 
+## US-016: Ví voucher và quyền chọn dùng phiếu `[ĐỀ XUẤT P1 — CHỜ DUYỆT]`
+
+### 0. Khối thông tin định danh (Metadata)
+- **Mã User Story:** US-016
+- **Tên User Story:** Ví voucher và quyền chọn dùng phiếu
+- **Vai trò chính:** Người thuê (Renter)
+- **Mức độ ưu tiên:** đề xuất P1 (MoSCoW: Could) — chưa phê duyệt
+- **Sprint dự kiến:** Sprint 4 (E4-F10: #314 Contract → #315 API → #316 giao diện)
+- **Trạng thái:** Chưa làm — chỉ lập trình khi PR Contract #314 được duyệt
+- **Quy tắc nghiệp vụ tham chiếu:** E-R5, ADR-010, Q6, BR-008-04, BR-016-01…BR-016-05; chi tiết hợp đồng: `docs/planning/e4-f10-t1-voucher-wallet-contract.md`
+
+### 1. Tiêu đề (Title)
+US-016: Renter xem ví voucher của mình và tự chọn dùng một phiếu hoặc giữ lại khi đặt thuê.
+
+### 2. Đang xây dựng khả năng gì?
+Thay cơ chế máy chủ tự áp dụng phiếu cũ nhất (ADR-010) bằng lựa chọn rõ ràng của Renter: một trang ví liệt kê phiếu kèm trạng thái `AVAILABLE` / `IN_USE` / `USED`, và một khối chọn phiếu trên form đặt thuê với mặc định "Không dùng phiếu". Cách cấp, mức giảm, làm tròn và hoàn phiếu giữ nguyên ADR-010.
+
+### 3. User Story (Nguyên văn)
+> Là Renter, tôi muốn xem các voucher mình đang có và tự chọn dùng hay giữ lại khi đặt thuê, để dùng phiếu cho lượt thuê mình thấy có lợi nhất.
+
+### 4. Tiêu chí chấp nhận (Acceptance Criteria - AC)
+- **AC-016-01 (Happy Path - Xem ví):**
+  - **Given:** Renter R có phiếu P1 chưa dùng và phiếu P2 đang gắn với booking B `APPROVED`; Renter R2 có phiếu P3;
+  - **When:** R mở ví voucher;
+  - **Then:** Thấy P1 trạng thái `AVAILABLE` và P2 trạng thái `IN_USE` kèm booking B; không thấy P3 (BR-016-01, BR-016-05).
+- **AC-016-02 (Happy Path - Đặt thuê có chọn phiếu):**
+  - **Given:** R có P1 (10%) `AVAILABLE`; tiền thuê tính được 1.234.569 đ, cọc 4.074.074 đ;
+  - **When:** R gửi yêu cầu thuê với `voucherId = P1`;
+  - **Then:** Booking lưu `voucherDiscountVnd = 123.456`, `totalVnd = 1.111.113`, cọc giữ 4.074.074 đ; P1 thành `IN_USE`; booking, phiếu, lịch và `DEPOSIT_HELD` cùng một transaction (BR-016-02, BR-016-03).
+- **AC-016-03 (Alternative - Giữ phiếu lại):**
+  - **Given:** R có P1 `AVAILABLE`;
+  - **When:** R gửi yêu cầu thuê không có `voucherId`;
+  - **Then:** Booking không giảm giá; P1 vẫn `AVAILABLE` (BR-016-02).
+- **AC-016-04 (Exception - Phiếu không hợp lệ):**
+  - **Given:** P3 thuộc R2, hoặc P2 đang `IN_USE`, hoặc id không tồn tại;
+  - **When:** R gửi yêu cầu thuê với phiếu đó;
+  - **Then:** Trả `ERR-USR-025`; không tạo booking, không đổi lịch, phiếu hay sổ cọc (BR-016-04).
+- **AC-016-05 (Concurrency - Một phiếu, hai yêu cầu đồng thời):**
+  - **Given:** R có P1 `AVAILABLE`;
+  - **When:** R gửi đồng thời hai yêu cầu thuê hai Item khác nhau, cùng `voucherId = P1`;
+  - **Then:** Đúng một yêu cầu thành công và dùng P1; yêu cầu còn lại nhận `ERR-USR-025` và không để lại booking, lịch hay dòng cọc nào (BR-016-03, BR-016-04).
+- **AC-016-06 (Hoàn phiếu):**
+  - **Given:** Booking B dùng P1 đang `DEPOSIT_HELD` hoặc `APPROVED`;
+  - **When:** Owner từ chối, hoặc Renter/Owner/Admin hủy B trước `PICKED_UP`, kể cả gửi lại yêu cầu hủy;
+  - **Then:** P1 trở về `AVAILABLE` đúng một lần; hủy lặp lại không đổi gì thêm (BR-016-03, BR-008-04).
+- **AC-016-07 (Phiếu đã dùng hẳn):**
+  - **Given:** Booking B dùng P1 đã `PICKED_UP`;
+  - **When:** R mở ví;
+  - **Then:** P1 hiện `USED` và không được chọn cho lượt đặt mới (BR-016-03).
+- **AC-016-08 (Exception - Sai vai):**
+  - **Given:** Người gọi là Owner, Admin hoặc chưa đăng nhập;
+  - **When:** Gọi `GET /api/vouchers`;
+  - **Then:** Owner/Admin nhận `ERR-USR-008`; chưa đăng nhập nhận `ERR-SYS-003` (BR-016-05).
+
+### 5. Quy tắc nghiệp vụ (Business Rules)
+- **BR-016-01 (Ví riêng tư):** Ví chỉ hiển thị phiếu có `recipientId` là Renter đang đăng nhập; trạng thái suy ra từ booking đã dùng phiếu (`AVAILABLE` / `IN_USE` / `USED`), không có `EXPIRED`.
+- **BR-016-02 (Quyền chọn):** Mỗi yêu cầu thuê dùng tối đa một phiếu do Renter chọn; không chọn thì không áp dụng phiếu nào. Mặc định là "Không dùng phiếu".
+- **BR-016-03 (Giữ nguyên ADR-010):** Giảm `floor(tiền thuê × 10 / 100)` VND, không giảm cọc; giảm 0 đ thì không tiêu thụ phiếu; phiếu dùng một lần, không hết hạn, hoàn đúng một lần khi đơn bị từ chối hoặc hủy trước `PICKED_UP`.
+- **BR-016-04 (Máy chủ quyết định):** Máy chủ kiểm tra lại chủ sở hữu và trạng thái phiếu trong transaction tạo đơn; số tiền trên giao diện chỉ là ước tính.
+- **BR-016-05 (Không chuyển nhượng, không tiền mặt):** Phiếu không đổi chủ, không quy đổi tiền mặt (Q6); Owner và Admin không xem hay sửa ví của Renter.
+
+### 6. Xác thực dữ liệu & Xử lý lỗi (Validation & Error Handling)
+- `voucherId` tùy chọn; nếu có phải là số nguyên dương, không phải mảng — sai → `ERR-USR-005`.
+- `ERR-USR-025`: "Phiếu giảm giá không còn dùng được cho lượt thuê này." — dùng chung cho phiếu không tồn tại, của người khác hoặc không còn `AVAILABLE` để không lộ phiếu của người khác.
+- Các lỗi đặt thuê sẵn có của US-005 (`ERR-USR-001`…`ERR-USR-004`, `ERR-USR-022`) giữ nguyên và được kiểm tra trước khi tiêu thụ phiếu.
+
+### 7. Phân quyền & Điều kiện tiên quyết (Permissions & Preconditions)
+- **Phân quyền (RBAC):** chỉ `RENTER` có tài khoản còn hoạt động (đối chiếu PostgreSQL) được xem ví và chọn phiếu.
+- **Điều kiện tiên quyết:** phiếu đã được cấp theo E-R5/US-008 (Owner hủy booking `APPROVED`).
+
+### 8. Phụ thuộc & Tài liệu tham chiếu (Dependencies & References)
+- **Phụ thuộc story:** US-005 (tạo booking), US-007 (từ chối), US-008 (cấp và hoàn phiếu khi hủy).
+- **Tài liệu tham chiếu:** ADR-010, `docs/planning/e4-f2-t1-policy-decisions.md` §6, `docs/planning/e4-f10-t1-voucher-wallet-contract.md`, issue #314/#315/#316.
+
+### 9. Ngoài phạm vi (Out of Scope)
+- Hạn dùng phiếu, phiếu theo phần trăm khác 10%, phiếu do Admin phát tay.
+- Dùng nhiều phiếu cho một đơn, chuyển nhượng phiếu, quy đổi tiền mặt.
+- Đổi phiếu sau khi đã gửi yêu cầu thuê (phải hủy và đặt lại).
+
+---
+
+
 # Phụ lục A — Policy Benchmark Register
 
 **Truy cập:** 2026-10-27. **Thứ bậc:** nguồn chính thức của sản phẩm trước; bản lưu trữ first-party được ghi rõ là lịch sử; blog chỉ là nguồn thứ cấp. Benchmark chỉ định hướng quyết định chưa chốt, không ghi đè hồ sơ GearLoop. Fat Llama đã chuyển thương hiệu sang Hygglo 24/11/2025; policy Fat Llama từ bản lưu là lịch sử, không đại diện chắc chắn cho hành vi hiện hành của app. Rentomo thiết bị là nguồn lịch sử (domain hiện không còn sản phẩm thuê thiết bị).
@@ -1531,6 +1614,7 @@ Mọi lỗi người dùng giữ dữ liệu nhập, không làm đổi trạng 
 | ERR-USR-022 | Renter đặt thuê Item của chính mình | Bạn không thể đặt thuê thiết bị của chính mình. `[CẦN XÁC NHẬN]` quy tắc chưa có trong nguồn. |
 | ERR-USR-023 | Thiếu lý do phân xử/quản trị bắt buộc | Vui lòng nhập lý do xử lý. `[CẦN XÁC NHẬN]` giới hạn độ dài. |
 | ERR-USR-024 | Khóa User còn booking đang chạy | Không thể khóa tài khoản khi còn lượt thuê đang diễn ra. `[CẦN XÁC NHẬN]` quy trình. |
+| ERR-USR-025 | Phiếu voucher không tồn tại, không thuộc Renter hoặc không còn dùng được (US-016) | Phiếu giảm giá không còn dùng được cho lượt thuê này. `[ĐỀ XUẤT — CHỜ DUYỆT #314]` |
 | ERR-SYS-001 | Lỗi nội bộ | Hệ thống gặp sự cố. Vui lòng thử lại sau. Mã lỗi: ERR-SYS-001. |
 | ERR-SYS-002 | Xung đột đồng thời | Thao tác không thể hoàn thành do xung đột dữ liệu. Vui lòng thử lại. Mã lỗi: ERR-SYS-002. |
 | ERR-SYS-003 | Phiên đăng nhập hết hạn | Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại. Mã lỗi: ERR-SYS-003. |
@@ -1609,6 +1693,11 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-013 | BR-013-03, E-R7 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-05 |
 | US-013 | BR-013-04 `[CẦN XÁC NHẬN]` | AC-013-06, AC-013-07 |
 | US-013 | BR-013-06 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-08 |
+| US-016 `[ĐỀ XUẤT]` | BR-016-01 | AC-016-01, AC-016-07 |
+| US-016 `[ĐỀ XUẤT]` | BR-016-02 | AC-016-02, AC-016-03 |
+| US-016 `[ĐỀ XUẤT]` | BR-016-03, E-R5 | AC-016-02, AC-016-05, AC-016-06, AC-016-07 |
+| US-016 `[ĐỀ XUẤT]` | BR-016-04 | AC-016-04, AC-016-05 |
+| US-016 `[ĐỀ XUẤT]` | BR-016-05 | AC-016-01, AC-016-08 |
 
 ## C.2 Ma trận Truy vết Code & Test đầy đủ (95/95 AC — đối chiếu `main` @ `15d8051`)
 
@@ -1728,6 +1817,7 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | Q10 — US-012/013 | Lý do Admin/Dispute bắt buộc: độ dài, mã lỗi khi thiếu (đề xuất ERR-USR-023); khóa User có booking đang chạy (ERR-USR-024) — chốt chính sách và mã? Có SLA phân xử không? | Không có audit rationale làm quyết định không thể kiểm tra; lỗi không nhất quán làm khó kiểm thử. |
 | Q11 — US-002/003/005 | Chốt validation chưa có trong nguồn: Item bắt buộc ≥1 ảnh/khung rảnh? Khung rảnh trong cùng tin có thể chồng nhau? Renter có được đặt Item của mình? Ngày bắt đầu thuê có thể là hôm nay (múi giờ nào) hay chỉ từ ngày mai? Giá/cọc snapshot tại REQUESTED hay CONFIRMED? | Có thể tạo tin/đặt thuê không hợp lệ, lỗi double-booking hoặc số tiền khác cam kết; các điều kiện cần được ratify trước khi coi AC là contract cuối. |
 | Q12 — US-001 | Chốt thời hạn sống phiên đăng nhập và cách xử lý khi tài khoản bị khóa trong phiên đang mở? | Hiện lỗi ERR-SYS-003 được định nghĩa nhưng thời hạn phiên chưa có số; phiên cũ có thể tiếp tục quyền sau khóa. |
+| Q15 — US-016 | Đổi từ tự áp dụng phiếu cũ nhất (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng; giữ không hết hạn? Chờ duyệt ở #314. | Chưa chốt mà đổi code sẽ làm Renter mất giảm giá họ đang được tự động nhận, hoặc tiêu thụ phiếu ngoài ý muốn. |
 
 ## Mâu thuẫn / giới hạn đã phát hiện khi hợp nhất
 
