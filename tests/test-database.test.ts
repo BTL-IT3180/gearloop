@@ -1,6 +1,7 @@
 import {
   existsSync,
   mkdtempSync,
+  readFileSync,
   rmdirSync,
   unlinkSync,
   writeFileSync,
@@ -59,18 +60,28 @@ describe("test environment loading", () => {
 describe("test database boundary", () => {
   it.each([
     "postgres://localhost:55432/gearloop_test",
+    "postgres://gearloop:gearloop@localhost:55433/gearloop_test",
     "postgresql://127.0.0.1:5432/gearloop_test?schema=public",
   ])("accepts a dedicated local test database: %s", (url) => {
     expect(requireTestDatabaseUrl(url).pathname).toBe("/gearloop_test");
   });
 
+  it.each(["", "   "])(
+    "fails fast with setup guidance when DATABASE_URL is missing or blank: %j",
+    (url) => {
+      expect(() => requireTestDatabaseUrl(url)).toThrow(/Thiếu DATABASE_URL/);
+    },
+  );
+
   it.each([
-    "",
     "invalid-url",
     "postgresql://localhost:55432/gearloop",
+    "postgresql://localhost:55432/gearloop_prod",
+    "postgresql://localhost:55432/gearloop_test_extra",
     "postgresql://db.example.com/gearloop_test",
+    "postgresql://user:secret@ep-prod-host.neon.tech/gearloop_test?sslmode=require",
     "https://localhost/gearloop_test",
-  ])("refuses missing, invalid or non-test targets: %s", (url) => {
+  ])("refuses invalid or non-test targets: %s", (url) => {
     expect(() => requireTestDatabaseUrl(url)).toThrow();
   });
 
@@ -86,5 +97,15 @@ describe("test database boundary", () => {
     expect(message).not.toContain("test-user");
     expect(message).not.toContain("private-value");
     expect(message).not.toContain("db.example.com");
+  });
+
+  it("guards public-item-repository suite with requireTestDatabaseUrl instead of silent skip", () => {
+    const source = readFileSync(
+      path.resolve(__dirname, "public-item-repository.test.ts"),
+      "utf8",
+    );
+    expect(source).toContain("requireTestDatabaseUrl()");
+    expect(source).not.toMatch(/\b(?:describe|it|test)\.skip\b/);
+    expect(source).not.toMatch(/\bskipIf\b/);
   });
 });

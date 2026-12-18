@@ -14,14 +14,15 @@ export function loadTestEnvironment(directory = process.cwd()): void {
 
 /** Validate before any test query; never echo a connection string or credentials. */
 export function requireTestDatabaseUrl(value = process.env.DATABASE_URL): URL {
-  if (!value) {
+  const raw = value?.trim();
+  if (!raw) {
     throw new Error(
       "Thiếu DATABASE_URL cho test. Tạo .env.test trỏ tới database local gearloop_test, rồi chạy make test để migrate và seed.",
     );
   }
   let url: URL;
   try {
-    url = new URL(value);
+    url = new URL(raw);
   } catch {
     throw new Error(
       "DATABASE_URL cho test không phải URL hợp lệ. Kiểm tra .env.test.",
