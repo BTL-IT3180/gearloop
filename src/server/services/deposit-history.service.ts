@@ -16,22 +16,30 @@ import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
 import { emitNotifications } from "./notification.service";
 
+type DepositSettlementOptions = {
+  now?: Date;
+  tx?: Prisma.TransactionClient;
+  dbClient?: PrismaClient;
+};
+
 async function releaseDueDeposit(
   tx: Prisma.TransactionClient,
   bookingId: number,
   eligibility: Prisma.BookingWhereInput,
-) {
+  claimWindowHours: number,
+): Promise<boolean> {
   // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking (FOR UPDATE)
   const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
-  if (!scope) throw new AppError("ERR-SYS-002");
+  if (!scope) return false;
   await rowLockRepository.lockBookingParticipantsAndItem(tx, scope);
 
   const booking = await findDueDepositBookingForUpdate(tx, bookingId, eligibility);
-  if (!booking) throw new AppError("ERR-SYS-002");
+  if (!booking || !booking.returnedAt) return false;
 
   const { heldVnd, balanceVnd } = summarizeDeposit(booking.ledgerEntries);
-  // Only settle an intact hold. An incomplete or previously settled ledger needs separate handling.
-  if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) return;
+  if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) {
+    throw new AppError("ERR-SYS-001");
+  }
 
   if (balanceVnd > 0) {
     await appendDepositEntry(tx, {
@@ -56,7 +64,12 @@ async function releaseDueDeposit(
     action: "ledger.auto_release",
     entity: "Booking",
     entityId: String(bookingId),
-    detail: { fromStatus: "RETURNED", toStatus: "CLOSED", amountVnd: balanceVnd },
+    detail: {
+      fromStatus: "RETURNED",
+      toStatus: "CLOSED",
+      amountVnd: balanceVnd,
+      dueAt: new Date(booking.returnedAt.getTime() + claimWindowHours * HOUR_MS).toISOString(),
+    },
   });
 
   if (balanceVnd > 0) {
@@ -67,48 +80,69 @@ async function releaseDueDeposit(
       itemId: booking.itemId,
     })));
   }
+  return true;
 }
 
-export async function listUserDepositHistory(
-  actor: ServiceActor | null | undefined,
-  tx?: Prisma.TransactionClient,
+export async function settleDueDeposits({
   now = new Date(),
-  dbClient: PrismaClient = prisma,
-) {
-  if (!actor) throw unauthorized();
-  requireRole({ user: { id: String(actor.id), role: actor.role } }, "OWNER", "RENTER");
+  tx,
+  dbClient = prisma,
+}: DepositSettlementOptions = {}) {
+  if (Number.isNaN(now.getTime())) throw new AppError("ERR-SYS-001");
 
-  const readDb = tx ?? dbClient;
-  const scope = actor.role === "OWNER" ? { item: { ownerId: actor.id } } : { renterId: actor.id };
-  const policy = await bookingRepository.findPolicyValue(readDb, "claim_window_hours");
+  const db = tx ?? dbClient;
+  const policy = await bookingRepository.findPolicyValue(db, "claim_window_hours");
   const claimWindowHours = getClaimWindowHours(policy?.value);
   const cutoff = new Date(now.getTime() - claimWindowHours * HOUR_MS);
   if (Number.isNaN(cutoff.getTime())) throw new AppError("ERR-SYS-001");
 
   const eligibility: Prisma.BookingWhereInput = {
-    ...scope,
     status: "RETURNED",
     returnedAt: { lte: cutoff },
     claims: { none: {} },
   };
-  const due = await listDueDepositBookings(eligibility, readDb);
+  const due = await listDueDepositBookings(eligibility, db);
+  let settledCount = 0;
+
   for (const { id } of due) {
     if (tx) {
-      await releaseDueDeposit(tx, id, eligibility);
+      if (await releaseDueDeposit(tx, id, eligibility, claimWindowHours)) {
+        settledCount += 1;
+      }
     } else {
-      await runTransactionWithRetry(
+      const settled = await runTransactionWithRetry(
         dbClient,
-        (transaction) => releaseDueDeposit(transaction, id, eligibility),
+        (transaction) =>
+          releaseDueDeposit(transaction, id, eligibility, claimWindowHours),
         { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       );
+      if (settled) settledCount += 1;
     }
   }
 
-  const bookings = await listDepositBookings(scope, readDb);
+  return { examinedCount: due.length, settledCount };
+}
 
-  return bookings.map(({ id, item, ledgerEntries }) => ({
+export async function listUserDepositHistory(
+  actor: ServiceActor | null | undefined,
+  tx?: Prisma.TransactionClient,
+  dbClient: PrismaClient = prisma,
+) {
+  if (!actor) throw unauthorized();
+  requireRole({ user: { id: String(actor.id), role: actor.role } }, "OWNER", "RENTER");
+
+  const scope = actor.role === "OWNER" ? { item: { ownerId: actor.id } } : { renterId: actor.id };
+  const bookings = tx
+    ? await listDepositBookings(scope, tx)
+    : await dbClient.$transaction(
+        (transaction) => listDepositBookings(scope, transaction),
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
+
+  return bookings.map(({ id, item, status, ledgerEntries }) => ({
     bookingId: id,
     itemTitle: item.title,
+    status,
     balanceVnd: summarizeDeposit(ledgerEntries).balanceVnd,
     entries: ledgerEntries,
   }));

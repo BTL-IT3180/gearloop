@@ -5,7 +5,10 @@ import {
   openClaim,
   resolveClaim,
 } from "../src/server/services/claim-review.service";
-import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
+import {
+  listUserDepositHistory,
+  settleDueDeposits,
+} from "../src/server/services/deposit-history.service";
 import { appendDepositEntry } from "../src/server/services/deposit-ledger.service";
 import { HOUR_MS } from "../src/server/utils/claim-window";
 import { withDepositBooking } from "./helpers/deposit-booking";
@@ -130,7 +133,11 @@ describe("opening a claim on a returned booking", () => {
         expect(recipients.map(({ userId }) => userId).sort((a, b) => a - b)).toEqual(expectedRecipients);
         expect(recipients.some(({ userId }) => userId === actor.id)).toBe(false);
 
-        const history = await listUserDepositHistory({ id: renterId, role: "RENTER" }, tx, deadline);
+        expect(await settleDueDeposits({ now: deadline, tx })).toEqual({
+          examinedCount: 0,
+          settledCount: 0,
+        });
+        const history = await listUserDepositHistory({ id: renterId, role: "RENTER" }, tx);
         expect(history.find(({ bookingId: id }) => id === bookingId)).toMatchObject({
           balanceVnd: 1_000,
           entries: [{ type: "DEPOSIT_HELD", amountVnd: 1_000 }],
@@ -213,7 +220,7 @@ describe("opening a claim on a returned booking", () => {
           endDate: new Date("2030-02-02"),
           totalVnd: 3_000,
           depositVnd: 1_000,
-          status: "RETURNED",
+          status: "CLOSED",
         },
         select: { id: true },
       });
@@ -246,7 +253,11 @@ describe("opening a claim on a returned booking", () => {
       expect(await tx.damageClaim.count({ where: { bookingId } })).toBe(0);
       expect(await tx.notification.count({ where: { bookingId } })).toBe(0);
 
-      const history = await listUserDepositHistory(actor, tx, deadline);
+      expect(await settleDueDeposits({ now: deadline, tx })).toEqual({
+        examinedCount: 1,
+        settledCount: 1,
+      });
+      const history = await listUserDepositHistory(actor, tx);
       expect(history.find(({ bookingId: id }) => id === bookingId)).toMatchObject({
         balanceVnd: 0,
         entries: [

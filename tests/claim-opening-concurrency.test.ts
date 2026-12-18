@@ -13,7 +13,10 @@ import {
   confirmBookingReturn,
   getBookingHandoverDetail,
 } from "../src/server/services/condition-report.service";
-import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
+import {
+  listUserDepositHistory,
+  settleDueDeposits,
+} from "../src/server/services/deposit-history.service";
 import { HOUR_MS } from "../src/server/utils/claim-window";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
@@ -292,12 +295,10 @@ describe("E4-F3-T5 (#285): Kiểm thử đồng thời PostgreSQL thật khi m�
     const deadline = new Date(returnedAt.getTime() + 48 * HOUR_MS);
 
     // Trước mốc 1ms: không được tự giải ngân sớm.
-    const beforeDeadlineHistory = await listUserDepositHistory(
-      renter,
-      undefined,
-      new Date(deadline.getTime() - 1),
-      db,
-    );
+    expect(
+      await settleDueDeposits({ now: new Date(deadline.getTime() - 1), dbClient: db }),
+    ).toEqual({ examinedCount: 0, settledCount: 0 });
+    const beforeDeadlineHistory = await listUserDepositHistory(renter, undefined, db);
     expect(beforeDeadlineHistory.find((item) => item.bookingId === bookingId)?.balanceVnd).toBe(
       19_250_000,
     );
@@ -319,7 +320,7 @@ describe("E4-F3-T5 (#285): Kiểm thử đồng thời PostgreSQL thật khi m�
         new Date(deadline.getTime() - 1),
         db,
       ),
-      listUserDepositHistory(renter, undefined, deadline, db),
+      settleDueDeposits({ now: deadline, dbClient: db }),
     ]);
 
     const bookingAfter = await db.booking.findUniqueOrThrow({
@@ -333,15 +334,9 @@ describe("E4-F3-T5 (#285): Kiểm thử đồng thời PostgreSQL thật khi m�
 
     if (openResult.status === "fulfilled") {
       // Nhánh 1: Khiếu nại hợp lệ thắng khóa -> không được nhả cọc.
-      // Nếu listUserDepositHistory đã đọc `due` trước khi claim commit thì release bị chặn ERR-SYS-002;
-      // nếu đọc sau khi claim commit thì bỏ qua booking và trả về số dư cọc nguyên vẹn.
-      if (releaseResult.status === "rejected") {
-        expect(releaseResult.reason).toBeInstanceOf(AppError);
-        expect((releaseResult.reason as AppError).code).toBe("ERR-SYS-002");
-      } else {
-        expect(releaseResult.value.find((item) => item.bookingId === bookingId)?.balanceVnd).toBe(
-          19_250_000,
-        );
+      expect(releaseResult.status).toBe("fulfilled");
+      if (releaseResult.status === "fulfilled") {
+        expect(releaseResult.value.settledCount).toBe(0);
       }
       expect(bookingAfter.status).toBe("RETURNED");
       expect(claimCount).toBe(1);
@@ -351,6 +346,9 @@ describe("E4-F3-T5 (#285): Kiểm thử đồng thời PostgreSQL thật khi m�
     } else {
       // Nhánh 2: Tự hoàn cọc tại mốc hết hạn thắng khóa -> mở khiếu nại bị chặn, không tạo claim.
       expect(releaseResult.status).toBe("fulfilled");
+      if (releaseResult.status === "fulfilled") {
+        expect(releaseResult.value.settledCount).toBe(1);
+      }
       expect(openResult.reason).toBeInstanceOf(AppError);
       expect((openResult.reason as AppError).code).toBe("ERR-USR-018");
       expect(bookingAfter.status).toBe("CLOSED");
@@ -388,7 +386,11 @@ describe("E4-F3-T5 (#285): Kiểm thử đồng thời PostgreSQL thật khi m�
     expect(await db.damageClaim.count({ where: { bookingId } })).toBe(0);
     expect(await db.notification.count({ where: { bookingId, code: "NTF-010" } })).toBe(0);
 
-    const history = await listUserDepositHistory(renter, undefined, deadline, db);
+    expect(await settleDueDeposits({ now: deadline, dbClient: db })).toEqual({
+      examinedCount: 1,
+      settledCount: 1,
+    });
+    const history = await listUserDepositHistory(renter, undefined, db);
     expect(history.find((item) => item.bookingId === bookingId)?.balanceVnd).toBe(0);
     expect(
       (await db.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } }))
