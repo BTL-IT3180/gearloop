@@ -13,6 +13,7 @@ import { claimDecisionSchema, claimIdSchema, openClaimSchema } from "../utils/cl
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
 import { parseInput, parseValidatedInput } from "../utils/validation";
+import { assertActiveAccount } from "./active-account.service";
 import { extractCapturedAtByPhase } from "./condition-report.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
@@ -24,13 +25,15 @@ export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   return actor.id;
 }
 
-export function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+// Xem và phân xử khiếu nại đối chiếu lại admin trong PostgreSQL (còn hoạt động, đúng
+// vai trò), không chỉ tin vai trò trong phiên — kể cả khi service được gọi trực tiếp.
+export async function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
   return claimRepository.listPending(tx);
 }
 
 export async function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
   const id = claimIdSchema.safeParse(rawId);
   if (!id.success) return null;
   const claim = await claimRepository.findDetail(id.data, tx);
@@ -53,6 +56,7 @@ export async function startClaimReview(
 ) {
   const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
+  await assertActiveAccount(actor, tx ?? dbClient, "ADMIN");
 
   async function startReview(db: Prisma.TransactionClient) {
     const scope = await rowLockRepository.findClaimLockScope(db, id);
@@ -101,11 +105,34 @@ export async function openClaim(
   dbClient: PrismaClient = prisma,
 ) {
   const participant = requireClaimParticipant(actor);
-  const { bookingId, conditionReportEntryId, amountRequestedVnd, reason } = parseInput(
-    openClaimSchema, input, "ERR-USR-005", ["Lượt thuê, hạng mục hư hỏng, số tiền và lý do"],
+  const { bookingId, conditionReportEntryId, amountRequestedVnd, reason } = parseValidatedInput(
+    openClaimSchema,
+    input,
+    {
+      defaultCode: "ERR-USR-005",
+      fieldLabels: {
+        "": "Lượt thuê, hạng mục hư hỏng, số tiền và lý do",
+        bookingId: "Lượt thuê",
+        conditionReportEntryId: "Hạng mục hư hỏng",
+        amountRequestedVnd: "Số tiền yêu cầu",
+        reason: "Lý do mở khiếu nại",
+      },
+    },
   );
+  const effectiveNow = now ?? new Date();
+  if (Number.isNaN(effectiveNow.getTime())) {
+    throw new AppError("ERR-SYS-001");
+  }
 
   async function open(db: Prisma.TransactionClient) {
+    // Luôn kiểm tra tài khoản còn hoạt động và vai trò thật từ DB, không tin role/userId phía client.
+    const actorRecord = await bookingRepository.findUserById(participant.id, db);
+    if (!actorRecord) throw new AppError("ERR-SYS-003");
+    if (!actorRecord.isActive) throw new AppError("ERR-USR-011");
+    if (actorRecord.role !== "OWNER" && actorRecord.role !== "RENTER") {
+      throw new AppError("ERR-USR-008");
+    }
+
     // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking (chia sẻ với quyết toán & kiểm duyệt).
     const scope = await rowLockRepository.findBookingLockScope(db, bookingId);
     if (!scope) throw new AppError("ERR-USR-004");
@@ -114,38 +141,74 @@ export async function openClaim(
       scope,
       "NO_KEY_UPDATE",
     );
-    const lockedParticipant = users.find((user) => user.id === participant.id);
-    if (lockedParticipant && !lockedParticipant.isActive) {
-      throw new AppError("ERR-USR-011");
+    const lockedParticipant = users.find((user) => user.id === actorRecord.id);
+    if (lockedParticipant) {
+      if (!lockedParticipant.isActive) {
+        throw new AppError("ERR-USR-011");
+      }
+      if (lockedParticipant.role !== "OWNER" && lockedParticipant.role !== "RENTER") {
+        throw new AppError("ERR-USR-008");
+      }
     }
     if (!locked) throw new AppError("ERR-USR-004");
+    const verifiedRole = lockedParticipant?.role ?? actorRecord.role;
+
     const booking = await claimRepository.findBookingForOpening(db, bookingId, conditionReportEntryId);
     if (!booking) throw new AppError("ERR-USR-004");
     const { renterId, itemId, item, returnedAt, conditionReports } = booking;
-    requireOwnership({ ownerId: participant.role === "OWNER" ? item.ownerId : renterId }, {
-      user: { id: String(participant.id), role: participant.role },
+    requireOwnership({ ownerId: verifiedRole === "OWNER" ? item.ownerId : renterId }, {
+      user: { id: String(actorRecord.id), role: verifiedRole },
     });
-    if (booking._count.claims > 0 || !returnedAt) throw new AppError("ERR-USR-018");
+
+    if (locked.status !== "RETURNED" || booking._count.claims > 0 || !returnedAt) {
+      throw new AppError("ERR-USR-018");
+    }
     const policy = await bookingRepository.findPolicyValue(db, "claim_window_hours");
     const windowMs = getClaimWindowHours(policy?.value) * HOUR_MS;
-    if ((now ?? new Date()).getTime() - returnedAt.getTime() >= windowMs) {
+    if (effectiveNow.getTime() - returnedAt.getTime() >= windowMs) {
       throw new AppError("ERR-USR-012");
     }
-    if (locked.status !== "RETURNED") throw new AppError("ERR-USR-018");
-    const evidence = conditionReports.find(({ phase }) => phase === "RETURN")?.entries[0];
-    if (conditionReports.length !== 2 || !evidence) throw new AppError("ERR-USR-013");
+
+    const pickupReport = conditionReports.find(({ phase }) => phase === "PICKUP");
+    const returnReport = conditionReports.find(({ phase }) => phase === "RETURN");
+    const evidence = returnReport?.entries[0];
+    if (!pickupReport || !returnReport || !evidence) {
+      throw new AppError("ERR-USR-013");
+    }
 
     const { heldVnd, balanceVnd } = summarizeDeposit(await listLedgerAmounts(db, bookingId));
-    if (heldVnd !== locked.depositVnd || balanceVnd !== heldVnd) throw new AppError("ERR-USR-018");
-    const claim = await claimRepository.open(db, { bookingId, openedById: participant.id, amountRequestedVnd, reason });
+    if (heldVnd !== locked.depositVnd || balanceVnd !== heldVnd) {
+      throw new AppError("ERR-USR-018");
+    }
+    if (amountRequestedVnd <= 0 || amountRequestedVnd > locked.depositVnd) {
+      throw new AppError("ERR-USR-005", ["Số tiền yêu cầu"], 400);
+    }
+
+    const claim = await claimRepository.open(db, {
+      bookingId,
+      openedById: actorRecord.id,
+      amountRequestedVnd,
+      reason,
+    });
     await bookingRepository.createAuditLog(db, {
-      actorId: participant.id, action: "claim.open", entity: "DamageClaim", entityId: String(claim.id),
+      actorId: actorRecord.id,
+      action: "claim.open",
+      entity: "DamageClaim",
+      entityId: String(claim.id),
       detail: { bookingId, conditionReportEntryId, label: evidence.labelSnapshot, amountRequestedVnd, reason },
     });
-    const otherPartyId = participant.role === "OWNER" ? renterId : item.ownerId;
-    const admins = await claimRepository.listActiveAdminIds(db);
-    const recipients = new Set([otherPartyId, ...admins.map(({ id }) => id)]);
-    await emitNotifications(db, [...recipients].map((userId) => ({ userId, code: "NTF-010", bookingId, itemId })));
+    if (claim.status === "OPEN") {
+      const otherPartyId = verifiedRole === "OWNER" ? renterId : item.ownerId;
+      const admins = await claimRepository.listActiveAdminIds(db);
+      const recipients = new Set([otherPartyId, ...admins.map(({ id }) => id)]);
+      recipients.delete(actorRecord.id);
+      if (recipients.size > 0) {
+        await emitNotifications(
+          db,
+          [...recipients].map((userId) => ({ userId, code: "NTF-010", bookingId, itemId })),
+        );
+      }
+    }
     return claim;
   }
 
@@ -169,6 +232,7 @@ export async function resolveClaim(
     defaultCode: "ERR-USR-019",
     codeByPath: { reason: "ERR-USR-023" },
   });
+  await assertActiveAccount(actor, tx ?? dbClient, "ADMIN");
 
   async function settle(db: Prisma.TransactionClient) {
     const scope = await rowLockRepository.findClaimLockScope(db, id);

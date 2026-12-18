@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
@@ -70,7 +71,7 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
 export default async function DisputePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "ADMIN") notFound();
+  if (user.role !== "ADMIN") return <ForbiddenState />;
   const claim = await getClaimDetail(user, (await params).id);
   if (!claim) notFound();
 
@@ -82,7 +83,9 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
         <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
         {claim.reportedEntryLabel && <p className="text-sm">Hạng mục khiếu nại · {claim.reportedEntryLabel}</p>}
-        <p className="whitespace-pre-wrap break-words">{claim.reason}</p>
+        <p className="whitespace-pre-wrap break-words">
+          <span className="font-medium">Lý do mở khiếu nại:</span> {claim.reason}
+        </p>
         {claim.status === "OPEN" && <ReviewClaimButton claimId={claim.id} />}
         {claim.status === "UNDER_REVIEW" && <Badge variant="info">Đang xem xét</Badge>}
         {claim.status === "RESOLVED" && <Badge variant="success">Đã phân xử</Badge>}

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
+import { prisma } from "../src/server/db/client";
 import {
   getClaimDetail, listPendingClaims, startClaimReview,
 } from "../src/server/services/claim-review.service";
@@ -75,10 +76,18 @@ describe("Admin claim review", () => {
   });
 
   it("rejects unauthenticated and non-admin actors and validates claim ids", async () => {
-    expect(() => listPendingClaims(null)).toThrow(expect.objectContaining({ code: "ERR-SYS-003" }));
+    await expect(listPendingClaims(null)).rejects.toMatchObject({ code: "ERR-SYS-003" });
     const owner = { id: 1, role: "OWNER" } as const;
-    expect(() => listPendingClaims(owner)).toThrow(expect.objectContaining({ code: "ERR-USR-008" }));
+    await expect(listPendingClaims(owner)).rejects.toMatchObject({ code: "ERR-USR-008" });
     await expect(getClaimDetail(owner, "1")).rejects.toMatchObject({ code: "ERR-USR-008" });
+
+    // Gọi thẳng service với vai trò giả mạo: PostgreSQL vẫn nói tài khoản là OWNER.
+    const realOwner = await prisma.user.findUniqueOrThrow({
+      where: { email: "mai@gearloop.local" }, select: { id: true },
+    });
+    const forged = { id: realOwner.id, role: "ADMIN" } as const;
+    await expect(listPendingClaims(forged)).rejects.toMatchObject({ code: "ERR-USR-008" });
+    await expect(getClaimDetail(forged, "1")).rejects.toMatchObject({ code: "ERR-USR-008" });
     await expect(startClaimReview(owner, "1")).rejects.toMatchObject({ code: "ERR-USR-008" });
     await expect(startClaimReview({ id: 1, role: "ADMIN" }, "2147483648"))
       .rejects.toMatchObject({ code: "ERR-USR-005" });
