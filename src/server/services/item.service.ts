@@ -140,12 +140,20 @@ export class ItemService {
   ): Promise<ItemWithDetails> {
     // 1. Phân quyền: Phải là OWNER
     requireRole(session, "OWNER");
+    const actorId = Number(session?.user?.id);
+    if (!Number.isSafeInteger(actorId) || actorId < 1) throw unauthorized();
     const db = options?.db ?? prisma;
 
     return runTransactionWithRetry(
       db,
       async (tx) => {
-        // 2. Khóa dòng Item (Rank 2) trước khi đọc/kiểm tra trạng thái để tránh race với Admin suspend/restore & booking
+        // 2a. Khóa User người thao tác (Rank 1) và đọc lại isActive trong giao dịch: Admin khóa tài khoản
+        // (giữ User FOR NO KEY UPDATE) và Owner sửa/lưu trữ tin không thể cùng commit trên dữ liệu cũ.
+        const actor = await itemRepository.lockActorById(actorId, tx);
+        if (!actor) throw unauthorized();
+        if (!actor.isActive) throw new AppError("ERR-USR-011");
+
+        // 2b. Khóa dòng Item (Rank 2) trước khi đọc/kiểm tra trạng thái để tránh race với Admin suspend/restore & booking
         await itemRepository.lockItemById(id, tx);
 
         const item = await itemRepository.findById(id, tx);
