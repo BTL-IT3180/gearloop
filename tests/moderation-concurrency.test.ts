@@ -58,7 +58,26 @@ async function seedFreeDays(targetItemId: number, dates: readonly string[]) {
   });
 }
 
-function buildReportPayload(state: "OK" | "NOT_OK") {
+// Biên bản chỉ nhận ảnh đã tải lên đúng booking/phase/người gửi (#281): ghi trước bản ghi upload chờ gắn.
+async function buildReportPayload(
+  state: "OK" | "NOT_OK",
+  uploaderId: number,
+  bookingId: number,
+  phase: "PICKUP" | "RETURN",
+) {
+  const filename = `${randomUUID()}.jpg`;
+  await db.conditionPhotoUpload.create({
+    data: {
+      filename,
+      uploaderId,
+      bookingId,
+      phase,
+      mimeType: "image/jpeg",
+      sizeBytes: 1024,
+      capturedAt: new Date("2030-08-05T09:50:00.000Z"),
+      expiresAt: new Date(CAPTURE_NOW.getTime() + 24 * HOUR_MS),
+    },
+  });
   return {
     capturedAt: "2030-08-05T09:50:00.000Z",
     note: state === "NOT_OK" ? "Có vết trầy trên thân máy khi trả" : "Nguyên vẹn",
@@ -67,7 +86,7 @@ function buildReportPayload(state: "OK" | "NOT_OK") {
         checklistItemId,
         state,
         note: state === "NOT_OK" ? "Trầy xước vỏ máy" : null,
-        photoUrl: "/api/uploads/condition-photos/sample.jpg",
+        photoUrl: `/api/uploads/condition-photos/${filename}`,
       },
     ],
   };
@@ -88,7 +107,7 @@ async function createPickedUpBooking(
   await confirmBookingPickup(
     { id: targetRenterId, role: "RENTER" },
     created.id,
-    buildReportPayload("OK"),
+    await buildReportPayload("OK", targetRenterId, created.id, "PICKUP"),
     { db, now: CAPTURE_NOW },
   );
   return created.id;
@@ -220,6 +239,7 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
     const admin = { id: adminId, role: "ADMIN" as const };
     const owner = { id: ownerId, role: "OWNER" as const };
 
+    const returnPayload = await buildReportPayload("OK", ownerId, bookingId, "RETURN");
     const [lockResult, returnResult] = await Promise.allSettled([
       lockUserAccount(
         admin,
@@ -227,7 +247,7 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
         { reason: "Khóa tài khoản người thuê đồng thời lúc xác nhận trả đồ" },
         { db },
       ),
-      confirmBookingReturn(owner, bookingId, buildReportPayload("OK"), {
+      confirmBookingReturn(owner, bookingId, returnPayload, {
         db,
         now: CAPTURE_NOW,
       }),
@@ -291,7 +311,7 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
     const returned = await confirmBookingReturn(
       owner,
       bookingId,
-      buildReportPayload("NOT_OK"),
+      await buildReportPayload("NOT_OK", ownerId, bookingId, "RETURN"),
       { db, now: CAPTURE_NOW },
     );
     const notOkEntryId = returned.returnReport!.entries[0].id;
@@ -385,7 +405,7 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
     const returned = await confirmBookingReturn(
       owner,
       bookingId,
-      buildReportPayload("NOT_OK"),
+      await buildReportPayload("NOT_OK", ownerId, bookingId, "RETURN"),
       { db, now: CAPTURE_NOW },
     );
     const notOkEntryId = returned.returnReport!.entries[0].id;
@@ -536,7 +556,7 @@ describe("E4-F2-T4 (#280): Kiểm thử đồng thời PostgreSQL thật cho ki�
     const returned = await confirmBookingReturn(
       owner,
       bookingId,
-      buildReportPayload("NOT_OK"),
+      await buildReportPayload("NOT_OK", ownerId, bookingId, "RETURN"),
       { db, now: CAPTURE_NOW },
     );
     const notOkEntryId = returned.returnReport!.entries[0].id;
