@@ -7,6 +7,8 @@ import { loadTestEnvironment } from "./tests/helpers/test-database";
 loadTestEnvironment(__dirname);
 
 export default defineConfig({
+  // Trang App Router không import React; dịch JSX giống Next (automatic runtime).
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

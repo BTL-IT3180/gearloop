@@ -33,16 +33,14 @@ test("admin can suspend/restore items, block public access, and inspect immutabl
     });
     targetItemId = item.id;
 
-    // 1. Renter truy cập /admin/items và /admin/audit-logs bị chặn (NotFound + API 403)
+    // 1. Renter truy cập /admin/items và /admin/audit-logs bị chặn (trang 403 + API 403)
     await signIn(page, "an@gearloop.local");
-    await page.goto("/admin/items");
-    await expect(
-      page.getByRole("heading", { name: "Trang bạn tìm không có ở đây." }),
-    ).toBeVisible();
-    await page.goto("/admin/audit-logs");
-    await expect(
-      page.getByRole("heading", { name: "Trang bạn tìm không có ở đây." }),
-    ).toBeVisible();
+    for (const path of ["/admin/items", "/admin/audit-logs"]) {
+      expect((await page.goto(path))?.status()).toBe(403);
+      await expect(
+        page.getByRole("heading", { name: "Bạn không có quyền truy cập trang này." }),
+      ).toBeVisible();
+    }
 
     const itemsApiRes = await page.request.get("/api/admin/items");
     expect(itemsApiRes.status()).toBe(403);

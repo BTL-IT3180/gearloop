@@ -57,6 +57,7 @@ export type NotificationBookingSnapshot = {
   depositVnd: number;
   rentalRefundPolicyVnd: number;
   claims?: readonly { id: number; status: ClaimStatus; amountAwardedVnd: number | null }[];
+  ledgerEntries?: readonly { eventKey: string; reason: string }[];
   renter: { id: number; fullName: string };
   item: { id: number; title: string; status: ItemStatus; ownerId?: number };
 };
@@ -242,9 +243,16 @@ export function formatNotification(record: NotificationRecord): NotificationView
       message = booking
         ? `Quản trị viên đã hoàn tất phân xử cho lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
-      const award = booking?.claims?.[0]?.amountAwardedVnd;
-      if (booking && award != null) {
+      const claim = booking?.claims?.[0];
+      const award = claim?.amountAwardedVnd;
+      if (booking && claim && award != null) {
         message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
+        const resolutionReason = booking.ledgerEntries?.find(
+          (entry) => entry.eventKey === `claim:${claim.id}:resolve` && entry.reason.trim().length > 0,
+        )?.reason.trim();
+        if (resolutionReason) {
+          message += ` Lý do phân xử: ${resolutionReason}.`;
+        }
         href = `/bookings/${booking.id}/handover`;
       }
       break;

@@ -92,7 +92,8 @@ model User {
   ledgerEntries   DepositLedger[]
   audits          AuditLog[]
   notifications   Notification[]
-  rentalVouchers RentalVoucher[]
+  rentalVouchers  RentalVoucher[]
+  conditionPhotoUploads ConditionPhotoUpload[] @relation("ConditionPhotoUploader")
 }
 
 model RevokedAuthSession {
@@ -214,6 +215,7 @@ model Booking {
   item            Item              @relation(fields: [itemId], references: [id])
   renter          User              @relation(fields: [renterId], references: [id])
   conditionReports ConditionReport[]
+  conditionPhotoUploads ConditionPhotoUpload[]
   ledgerEntries   DepositLedger[]
   claims          DamageClaim[]
   calendarDays    CalendarDay[]
@@ -257,9 +259,33 @@ model ConditionReport {
   booking Booking               @relation(fields: [bookingId], references: [id])
   reporter User                  @relation(fields: [reporterId], references: [id])
   entries  ConditionReportEntry[]
+  photoUploads ConditionPhotoUpload[]
 
   // Mỗi booking chỉ có MỘT biên bản nhận và MỘT biên bản trả.
   @@unique([bookingId, phase])
+}
+
+model ConditionPhotoUpload {
+  id               Int              @id @default(autoincrement())
+  filename         String           @unique
+  uploaderId       Int
+  bookingId        Int
+  phase            ReportPhase
+  mimeType         String
+  sizeBytes        Int
+  capturedAt       DateTime
+  attachedReportId Int?
+  attachedAt       DateTime?
+  expiresAt        DateTime
+  createdAt        DateTime         @default(now())
+
+  uploader       User             @relation("ConditionPhotoUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  booking        Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  attachedReport ConditionReport? @relation(fields: [attachedReportId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, phase, attachedReportId, expiresAt])
+  @@index([uploaderId, createdAt])
+  @@index([attachedReportId, expiresAt])
 }
 
 model ConditionReportEntry {

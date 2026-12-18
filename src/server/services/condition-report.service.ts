@@ -19,9 +19,12 @@ import {
   type BookingHandoverRecord,
   type DbClient,
 } from "../repositories/condition-report.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
+import { runTransactionWithRetry } from "../utils/transaction";
 import { isConcurrencyConflict, type BookingActor } from "./booking.service";
 import { emitNotification } from "./notification.service";
+import { attachConditionPhotosToReport } from "./upload.service";
 
 export type ChecklistTemplateItemView = {
   id: number;
@@ -80,7 +83,15 @@ export type BookingHandoverDetailView = {
   returnReport: ConditionReportView | null;
   canSubmitPickup: boolean;
   canSubmitReturn: boolean;
-  claim: { id: number; status: ClaimStatus; amountRequestedVnd: number; amountAwardedVnd: number | null } | null;
+  claim: {
+    id: number;
+    status: ClaimStatus;
+    reason: string;
+    resolutionReason: string | null;
+    amountRequestedVnd: number;
+    amountAwardedVnd: number | null;
+    resolvedAt: string | null;
+  } | null;
   canOpenClaim: boolean;
 };
 
@@ -197,7 +208,26 @@ function formatHandoverDetailView(
     ? formatConditionReport(returnRaw, capturedAtByPhase.RETURN ?? null)
     : null;
   const { heldVnd, balanceVnd } = summarizeDeposit(record.ledgerEntries);
-  const [claim = null] = record.claims;
+  const [rawClaim = null] = record.claims;
+  const claim = rawClaim
+    ? {
+        id: rawClaim.id,
+        status: rawClaim.status,
+        reason: rawClaim.reason,
+        resolutionReason:
+          rawClaim.status === "RESOLVED"
+            ? (record.ledgerEntries.find(
+                (entry) =>
+                  entry.eventKey === `claim:${rawClaim.id}:resolve` &&
+                  (entry.type === "DEDUCT" || entry.type === "RELEASE") &&
+                  entry.reason.trim().length > 0,
+              )?.reason.trim() ?? null)
+            : null,
+        amountRequestedVnd: rawClaim.amountRequestedVnd,
+        amountAwardedVnd: rawClaim.amountAwardedVnd,
+        resolvedAt: rawClaim.resolvedAt ? rawClaim.resolvedAt.toISOString() : null,
+      }
+    : null;
   const autoReleaseDeadlineAt = record.returnedAt
     ? new Date(
         record.returnedAt.getTime() + claimWindowHours * HOUR_MS,
@@ -247,6 +277,7 @@ function formatHandoverDetailView(
     claim,
     canOpenClaim:
       actor.role !== "ADMIN" && record.status === "RETURNED" && !claim &&
+      record.depositVnd > 0 &&
       autoReleaseDeadlineAt !== null && Date.now() < Date.parse(autoReleaseDeadlineAt) &&
       heldVnd === record.depositVnd && balanceVnd === heldVnd && pickupReport !== null &&
       (returnReport?.entries.some(({ state }) => state === "NOT_OK") ?? false),
@@ -317,8 +348,23 @@ export async function confirmBookingPickup(
   const session = toRbacSession(renter);
 
   try {
-    return await db.$transaction(
+    return await runTransactionWithRetry(
+      db,
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingHierarchy(
+          tx,
+          scope,
+          "NO_KEY_UPDATE",
+        );
+        const lockedRenter = users.find((user) => user.id === renter.id);
+        if (lockedRenter && !lockedRenter.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await conditionReportRepository.findBookingForHandover(
           tx,
           bookingId,
@@ -359,6 +405,15 @@ export async function confirmBookingPickup(
             note: parsed.note,
             entries: parsed.entries,
           });
+
+        await attachConditionPhotosToReport(tx, {
+          actorId: renter.id,
+          bookingId: booking.id,
+          phase: "PICKUP",
+          reportId: createdReport.id,
+          photoUrls: parsed.entries.map((entry) => entry.photoUrl),
+          now: options?.now ?? new Date(),
+        });
 
         await bookingRepository.createAuditLog(tx, {
           actorId: renter.id,
@@ -433,8 +488,23 @@ export async function confirmBookingReturn(
   const session = toRbacSession(owner);
 
   try {
-    return await db.$transaction(
+    return await runTransactionWithRetry(
+      db,
       async (tx) => {
+        const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
+        if (!scope) {
+          throw new AppError("ERR-USR-004");
+        }
+        const { users } = await rowLockRepository.lockBookingHierarchy(
+          tx,
+          scope,
+          "NO_KEY_UPDATE",
+        );
+        const lockedOwner = users.find((user) => user.id === owner.id);
+        if (lockedOwner && !lockedOwner.isActive) {
+          throw new AppError("ERR-USR-011");
+        }
+
         const booking = await conditionReportRepository.findBookingForHandover(
           tx,
           bookingId,
@@ -476,6 +546,15 @@ export async function confirmBookingReturn(
             note: parsed.note,
             entries: parsed.entries,
           });
+
+        await attachConditionPhotosToReport(tx, {
+          actorId: owner.id,
+          bookingId: booking.id,
+          phase: "RETURN",
+          reportId: createdReport.id,
+          photoUrls: parsed.entries.map((entry) => entry.photoUrl),
+          now: options?.now ?? new Date(),
+        });
 
         const [detail, policy] = await Promise.all([
           conditionReportRepository.findBookingForHandover(tx, booking.id),

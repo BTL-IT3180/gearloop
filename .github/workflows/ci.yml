@@ -12,10 +12,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Runner ghim vào ubuntu-24.04: `ubuntu-latest` đã chuyển sang 26.04 trong khi
-# Playwright 1.56 chưa có chromium build cho ubuntu26.04-x64 (job e2e chết ở
-# `npx playwright install chromium`). Chỉ đổi sang `ubuntu-latest`/26.04 sau khi
-# nâng Playwright lên bản có hỗ trợ 26.04.
+# Runner ghim vào ubuntu-24.04 để môi trường CI cố định. Playwright 1.56 không chạy
+# được trên ubuntu-latest (26.04); từ Playwright 1.66 e2e đã pass trên cả 24.04 và
+# 26.04 (#306, run 49996377241), nên có thể chuyển sang 26.04 khi nhóm quyết định.
+# Action ghim bằng SHA đầy đủ, ảnh Docker ghim bằng digest; Dependabot cập nhật cả hai.
 jobs:
   unit:
     name: unit
@@ -24,7 +24,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_USER: gearloop
           POSTGRES_PASSWORD: gearloop
@@ -44,10 +44,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 20
           cache: npm
@@ -81,7 +81,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_USER: gearloop
           POSTGRES_PASSWORD: gearloop
@@ -102,10 +102,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 20
           cache: npm
