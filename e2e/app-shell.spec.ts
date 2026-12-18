@@ -83,6 +83,7 @@ test("submits a no-result search with the button and recovers by clearing filter
 
   await page.getByRole("link", { name: "Xóa bộ lọc", exact: true }).click();
   await expect(page).toHaveURL("/items");
+  await expect(page.getByLabel("Từ khóa", { exact: true })).toHaveValue("");
   for (const title of SEEDED_ITEMS) {
     await expect(
       page.getByRole("link", { name: title, exact: true }),
