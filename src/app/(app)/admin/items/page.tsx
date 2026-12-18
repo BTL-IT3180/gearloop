@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { AdminItemManagement } from "@/features/admin/AdminItemManagement";
 import { AdminSectionNav } from "@/features/admin/AdminSectionNav";
 import { getCurrentUser } from "@/lib/auth";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminItemsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "ADMIN") notFound();
+  if (user.role !== "ADMIN") return <ForbiddenState />;
 
   const items = await listAdminItems(user);
 

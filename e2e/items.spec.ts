@@ -134,3 +134,91 @@ test("OWNER validates, publishes, hides and restores an item", async ({ page, br
     await prisma.$disconnect();
   }
 });
+
+test("OWNER cannot archive an item with an APPROVED booking and sees why (#287)", async ({ page }) => {
+  const prisma = new PrismaClient();
+  const uniqueTitle = `E2E Archive Lock ${randomUUID().slice(0, 8)}`;
+  let itemId: number | null = null;
+  let bookingId: number | null = null;
+
+  try {
+    const [owner, renter, category] = await Promise.all([
+      prisma.user.findUniqueOrThrow({ where: { email: "mai@gearloop.local" }, select: { id: true } }),
+      prisma.user.findUniqueOrThrow({ where: { email: "an@gearloop.local" }, select: { id: true } }),
+      prisma.category.findFirstOrThrow({ orderBy: { id: "asc" }, select: { id: true } }),
+    ]);
+    const item = await prisma.item.create({
+      data: {
+        ownerId: owner.id,
+        categoryId: category.id,
+        title: uniqueTitle,
+        replacementValueVnd: 12_000_000,
+        photos: { create: [{ url: "/images/camera.jpg", isBaseline: true }] },
+        rateTiers: { create: [{ minDays: 1, maxDays: null, pricePerDayVnd: 250_000 }] },
+        depositPolicy: { create: { percent: 30 } },
+      },
+      select: { id: true },
+    });
+    itemId = item.id;
+    const booking = await prisma.booking.create({
+      data: {
+        itemId: item.id,
+        renterId: renter.id,
+        startDate: new Date("2030-11-01T00:00:00.000Z"),
+        endDate: new Date("2030-11-02T00:00:00.000Z"),
+        status: "APPROVED",
+        totalVnd: 500_000,
+        depositVnd: 3_600_000,
+      },
+      select: { id: true },
+    });
+    bookingId = booking.id;
+    await prisma.calendarDay.createMany({
+      data: ["2030-11-01", "2030-11-02"].map((date) => ({
+        itemId: item.id,
+        date: new Date(`${date}T00:00:00.000Z`),
+        kind: "BOOKED" as const,
+        bookingId: booking.id,
+      })),
+    });
+
+    await signIn(page, "mai@gearloop.local");
+    await page.goto("/my-items");
+    const card = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: uniqueTitle, exact: true }),
+    });
+    await card.getByRole("button", { name: "Ẩn tin", exact: true }).click();
+
+    await expect(card.getByRole("alert")).toHaveText(
+      "Không thể ẩn tin đăng khi còn lượt thuê đang diễn ra.",
+    );
+    await expect(card.getByRole("status")).toHaveText("Đang mở");
+
+    const after = await prisma.item.findUniqueOrThrow({
+      where: { id: item.id },
+      select: {
+        status: true,
+        bookings: { select: { status: true, totalVnd: true, depositVnd: true } },
+        calendarDays: { orderBy: { date: "asc" }, select: { kind: true, bookingId: true } },
+      },
+    });
+    expect(after).toEqual({
+      status: "ACTIVE",
+      bookings: [{ status: "APPROVED", totalVnd: 500_000, depositVnd: 3_600_000 }],
+      calendarDays: [
+        { kind: "BOOKED", bookingId: booking.id },
+        { kind: "BOOKED", bookingId: booking.id },
+      ],
+    });
+  } finally {
+    if (itemId !== null) {
+      await prisma.calendarDay.deleteMany({ where: { itemId } });
+      if (bookingId !== null) await prisma.booking.delete({ where: { id: bookingId } });
+      await prisma.depositPolicy.deleteMany({ where: { itemId } });
+      await prisma.rateTier.deleteMany({ where: { itemId } });
+      await prisma.itemPhoto.deleteMany({ where: { itemId } });
+      await prisma.item.delete({ where: { id: itemId } });
+    }
+    await prisma.$disconnect();
+  }
+});

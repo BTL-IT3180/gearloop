@@ -1,12 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
 import { formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
 import { getClaimDetail } from "@/server/services/claim-review.service";
+import { isValidConditionPhotoUrl } from "@/lib/validation/condition-report";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +18,9 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
 });
 
-function photoSource(value: string | null) {
-  if (value && (/^\/(?![\\/])[^\\]*$/.test(value)
-    || (/^https?:\/\//i.test(value) && URL.canParse(value)))) return value;
-  return null;
+/** Chỉ hiển thị ảnh do hệ thống lưu (#281); URL ngoài của biên bản cũ không được tải vào trình duyệt. */
+function photoSource(value: string | null): string | null {
+  return value && isValidConditionPhotoUrl(value) ? value : null;
 }
 
 function ReportCard({ title, report, capturedAt }: { title: string; report?: Report; capturedAt?: string | null }) {
@@ -49,6 +50,11 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
                   </Badge>
                 </div>
                 {entry.note && <p className="whitespace-pre-wrap break-words">{entry.note}</p>}
+                {entry.photoUrl && !src && (
+                  <p className="break-all text-xs text-slate-500">
+                    Ảnh liên kết ngoài (biên bản cũ, không do hệ thống lưu): {entry.photoUrl}
+                  </p>
+                )}
                 {src && (
                   <Image src={src} alt={`Ảnh ${entry.labelSnapshot}`} width={480} height={320}
                     className="h-auto max-h-72 w-full rounded-lg object-contain" referrerPolicy="no-referrer" />
@@ -65,7 +71,7 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
 export default async function DisputePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "ADMIN") notFound();
+  if (user.role !== "ADMIN") return <ForbiddenState />;
   const claim = await getClaimDetail(user, (await params).id);
   if (!claim) notFound();
 
@@ -77,13 +83,20 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
         <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
         {claim.reportedEntryLabel && <p className="text-sm">Hạng mục khiếu nại · {claim.reportedEntryLabel}</p>}
-        <p className="whitespace-pre-wrap break-words">{claim.reason}</p>
+        <p className="whitespace-pre-wrap break-words">
+          <span className="font-medium">Lý do mở khiếu nại:</span> {claim.reason}
+        </p>
         {claim.status === "OPEN" && <ReviewClaimButton claimId={claim.id} />}
         {claim.status === "UNDER_REVIEW" && <Badge variant="info">Đang xem xét</Badge>}
         {claim.status === "RESOLVED" && <Badge variant="success">Đã phân xử</Badge>}
         {claim.amountAwardedVnd !== null && (
           <p className="text-sm">
             Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(depositVnd - claim.amountAwardedVnd)}
+          </p>
+        )}
+        {claim.resolutionReason && (
+          <p className="whitespace-pre-wrap break-words text-sm">
+            <span className="font-medium">Lý do phân xử:</span> {claim.resolutionReason}
           </p>
         )}
       </div>

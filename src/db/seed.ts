@@ -25,6 +25,7 @@ async function wipe(tx: Prisma.TransactionClient) {
   // Thứ tự xoá: bảng con → bảng cha.
   await tx.notification.deleteMany();
   await tx.damageClaim.deleteMany();
+  await tx.conditionPhotoUpload.deleteMany();
   await tx.conditionReportEntry.deleteMany();
   await tx.conditionReport.deleteMany();
   await tx.review.deleteMany();

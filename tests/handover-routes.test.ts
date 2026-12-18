@@ -138,12 +138,16 @@ describe("handover & upload API routes", () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 4, role: "RENTER" });
     const form = new FormData();
     form.append("file", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "a.png", { type: "image/png" }));
+    form.append("bookingId", "10");
+    form.append("phase", "PICKUP");
     form.append("capturedAt", "2030-07-10T09:00:00.000Z");
 
     const saved = {
       url: "/api/uploads/condition-photos/11111111-1111-1111-1111-111111111111.png",
       filename: "11111111-1111-1111-1111-111111111111.png",
-      mimeType: "image/png",
+      bookingId: 10,
+      phase: "PICKUP" as const,
+      mimeType: "image/png" as const,
       sizeBytes: 4,
       capturedAt: "2030-07-10T09:00:00.000Z",
     };
@@ -158,6 +162,40 @@ describe("handover & upload API routes", () => {
     );
     expect(uploadRes.status).toBe(200);
     expect(await uploadRes.json()).toEqual({ data: saved });
+    expect(mocks.saveConditionPhoto).toHaveBeenCalledWith(
+      { id: 4, role: "RENTER" },
+      expect.objectContaining({ bookingId: "10", phase: "PICKUP" }),
+    );
+
+    // E4-F3-T1 (#281): chặn Content-Length vượt 5MB + overhead trước khi đọc body
+    const oversizedRes = await postPhoto(
+      new Request("http://localhost/api/uploads/condition-photos", {
+        method: "POST",
+        headers: { "content-length": String(5 * 1024 * 1024 + 100 * 1024) },
+      }),
+      { params: Promise.resolve({}) },
+    );
+    expect(oversizedRes.status).toBe(400);
+
+    // Chặn file 5MB + 1 byte trước khi gọi service
+    const over5MbForm = new FormData();
+    over5MbForm.append(
+      "file",
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "huge.png", { type: "image/png" }),
+    );
+    over5MbForm.append("bookingId", "10");
+    over5MbForm.append("phase", "PICKUP");
+    over5MbForm.append("capturedAt", "2030-07-10T09:00:00.000Z");
+    mocks.saveConditionPhoto.mockClear();
+    const over5MbRes = await postPhoto(
+      new Request("http://localhost/api/uploads/condition-photos", {
+        method: "POST",
+        body: over5MbForm,
+      }),
+      { params: Promise.resolve({}) },
+    );
+    expect(over5MbRes.status).toBe(400);
+    expect(mocks.saveConditionPhoto).not.toHaveBeenCalled();
 
     mocks.readConditionPhoto.mockResolvedValue({
       bytes: new Uint8Array([1, 2, 3]),
