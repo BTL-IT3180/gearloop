@@ -3,7 +3,8 @@
  *
  * Suite tự dựng một schema dùng một lần (`public_item_<uuid>`), chạy `migrate deploy`
  * vào đúng schema đó rồi DROP SCHEMA CASCADE khi xong: không seed, không db:reset,
- * không đụng dữ liệu dùng chung. Không có DATABASE_URL hợp lệ thì cả suite skip êm.
+ * không đụng dữ liệu dùng chung. Thiếu DATABASE_URL hoặc trỏ DB không an toàn sẽ báo lỗi
+ * ngay (fail fast) qua `requireTestDatabaseUrl()` thay vì âm thầm bỏ qua suite.
  */
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -11,30 +12,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 // Chỉ là kiểu: module repository nạp động ở beforeAll (xem chú thích trong suite).
 import type * as PublicItemRepository from "../src/server/repositories/public-item-repository";
-
-// ── Chốt skip: chỉ chạy khi DATABASE_URL trỏ đúng database kiểm thử trên máy ──
-const testDatabaseUrl = (() => {
-  try {
-    const url = new URL(process.env.DATABASE_URL ?? "");
-    if (url.pathname !== "/gearloop_test") return null;
-    if (!["localhost", "127.0.0.1"].includes(url.hostname)) return null;
-    return url;
-  } catch {
-    return null;
-  }
-})();
-
-const canRun = testDatabaseUrl !== null;
-if (!canRun) {
-  console.log(
-    "Bỏ qua suite public-item-repository: không có DATABASE_URL trỏ tới database "
-      + "gearloop_test trên localhost/127.0.0.1 nên không mở được PostgreSQL kiểm thử.",
-  );
-}
-
-const suite: (name: string, factory: () => void) => void = canRun
-  ? (name, factory) => describe(name, factory)
-  : (name, factory) => describe.skip(name, factory);
+import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 // ── Ngày UTC dạng YYYY-MM-DD, cùng quy tắc với repository ──
 const utcDay = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -62,7 +40,7 @@ type Fixture = {
   items: { a: number; b: number; c: number; d: number; e: number };
 };
 
-suite("Kho tin công khai (public-item-repository)", () => {
+describe("Kho tin công khai (public-item-repository)", () => {
   const schema = `public_item_${randomUUID().replaceAll("-", "")}`;
   let admin: PrismaClient;
   let db: PrismaClient;
@@ -70,12 +48,11 @@ suite("Kho tin công khai (public-item-repository)", () => {
   let repository!: typeof PublicItemRepository;
   let fixture: Fixture;
   let previousDatabaseUrl: string | undefined;
+  let envOverridden = false;
 
   beforeAll(async () => {
-    const url = testDatabaseUrl;
-    // Suite bị skip khi thiếu DATABASE_URL hợp lệ; hook của suite skip không chạy, nhưng
-    // vẫn trả về êm thay vì throw để file test không bao giờ làm đỏ cả repo khi thiếu DB.
-    if (url === null) return;
+    // Fail fast nếu thiếu DATABASE_URL hoặc URL trỏ ngoài gearloop_test cục bộ.
+    const url = requireTestDatabaseUrl();
     admin = new PrismaClient({ datasources: { db: { url: url.toString() } } });
     await admin.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
     // Cả fixture lẫn singleton của ứng dụng đều trỏ vào schema kiểm thử này.
@@ -91,6 +68,7 @@ suite("Kho tin công khai (public-item-repository)", () => {
     db = new PrismaClient({ datasources: { db: { url: scopedUrl } } });
     previousDatabaseUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = scopedUrl;
+    envOverridden = true;
     // Repository đọc singleton src/server/db/client. Import tĩnh sẽ nạp module đó
     // ngay khi file test được collect, tức TRƯỚC khi DATABASE_URL được trỏ sang schema
     // kiểm thử, nên client sẽ kết nối nhầm database. Vì vậy phải nạp động sau khi trỏ env.
@@ -109,8 +87,11 @@ suite("Kho tin công khai (public-item-repository)", () => {
     // Bỏ cache singleton để file khác không dùng lại client của schema sắp bị xóa.
     const globalWithPrisma = globalThis as unknown as { prisma?: PrismaClient };
     delete globalWithPrisma.prisma;
-    if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previousDatabaseUrl;
+    if (envOverridden) {
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
+      envOverridden = false;
+    }
     if (admin) {
       await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await admin.$disconnect();
