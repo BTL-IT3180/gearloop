@@ -94,6 +94,11 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
             Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(depositVnd - claim.amountAwardedVnd)}
           </p>
         )}
+        {claim.resolutionReason && (
+          <p className="whitespace-pre-wrap break-words text-sm">
+            <span className="font-medium">Lý do phân xử:</span> {claim.resolutionReason}
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
         <ReportCard title="Biên bản nhận đồ" capturedAt={claim.capturedAtByPhase.PICKUP}

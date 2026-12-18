@@ -194,6 +194,11 @@ export default async function BookingHandoverPage({
               {claim.amountAwardedVnd !== null && (
                 <p>Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(booking.depositVnd - claim.amountAwardedVnd)}</p>
               )}
+              {claim.resolutionReason && (
+                <p className="whitespace-pre-wrap break-words">
+                  Lý do phân xử: {claim.resolutionReason}
+                </p>
+              )}
             </div>
           )}
 

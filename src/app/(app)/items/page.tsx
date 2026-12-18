@@ -198,12 +198,16 @@ export default async function ItemsPage({
                 Tìm kiếm
               </Button>
               {hasFilters && (
-                <Link
+                /* Bản production (next start): soft navigation <Link href="/items"> từ /items?q=...
+                 * bị hủy RSC (net::ERR_ABORTED) và không reset input không kiểm soát; dùng <a>
+                 * thuần khớp với <form method="get" action="/items">. */
+                // eslint-disable-next-line @next/next/no-html-link-for-pages
+                <a
                   className="inline-flex min-h-10 items-center justify-center px-2 text-sm font-semibold text-[var(--color-text-main)] underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-amber-800 hover:decoration-amber-700"
                   href="/items"
                 >
                   Xóa bộ lọc
-                </Link>
+                </a>
               )}
             </div>
           </form>
@@ -286,12 +290,13 @@ export default async function ItemsPage({
             title="Chưa có tin nào phù hợp"
             description="Thử đổi từ khóa, chọn danh mục khác hoặc mở rộng khoảng ngày để xem thêm tin cho thuê."
             action={
-              <Link
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
+              <a
                 className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]"
                 href="/items"
               >
                 Xem tất cả tin cho thuê
-              </Link>
+              </a>
             }
           />
         </div>
