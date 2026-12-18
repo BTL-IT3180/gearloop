@@ -1,4 +1,7 @@
 version: 2
+# Quy ước (#306): bản minor/patch tương thích được gộp thành một PR mỗi nhóm;
+# bản major KHÔNG gộp — Dependabot mở PR riêng cho từng gói để review/kiểm thử riêng.
+# Action và ảnh Docker được ghim bằng SHA/digest; Dependabot cập nhật cả SHA lẫn digest.
 updates:
   - package-ecosystem: "npm"
     directory: "/"
@@ -9,6 +12,13 @@ updates:
     labels: ["type:chore", "area:qa-docs"]
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      npm-production:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
+      npm-development:
+        dependency-type: "development"
+        update-types: ["minor", "patch"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -17,3 +27,24 @@ updates:
     labels: ["type:chore", "area:qa-docs"]
     commit-message:
       prefix: "chore(ci)"
+    groups:
+      github-actions:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["type:chore", "area:qa-docs"]
+    commit-message:
+      prefix: "chore(docker)"
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["type:chore", "area:qa-docs"]
+    commit-message:
+      prefix: "chore(docker)"

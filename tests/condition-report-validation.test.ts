@@ -30,10 +30,16 @@ describe("condition-report pure validation", () => {
     expect(detectConditionPhotoFormat(new Uint8Array([0x47, 0x49, 0x46]))).toBeNull();
   });
 
-  it("kiểm tra URL ảnh hợp lệ và chặn protocol nguy hiểm", () => {
-    expect(isValidConditionPhotoUrl("/api/uploads/condition-photos/a.jpg")).toBe(true);
-    expect(isValidConditionPhotoUrl("https://example.com/photo.png")).toBe(true);
-    expect(isValidConditionPhotoUrl("http://localhost:3000/img.jpg")).toBe(true);
+  it("chỉ nhận URL ảnh do hệ thống lưu, chặn URL ngoài và protocol nguy hiểm", () => {
+    const uploaded = "/api/uploads/condition-photos/11111111-1111-1111-1111-111111111111";
+    expect(isValidConditionPhotoUrl(`${uploaded}.jpg`)).toBe(true);
+    expect(isValidConditionPhotoUrl(`${uploaded}.png`)).toBe(true);
+    // URL ngoài có thể bị tráo nội dung sau khi ký biên bản và bỏ qua kiểm tra của luồng tải ảnh.
+    expect(isValidConditionPhotoUrl("https://example.com/photo.png")).toBe(false);
+    expect(isValidConditionPhotoUrl("http://localhost:3000/img.jpg")).toBe(false);
+    expect(isValidConditionPhotoUrl("/images/demo/sony-a7iii.jpg")).toBe(false);
+    expect(isValidConditionPhotoUrl("/api/uploads/condition-photos/a.jpg")).toBe(false);
+    expect(isValidConditionPhotoUrl(`${uploaded}.gif`)).toBe(false);
     expect(isValidConditionPhotoUrl("data:image/png;base64,abc")).toBe(false);
     expect(isValidConditionPhotoUrl("javascript:alert(1)")).toBe(false);
     expect(isValidConditionPhotoUrl("//evil.example/a.png")).toBe(false);
@@ -96,11 +102,27 @@ describe("condition-report pure validation", () => {
       }),
     ).toThrow();
 
-    expect(() =>
+    // E4-F3-T1 (#281): PNG đổi tên thành JPG vẫn nhận theo chữ ký nhị phân thật
+    expect(
       validateConditionPhotoFile({
         size: PNG_BYTES.length,
         type: "image/jpeg",
         bytes: PNG_BYTES,
+        capturedAt: VALID_CAPTURE,
+        now: NOW,
+      }),
+    ).toEqual({
+      format: "png",
+      mimeType: "image/png",
+      capturedAt: VALID_CAPTURE,
+    });
+
+    // Tệp giả chữ ký nhị phân bị từ chối
+    expect(() =>
+      validateConditionPhotoFile({
+        size: 4,
+        type: "image/jpeg",
+        bytes: new Uint8Array([0x47, 0x49, 0x46, 0x38]),
         capturedAt: VALID_CAPTURE,
         now: NOW,
       }),
@@ -162,7 +184,7 @@ describe("condition-report pure validation", () => {
             {
               checklistItemId: 1,
               state: "OK",
-              photoUrl: "https://example.com/1.jpg",
+              photoUrl: "/api/uploads/condition-photos/11111111-1111-1111-1111-111111111111.jpg",
             },
           ],
         },
@@ -195,7 +217,7 @@ describe("condition-report pure validation", () => {
             {
               checklistItemId: 1,
               state: "OK",
-              photoUrl: "https://example.com/1.jpg",
+              photoUrl: "/api/uploads/condition-photos/11111111-1111-1111-1111-111111111111.jpg",
             },
             { checklistItemId: 2, state: "NOT_OK", note: "   " },
           ],
@@ -218,7 +240,7 @@ describe("condition-report pure validation", () => {
           entries: elevenTemplate.map((item) => ({
             checklistItemId: item.id,
             state: "OK",
-            photoUrl: `https://example.com/${item.id}.jpg`,
+            photoUrl: `/api/uploads/condition-photos/11111111-1111-1111-1111-${String(item.id).padStart(12, "0")}.jpg`,
           })),
         },
         elevenTemplate,
@@ -281,7 +303,7 @@ describe("condition-report pure validation", () => {
       {
         capturedAt: "2030-07-10T10:20:00.000Z",
         entries: [
-          { checklistItemId: 1, state: "", photoUrl: "javascript:alert(1)" },
+          { checklistItemId: 1, state: "", photoUrl: "https://example.com/photo.jpg" },
           { checklistItemId: 2, state: "NOT_OK", note: "   " },
         ],
       },
@@ -292,7 +314,7 @@ describe("condition-report pure validation", () => {
     expect(invalidDraft.valid).toBe(false);
     expect(invalidDraft.capturedAtError).toContain("10 phút");
     expect(invalidDraft.entryErrors[1]?.state).toContain("OK");
-    expect(invalidDraft.entryErrors[1]?.photoUrl).toContain("URL ảnh không hợp lệ");
+    expect(invalidDraft.entryErrors[1]?.photoUrl).toContain("chỉ dùng ảnh đã tải lên hệ thống");
     expect(invalidDraft.entryErrors[2]?.note).toContain("Bắt buộc nhập mô tả");
     expect(invalidDraft.photosError).toContain("tối thiểu 1 ảnh");
     expect(invalidDraft.summaryMessages.length).toBeGreaterThanOrEqual(4);

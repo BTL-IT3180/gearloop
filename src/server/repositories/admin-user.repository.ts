@@ -1,66 +1,66 @@
-import type { BookingStatus, Prisma, PrismaClient } from "@prisma/client";
+import type {
+  BookingStatus,
+  ClaimStatus,
+  Prisma,
+  PrismaClient,
+} from "@prisma/client";
 import { prisma } from "../db/client";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
-/**
- * Q9 (chốt 30/11/2026): Các trạng thái lượt thuê đang hoạt động chặn thao tác khóa user.
- */
-export const ACTIVE_BOOKING_STATUSES: readonly BookingStatus[] = [
-  "DEPOSIT_HELD",
-  "APPROVED",
-  "PICKED_UP",
-  "RETURN_PENDING",
-];
-
-const userListSelect = {
+const userRecordSelect = {
   id: true,
   email: true,
   fullName: true,
   role: true,
   isActive: true,
   createdAt: true,
-  bookings: {
-    where: {
-      status: { in: [...ACTIVE_BOOKING_STATUSES] },
-    },
-    orderBy: [{ startDate: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      status: true,
-      startDate: true,
-      endDate: true,
-      item: {
-        select: {
-          id: true,
-          title: true,
-        },
-      },
-    },
-  },
-  items: {
+} satisfies Prisma.UserSelect;
+
+const userBookingRecordSelect = {
+  id: true,
+  itemId: true,
+  renterId: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+  depositVnd: true,
+  returnedAt: true,
+  item: {
     select: {
       id: true,
       title: true,
-      bookings: {
-        where: {
-          status: { in: [...ACTIVE_BOOKING_STATUSES] },
-        },
-        orderBy: [{ startDate: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          status: true,
-          startDate: true,
-          endDate: true,
-        },
-      },
+      ownerId: true,
     },
   },
-} satisfies Prisma.UserSelect;
+  ledgerEntries: {
+    select: {
+      type: true,
+      amountVnd: true,
+    },
+    orderBy: { id: "asc" as const },
+  },
+  claims: {
+    select: {
+      id: true,
+      status: true,
+    },
+    orderBy: { id: "asc" as const },
+  },
+} satisfies Prisma.BookingSelect;
 
-export type AdminUserListRecord = Prisma.UserGetPayload<{
-  select: typeof userListSelect;
+export type AdminUserRecord = Prisma.UserGetPayload<{
+  select: typeof userRecordSelect;
 }>;
+
+export type AdminUserBookingRecord = Prisma.BookingGetPayload<{
+  select: typeof userBookingRecordSelect;
+}>;
+
+export type UserBookingsQueryFilter = {
+  statuses?: readonly BookingStatus[];
+  claimStatuses?: readonly ClaimStatus[];
+};
 
 export const adminUserRepository = {
   async findActorById(id: number, db: DbClient = prisma) {
@@ -74,57 +74,51 @@ export const adminUserRepository = {
     });
   },
 
-  async findUserById(id: number, db: DbClient = prisma) {
-    return db.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-      },
-    });
-  },
-
-  async findUserWithActiveBookingsById(id: number, db: DbClient = prisma) {
-    return db.user.findUnique({
-      where: { id },
-      select: userListSelect,
-    });
-  },
-
-  async listUsersWithActiveBookings(
+  async findUserById(
+    id: number,
     db: DbClient = prisma,
-  ): Promise<AdminUserListRecord[]> {
+  ): Promise<AdminUserRecord | null> {
+    return db.user.findUnique({
+      where: { id },
+      select: userRecordSelect,
+    });
+  },
+
+  async listUsers(db: DbClient = prisma): Promise<AdminUserRecord[]> {
     return db.user.findMany({
       orderBy: [{ role: "asc" }, { id: "asc" }],
-      select: userListSelect,
+      select: userRecordSelect,
     });
   },
 
-  async findActiveBookingsForUser(userId: number, db: DbClient = prisma) {
+  async listBookingsForUsers(
+    userIds: readonly number[],
+    db: DbClient = prisma,
+    filter?: UserBookingsQueryFilter,
+  ): Promise<AdminUserBookingRecord[]> {
+    if (userIds.length === 0) {
+      return [];
+    }
+    const ids = [...userIds];
+    const conditionClauses: Prisma.BookingWhereInput[] = [];
+    if (filter?.statuses && filter.statuses.length > 0) {
+      conditionClauses.push({ status: { in: [...filter.statuses] } });
+    }
+    if (filter?.claimStatuses && filter.claimStatuses.length > 0) {
+      conditionClauses.push({
+        claims: { some: { status: { in: [...filter.claimStatuses] } } },
+      });
+    }
+
     return db.booking.findMany({
       where: {
-        status: { in: [...ACTIVE_BOOKING_STATUSES] },
-        OR: [{ renterId: userId }, { item: { ownerId: userId } }],
+        AND: [
+          { OR: [{ renterId: { in: ids } }, { item: { ownerId: { in: ids } } }] },
+          ...(conditionClauses.length > 0 ? [{ OR: conditionClauses }] : []),
+        ],
       },
       orderBy: [{ startDate: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        status: true,
-        startDate: true,
-        endDate: true,
-        renterId: true,
-        item: {
-          select: {
-            id: true,
-            title: true,
-            ownerId: true,
-          },
-        },
-      },
+      select: userBookingRecordSelect,
     });
   },
 
@@ -150,7 +144,7 @@ export const adminUserRepository = {
   async createAuditLog(
     tx: Prisma.TransactionClient,
     data: {
-      actorId: number;
+      actorId: number | null;
       action: "user.lock" | "user.unlock";
       entityId: string;
       detail: Prisma.InputJsonValue;
