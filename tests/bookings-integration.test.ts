@@ -4,9 +4,9 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createBookingRequest,
-  isConcurrencyConflict,
   listRenterBookings,
 } from "../src/server/services/booking.service";
+import { isConcurrencyConflict } from "../src/server/utils/transaction";
 import { AppError } from "../src/server/errors";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 

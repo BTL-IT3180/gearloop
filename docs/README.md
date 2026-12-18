@@ -44,7 +44,8 @@ docs/
 │   ├── design-patterns.md
 │   ├── database-design.md
 │   ├── api-contract.md
-│   └── adrs/                           (ADR-001…008 + mục lục)
+│   ├── diagrams/                       (18 nguồn .puml + 18 ảnh .svg + README.md)
+│   └── adrs/                           (ADR-001…010 + mục lục)
 ├── design/
 │   └── wireframes/                     (M-01..M-16 SVG + screen-flow.svg + README.md)
 ├── testing/
@@ -66,7 +67,7 @@ docs/
 3. [requirements/product-overview.md](./requirements/product-overview.md) — phạm vi, vai trò, ràng buộc.
 4. [requirements/domain-model.md](./requirements/domain-model.md) — thuật ngữ và vòng đời nghiệp vụ.
 5. [architecture/system-overview.md](./architecture/system-overview.md) — kiến trúc 3 tầng, hiện trạng vs kế hoạch.
-6. [architecture/database-design.md](./architecture/database-design.md) — 16 bảng, ràng buộc chống đặt chồng.
+6. [architecture/database-design.md](./architecture/database-design.md) — 20 bảng (mốc `v1.0.0`: 19 bảng), ràng buộc chống đặt chồng.
 7. [guides/development-workflow.md](./guides/development-workflow.md) — branch, PR, CI, môi trường.
 
 ### AI coding agent (bắt buộc theo AGENTS.md)

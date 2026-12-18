@@ -9,6 +9,7 @@ import { claimRepository } from "../repositories/claim.repository";
 import { conditionReportRepository } from "../repositories/condition-report.repository";
 import { listLedgerAmounts } from "../repositories/deposit-ledger.repository";
 import { rowLockRepository } from "../repositories/row-lock.repository";
+import { toRbacSession, type ServiceActor } from "../utils/actor";
 import { claimDecisionSchema, claimIdSchema, openClaimSchema } from "../utils/claim-validation";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
@@ -16,12 +17,11 @@ import { parseInput, parseValidatedInput } from "../utils/validation";
 import { assertActiveAccount } from "./active-account.service";
 import { extractCapturedAtByPhase } from "./condition-report.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
-import type { ServiceActor } from "./item.service";
 import { emitNotifications } from "./notification.service";
 
 export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   if (!actor) throw unauthorized();
-  requireRole({ user: { id: String(actor.id), role: actor.role } }, "ADMIN");
+  requireRole(toRbacSession(actor), "ADMIN");
   return actor.id;
 }
 
