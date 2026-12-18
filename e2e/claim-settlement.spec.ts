@@ -110,9 +110,11 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     const deductVnd = Math.round(depositVnd * 0.4);
     const releaseVnd = depositVnd - deductVnd;
     const reason = "Đã đối chiếu bằng chứng hư hỏng ở hai biên bản";
-    await admin.getByLabel("Tỷ lệ trừ cọc (%)").fill("40");
+    await admin.getByLabel("Số tiền trừ cọc (VND)").fill(String(deductVnd));
     await admin.getByLabel("Lý do phân xử").fill(reason);
-    await expect(admin.getByText(`Trừ cọc ${formatVnd(deductVnd)} · Hoàn cọc ${formatVnd(releaseVnd)}`)).toBeVisible();
+    await expect(
+      admin.getByText(`Trừ cọc: ${formatVnd(deductVnd)} · Hoàn lại: ${formatVnd(releaseVnd)}`, { exact: false }),
+    ).toBeVisible();
     await admin.getByRole("button", { name: "Xác nhận phân xử" }).click();
     await expect(admin.getByText("Đã phân xử", { exact: true })).toBeVisible();
 
@@ -126,12 +128,13 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     });
     await renter.goto(`/notifications?selected=${resolvedNotice.id}`);
     await expect(renter.getByText(
-      `Trừ cọc ${formatVnd(deductVnd)}, hoàn cọc ${formatVnd(releaseVnd)}.`, { exact: false },
+      `Trừ cọc ${formatVnd(deductVnd)}, hoàn cọc ${formatVnd(releaseVnd)}. Lý do phân xử: ${reason}.`, { exact: false },
     ).first()).toBeVisible();
     await renter.getByRole("link", { name: "Xem khiếu nại" }).click();
     await expect(renter).toHaveURL(`/bookings/${bookingId}/handover`);
     await expect(renter.getByText(`Khiếu nại #${claim.id} · Đã phân xử`)).toBeVisible();
     await expect(renter.getByText(`Trừ cọc ${formatVnd(deductVnd)} · Hoàn cọc ${formatVnd(releaseVnd)}`)).toBeVisible();
+    await expect(renter.getByText(`Lý do phân xử: ${reason}`)).toBeVisible();
 
     expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ status: "RESOLVED" });
     expect(await db.depositLedger.findMany({ where: { bookingId }, orderBy: { id: "asc" } })).toMatchObject([
@@ -139,7 +142,7 @@ test("opens a claim after return and settles the deposit exactly once", async ({
       { type: "RELEASE", amountVnd: releaseVnd },
     ]);
     expect(await db.auditLog.findMany({ where: { action: "claim.resolve", entityId: String(claim.id) } }))
-      .toMatchObject([{ detail: { reason, deductPercent: 40, amountAwardedVnd: deductVnd, amountReleasedVnd: releaseVnd } }]);
+      .toMatchObject([{ detail: { reason, amountAwardedVnd: deductVnd, amountReleasedVnd: releaseVnd } }]);
     expect(await db.notification.count({ where: { bookingId, code: "NTF-011" } })).toBe(2);
   } finally {
     await Promise.all([renter.close(), owner.close(), admin.close(), db.$disconnect()]);

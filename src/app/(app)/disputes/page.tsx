@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, EmptyState } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { formatVnd } from "@/features/items/format";
@@ -17,7 +18,7 @@ const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
 export default async function DisputesPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "ADMIN") notFound();
+  if (user.role !== "ADMIN") return <ForbiddenState />;
 
   const [claims, resolvedClaims] = await Promise.all([
     listPendingClaims(user),
