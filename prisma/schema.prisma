@@ -128,6 +128,7 @@ model Item {
   categoryId           Int
   title                String
   description          String?
+  condition            String? // tình trạng hiện tại của thiết bị, tách riêng khỏi mô tả (US-002 / #288)
   replacementValueVnd  Int // giá trị thay thế — nền tính cọc
   status               ItemStatus @default(ACTIVE)
   createdAt            DateTime   @default(now())

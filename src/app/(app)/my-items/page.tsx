@@ -90,6 +90,11 @@ export default async function MyItemsPage() {
                     <p className="text-xs text-[var(--color-text-muted)]">{item.category.name}</p>
                   </CardHeader>
                   <CardContent className="space-y-4 text-sm text-[var(--color-text-main)]">
+                    {item.condition && (
+                      <p className="line-clamp-2 text-xs leading-relaxed text-[var(--color-text-main)]">
+                        <span className="font-semibold">Tình trạng:</span> {item.condition}
+                      </p>
+                    )}
                     {item.description && (
                       <p className="line-clamp-2 leading-relaxed text-[var(--color-text-muted)]">
                         {item.description}

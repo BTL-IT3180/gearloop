@@ -13,6 +13,13 @@ import {
   useToast,
 } from "@/components/ui";
 import type { ApiResponse } from "@/lib/api-response";
+import {
+  MAX_ITEM_PHOTOS,
+  MIN_ITEM_PHOTOS,
+  parseCreateItemInput,
+  type CreateItemInput,
+} from "@/lib/validation/item";
+import { AppError } from "@/server/errors";
 
 export interface CategoryOption {
   readonly id: number;
@@ -45,6 +52,7 @@ export function CreateItemForm({
     categories[0] ? String(categories[0].id) : "",
   );
   const [description, setDescription] = useState("");
+  const [condition, setCondition] = useState("");
   const [pricePerDayVnd, setPricePerDayVnd] = useState("");
   const [replacementValueVnd, setReplacementValueVnd] = useState("");
   const [depositPercent, setDepositPercent] = useState("30");
@@ -61,12 +69,12 @@ export function CreateItemForm({
   };
 
   const handleAddPhoto = () => {
-    if (photoUrls.length >= 10) return;
+    if (photoUrls.length >= MAX_ITEM_PHOTOS) return;
     setPhotoUrls((prev) => [...prev, ""]);
   };
 
   const handleRemovePhoto = (index: number) => {
-    if (photoUrls.length <= 1) return;
+    if (photoUrls.length <= MIN_ITEM_PHOTOS) return;
     setPhotoUrls((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -101,24 +109,39 @@ export function CreateItemForm({
         .map((url) => url.trim())
         .filter((url) => url.length > 0);
 
+      const requestBody = {
+        title,
+        categoryId: Number(categoryId),
+        description,
+        condition,
+        pricePerDayVnd:
+          pricePerDayVnd.trim() === "" ? "" : Number(pricePerDayVnd),
+        replacementValueVnd:
+          replacementValueVnd.trim() === ""
+            ? ""
+            : Number(replacementValueVnd),
+        depositPercent:
+          depositPercent.trim() === "" ? "" : Number(depositPercent),
+        photoUrls: cleanedPhotos,
+        availabilityRanges,
+      };
+
+      let validatedBody: CreateItemInput;
+      try {
+        validatedBody = parseCreateItemInput(requestBody);
+      } catch (error) {
+        setErrorMessage(
+          error instanceof AppError
+            ? error.message
+            : "Vui lòng kiểm tra lại thông tin tin đăng.",
+        );
+        return;
+      }
+
       const response = await fetch("/api/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          categoryId: Number(categoryId),
-          description,
-          pricePerDayVnd:
-            pricePerDayVnd.trim() === "" ? "" : Number(pricePerDayVnd),
-          replacementValueVnd:
-            replacementValueVnd.trim() === ""
-              ? ""
-              : Number(replacementValueVnd),
-          depositPercent:
-            depositPercent.trim() === "" ? "" : Number(depositPercent),
-          photoUrls: cleanedPhotos,
-          availabilityRanges,
-        }),
+        body: JSON.stringify(validatedBody),
       });
 
       const payload = (await response.json()) as ApiResponse<{ id: number }>;
@@ -183,7 +206,7 @@ export function CreateItemForm({
               htmlFor="description"
               className="text-xs font-semibold text-[var(--color-text-main)]"
             >
-              Mô tả &amp; tình trạng thiết bị{" "}
+              Mô tả chi tiết{" "}
               <span aria-hidden="true" className="text-red-600">*</span>
             </label>
             <textarea
@@ -191,9 +214,29 @@ export function CreateItemForm({
               name="description"
               rows={4}
               required
-              placeholder="Mô tả chi tiết thiết bị, phụ kiện đi kèm và tình trạng hiện tại..."
+              placeholder="Mô tả chi tiết thiết bị, thông số và phụ kiện đi kèm..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="condition"
+              className="text-xs font-semibold text-[var(--color-text-main)]"
+            >
+              Tình trạng thiết bị{" "}
+              <span aria-hidden="true" className="text-red-600">*</span>
+            </label>
+            <textarea
+              id="condition"
+              name="condition"
+              rows={3}
+              required
+              placeholder="Ví dụ: Mới 98%, cảm biến sạch, màn hình không trầy, hoạt động ổn định..."
+              value={condition}
+              onChange={(e) => setCondition(e.target.value)}
               className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
             />
           </div>
@@ -246,16 +289,22 @@ export function CreateItemForm({
             className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6"
           >
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <span id="photo-urls-label" className="text-sm font-semibold text-[var(--color-text-main)]">
-                Ảnh thực tế (URL, tối thiểu 1 ảnh){" "}
-                <span aria-hidden="true" className="text-red-600">*</span>
-              </span>
+              <div className="space-y-1">
+                <span id="photo-urls-label" className="text-sm font-semibold text-[var(--color-text-main)]">
+                  Ảnh thiết bị (URL, từ {MIN_ITEM_PHOTOS} đến {MAX_ITEM_PHOTOS} ảnh){" "}
+                  <span aria-hidden="true" className="text-red-600">*</span>
+                </span>
+                <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
+                  Nhập đường dẫn URL ảnh công khai (http://, https:// hoặc /...). Tin đăng không
+                  bắt buộc tải tệp lên và không dùng đường dẫn ảnh bằng chứng bàn giao (/api/uploads/...).
+                </p>
+              </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleAddPhoto}
-                disabled={photoUrls.length >= 10}
+                disabled={photoUrls.length >= MAX_ITEM_PHOTOS}
               >
                 Thêm URL ảnh
               </Button>

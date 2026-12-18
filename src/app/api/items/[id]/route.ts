@@ -1,8 +1,8 @@
 import { withApi } from "@/server/api/withApi";
 import { AppError } from "@/server/errors";
 import { getPublicItemDetail } from "@/server/services/public-item-service";
-import { parseJsonInput, parseValidatedInput } from "@/server/utils/validation";
-import { updateItemSchema } from "@/lib/validation/item";
+import { parseValidatedInput, readJsonBody } from "@/server/utils/validation";
+import { parseUpdateItemInput } from "@/lib/validation/item";
 import { itemIdSchema } from "@/lib/validation/item-search";
 
 // US-004 (E1-F4): GET xem chi tiết một tin công khai, đọc duy nhất, KHÔNG cần đăng nhập (quyết định Q8).
@@ -30,9 +30,8 @@ export async function PATCH(request: Request, ctx: ItemRouteContext) {
       throw new AppError("ERR-USR-004");
     }
 
-    const input = await parseJsonInput(req, updateItemSchema, "ERR-USR-005", [
-      "Dữ liệu cập nhật",
-    ]);
+    const rawBody = await readJsonBody(req, "ERR-USR-005", ["Dữ liệu cập nhật"]);
+    const input = parseUpdateItemInput(rawBody);
     const [{ auth }, { itemService }] = await Promise.all([
       import("@/features/auth/auth"),
       import("@/server/services/item.service"),

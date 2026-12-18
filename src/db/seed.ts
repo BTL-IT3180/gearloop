@@ -154,6 +154,7 @@ async function seed(tx: Prisma.TransactionClient) {
     category: number;
     title: string;
     description: string;
+    condition: string;
     replacement: number;
     depositPercent: number;
     tiers: { minDays: number; maxDays: number | null; price: number }[];
@@ -166,6 +167,7 @@ async function seed(tx: Prisma.TransactionClient) {
       title: "Máy ảnh Sony A7 III + lens 28-70mm",
       description:
         "Full-frame cho thuê theo ngày. Kèm 2 pin, sạc, thẻ 64GB, túi chống sốc.",
+      condition: "Mới 98%, cảm biến sạch, màn hình và thấu kính không trầy xước.",
       replacement: 55_000_000,
       depositPercent: 35,
       tiers: [
@@ -183,6 +185,7 @@ async function seed(tx: Prisma.TransactionClient) {
       category: camera.id,
       title: "Máy quay DJI Osmo Pocket 3",
       description: "Gimbal cầm tay 4K, kèm pin sạc rời và túi đựng.",
+      condition: "Mới 99%, trục gimbal chống rung ổn định, không va đập.",
       replacement: 28_000_000,
       depositPercent: 35,
       tiers: [
@@ -196,6 +199,7 @@ async function seed(tx: Prisma.TransactionClient) {
       category: outdoor.id,
       title: "Lều cắm trại 4 người",
       description: "Lều 2 lớp chống nước, kèm cọc và bạt lót.",
+      condition: "Còn tốt 95%, vải lều sạch không rách, khóa kéo trơn.",
       replacement: 3_500_000,
       depositPercent: 30,
       tiers: [
@@ -209,6 +213,7 @@ async function seed(tx: Prisma.TransactionClient) {
       category: tools.id,
       title: "Bếp du lịch + bình gas mini",
       description: "Bếp ga cắm trại 2 đầu, kèm 2 bình gas rỗng.",
+      condition: "Hoạt động ổn định, đánh lửa nhạy, vỏ ngoài xước nhẹ do sử dụng.",
       replacement: 1_200_000,
       depositPercent: 30,
       tiers: [
@@ -227,6 +232,7 @@ async function seed(tx: Prisma.TransactionClient) {
         categoryId: it.category,
         title: it.title,
         description: it.description,
+        condition: it.condition,
         replacementValueVnd: it.replacement,
       },
     });
