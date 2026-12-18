@@ -83,7 +83,13 @@ export type BookingHandoverDetailView = {
   returnReport: ConditionReportView | null;
   canSubmitPickup: boolean;
   canSubmitReturn: boolean;
-  claim: { id: number; status: ClaimStatus; amountRequestedVnd: number; amountAwardedVnd: number | null } | null;
+  claim: {
+    id: number;
+    status: ClaimStatus;
+    reason: string;
+    amountRequestedVnd: number;
+    amountAwardedVnd: number | null;
+  } | null;
   canOpenClaim: boolean;
 };
 
@@ -250,6 +256,7 @@ function formatHandoverDetailView(
     claim,
     canOpenClaim:
       actor.role !== "ADMIN" && record.status === "RETURNED" && !claim &&
+      record.depositVnd > 0 &&
       autoReleaseDeadlineAt !== null && Date.now() < Date.parse(autoReleaseDeadlineAt) &&
       heldVnd === record.depositVnd && balanceVnd === heldVnd && pickupReport !== null &&
       (returnReport?.entries.some(({ state }) => state === "NOT_OK") ?? false),
