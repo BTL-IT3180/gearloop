@@ -20,6 +20,7 @@ import type {
 } from "@/server/services/booking.service";
 
 const HOURS_48_MS = 48 * 60 * 60 * 1000;
+const CANCEL_REASON_MAX_LENGTH = 500;
 
 function statusVariant(
   status: string,
@@ -56,6 +57,7 @@ export function RenterBookingList({
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [cancelReasons, setCancelReasons] = useState<Record<number, string>>({});
   const [feedback, setFeedback] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -64,12 +66,14 @@ export function RenterBookingList({
   async function handleCancel(bookingId: number) {
     setBusyId(bookingId);
     setFeedback(null);
+    const reason = cancelReasons[bookingId]?.trim() ?? "";
 
     try {
       const response = await fetch(`/api/bookings/${bookingId}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        // Lý do không bắt buộc (#295): chỉ gửi khi người thuê có nhập.
+        body: JSON.stringify(reason ? { reason } : {}),
       });
 
       const payload = (await response.json()) as {
@@ -258,6 +262,20 @@ export function RenterBookingList({
                         Cảnh báo (Q5): Lịch nhận đồ còn ≤ 48 giờ. Bạn vẫn có thể hủy và được hoàn 100% cọc.
                       </p>
                     )}
+                    <label className="block text-xs font-medium text-[var(--color-navy)]">
+                      Lý do hủy (không bắt buộc)
+                      <textarea
+                        rows={2}
+                        maxLength={CANCEL_REASON_MAX_LENGTH}
+                        value={cancelReasons[booking.id] ?? ""}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setCancelReasons((prev) => ({ ...prev, [booking.id]: value }));
+                        }}
+                        disabled={isBusy}
+                        className="mt-1 block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 text-sm font-normal text-[var(--color-text-main)]"
+                      />
+                    </label>
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                       {canConfirmPickup && (
                         <Link
