@@ -1,14 +1,13 @@
-import {
+import type {
+  BookingStatus,
+  ClaimStatus,
   Prisma,
-  type BookingStatus,
-  type ClaimStatus,
-  type PrismaClient,
-  type ReportItemState,
-  type ReportPhase,
-  type Role,
+  PrismaClient,
+  ReportItemState,
+  ReportPhase,
 } from "@prisma/client";
 import { summarizeDeposit } from "../../features/deposits/rules";
-import { requireOwnership, requireRole } from "../../lib/rbac";
+import { requireOwnership } from "../../lib/rbac";
 import { countInclusiveDays, parseBookingId } from "../../lib/validation/booking";
 import { parseConditionReportInput } from "../../lib/validation/condition-report";
 import { prisma } from "../db/client";
@@ -17,12 +16,15 @@ import { bookingRepository } from "../repositories/booking.repository";
 import {
   conditionReportRepository,
   type BookingHandoverRecord,
-  type DbClient,
 } from "../repositories/condition-report.repository";
 import { rowLockRepository } from "../repositories/row-lock.repository";
+import { toRbacSession, type ServiceActor } from "../utils/actor";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
-import { runTransactionWithRetry } from "../utils/transaction";
-import { isConcurrencyConflict, type BookingActor } from "./booking.service";
+import {
+  isUniqueOrConcurrencyConflict,
+  runSerializableTransaction,
+} from "../utils/transaction";
+import { assertActiveActor } from "./active-account.service";
 import { emitNotification } from "./notification.service";
 import { attachConditionPhotosToReport } from "./upload.service";
 
@@ -95,42 +97,6 @@ export type BookingHandoverDetailView = {
   canOpenClaim: boolean;
 };
 
-function toRbacSession(actor: BookingActor | null | undefined) {
-  return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
-}
-
-function isHandoverConflict(error: unknown): boolean {
-  if (isConcurrencyConflict(error)) {
-    return true;
-  }
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
-  );
-}
-
-async function assertActiveHandoverActor(
-  actor: BookingActor | null | undefined,
-  db: DbClient,
-  ...allowedRoles: Role[]
-): Promise<BookingActor> {
-  requireRole(toRbacSession(actor), ...allowedRoles);
-  const current = actor as BookingActor;
-
-  const userRecord = await bookingRepository.findUserById(current.id, db);
-  if (!userRecord) {
-    throw new AppError("ERR-SYS-003");
-  }
-  if (!userRecord.isActive) {
-    throw new AppError("ERR-USR-011");
-  }
-  if (!allowedRoles.includes(userRecord.role)) {
-    throw new AppError("ERR-USR-008");
-  }
-
-  return { id: userRecord.id, role: userRecord.role };
-}
-
 type CapturedAtByPhase = {
   PICKUP?: string | null;
   RETURN?: string | null;
@@ -189,7 +155,7 @@ function formatConditionReport(
 
 function formatHandoverDetailView(
   record: BookingHandoverRecord,
-  actor: BookingActor,
+  actor: ServiceActor,
   claimWindowHours: number,
   capturedAtByPhase: CapturedAtByPhase = {},
 ): BookingHandoverDetailView {
@@ -289,12 +255,12 @@ function formatHandoverDetailView(
  * Chỉ RENTER của đơn, OWNER của thiết bị hoặc ADMIN (chỉ đọc) được phép truy cập.
  */
 export async function getBookingHandoverDetail(
-  actor: BookingActor | null | undefined,
+  actor: ServiceActor | null | undefined,
   rawBookingId: unknown,
   options?: { db?: PrismaClient },
 ): Promise<BookingHandoverDetailView> {
   const db = options?.db ?? prisma;
-  const current = await assertActiveHandoverActor(
+  const current = await assertActiveActor(
     actor,
     db,
     "RENTER",
@@ -337,18 +303,18 @@ export async function getBookingHandoverDetail(
  * Chuyển Booking APPROVED → PICKED_UP trong cùng transaction, ghi AuditLog và phát NTF-007 cho Owner.
  */
 export async function confirmBookingPickup(
-  actor: BookingActor | null | undefined,
+  actor: ServiceActor | null | undefined,
   rawBookingId: unknown,
   rawInput: unknown,
   options?: { db?: PrismaClient; now?: Date },
 ): Promise<BookingHandoverDetailView> {
   const db = options?.db ?? prisma;
-  const renter = await assertActiveHandoverActor(actor, db, "RENTER");
+  const renter = await assertActiveActor(actor, db, "RENTER");
   const bookingId = parseBookingId(rawBookingId);
   const session = toRbacSession(renter);
 
   try {
-    return await runTransactionWithRetry(
+    return await runSerializableTransaction(
       db,
       async (tx) => {
         const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
@@ -459,13 +425,12 @@ export async function confirmBookingPickup(
           },
         );
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch (error) {
     if (error instanceof AppError) {
       throw error;
     }
-    if (isHandoverConflict(error)) {
+    if (isUniqueOrConcurrencyConflict(error)) {
       throw new AppError("ERR-SYS-002");
     }
     throw error;
@@ -477,18 +442,18 @@ export async function confirmBookingPickup(
  * Chuyển Booking PICKED_UP → RETURNED (DB trigger tự ghi returnedAt UTC), ghi AuditLog và phát NTF-008 cho Renter.
  */
 export async function confirmBookingReturn(
-  actor: BookingActor | null | undefined,
+  actor: ServiceActor | null | undefined,
   rawBookingId: unknown,
   rawInput: unknown,
   options?: { db?: PrismaClient; now?: Date },
 ): Promise<BookingHandoverDetailView> {
   const db = options?.db ?? prisma;
-  const owner = await assertActiveHandoverActor(actor, db, "OWNER");
+  const owner = await assertActiveActor(actor, db, "OWNER");
   const bookingId = parseBookingId(rawBookingId);
   const session = toRbacSession(owner);
 
   try {
-    return await runTransactionWithRetry(
+    return await runSerializableTransaction(
       db,
       async (tx) => {
         const scope = await rowLockRepository.findBookingLockScope(tx, bookingId);
@@ -601,13 +566,12 @@ export async function confirmBookingReturn(
           RETURN: capturedAtByPhase.RETURN ?? parsed.capturedAt,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch (error) {
     if (error instanceof AppError) {
       throw error;
     }
-    if (isHandoverConflict(error)) {
+    if (isUniqueOrConcurrencyConflict(error)) {
       throw new AppError("ERR-SYS-002");
     }
     throw error;
