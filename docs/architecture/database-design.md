@@ -462,6 +462,14 @@ stateDiagram-v2
 - ConditionReportEntry lưu labelSnapshot và requiredSnapshot, được trigger lấy
   từ template đúng category khi INSERT; caller không thể giả snapshot. Sửa mẫu
   sau đó không đổi nội dung lịch sử. Identity/snapshot của entry không được sửa.
+- ConditionReport và ConditionReportEntry chỉ được thêm mới (#283, migration
+  `20261218000000_condition_report_append_only`): trigger chặn UPDATE, DELETE và
+  TRUNCATE với lỗi 23514, kể cả sửa ghi chú, trạng thái hay `photoUrl`. Bản ghi
+  biên bản và lượt thuê chứa biên bản vì vậy không xóa được; dữ liệu kiểm thử chỉ
+  dọn bằng transaction rollback hoặc DROP SCHEMA riêng.
+- ConditionPhotoUpload đã gắn biên bản (`attachedReportId` NOT NULL) cũng không
+  sửa, xóa được (trigger cùng migration, lỗi 23514); TRUNCATE bị chặn. Ảnh chờ vẫn
+  được gắn (NULL → reportId) và dọn khi quá hạn (#282).
 - AuditLog có trigger chặn UPDATE/DELETE. Seed phát hiện booking/ledger/audit
   thì bỏ qua và exit 0. Khi chưa có nghiệp vụ, wipe + seed là một transaction
   SERIALIZABLE; lỗi rollback toàn bộ, CalendarDay xóa trước Booking.

@@ -147,7 +147,7 @@ describe("Notification formatter & B3 catalog", () => {
       }),
     );
     expect(withReason.href).toBe("/bookings/55/handover");
-    expect(withReason.message).toContain("Lý do phán quyết: Trầy ống kính theo ảnh trả.");
+    expect(withReason.message).toContain("Lý do phân xử: Trầy ống kính theo ảnh trả.");
 
     const withoutReason = formatNotification(
       makeRecord({
@@ -159,7 +159,7 @@ describe("Notification formatter & B3 catalog", () => {
         },
       }),
     );
-    expect(withoutReason.message).not.toContain("Lý do phán quyết");
+    expect(withoutReason.message).not.toContain("Lý do phân xử");
   });
 
   it("NTF-006 explains the simulated rent refund and issued voucher", () => {

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { calculateDeductionVnd, summarizeDeposit } from "../../features/deposits/rules";
 import { requireOwnership } from "../../lib/rbac";
 import { prisma } from "../db/client";
@@ -7,10 +7,13 @@ import { requireRole } from "../middleware/requireRole";
 import { bookingRepository } from "../repositories/booking.repository";
 import { claimRepository } from "../repositories/claim.repository";
 import { conditionReportRepository } from "../repositories/condition-report.repository";
-import { listLedgerAmounts, lockDepositBooking } from "../repositories/deposit-ledger.repository";
+import { listLedgerAmounts } from "../repositories/deposit-ledger.repository";
+import { rowLockRepository } from "../repositories/row-lock.repository";
 import { claimDecisionSchema, claimIdSchema, openClaimSchema } from "../utils/claim-validation";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
+import { runTransactionWithRetry } from "../utils/transaction";
 import { parseInput, parseValidatedInput } from "../utils/validation";
+import { assertActiveAccount } from "./active-account.service";
 import { extractCapturedAtByPhase } from "./condition-report.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
 import type { ServiceActor } from "./item.service";
@@ -22,38 +25,101 @@ export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   return actor.id;
 }
 
-export function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+function extractDetailString(
+  detail: Prisma.JsonValue | null | undefined,
+  key: string,
+): string | null {
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) {
+    return null;
+  }
+  const value = (detail as Record<string, unknown>)[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+// Xem và phân xử khiếu nại đối chiếu lại admin trong PostgreSQL (còn hoạt động, đúng
+// vai trò), không chỉ tin vai trò trong phiên — kể cả khi service được gọi trực tiếp.
+export async function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
   return claimRepository.listPending(tx);
 }
 
+export async function listResolvedClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
+  const claims = await claimRepository.listResolved(tx);
+  const audits = await claimRepository.findResolutionAudits(
+    claims.map(({ id }) => id),
+    tx,
+  );
+  const reasonByClaimId = new Map<string, string>();
+  for (const audit of audits) {
+    if (!audit.entityId || reasonByClaimId.has(audit.entityId)) continue;
+    const reason = extractDetailString(audit.detail, "reason");
+    if (reason) reasonByClaimId.set(audit.entityId, reason);
+  }
+  return claims.map((claim) => {
+    const ledgerReason = claim.booking.ledgerEntries.find(
+      (entry) => entry.eventKey === `claim:${claim.id}:resolve` && entry.reason.trim().length > 0,
+    )?.reason.trim() ?? null;
+    return {
+      id: claim.id,
+      status: claim.status,
+      reason: claim.reason,
+      resolutionReason: reasonByClaimId.get(String(claim.id)) ?? ledgerReason,
+      amountRequestedVnd: claim.amountRequestedVnd,
+      amountAwardedVnd: claim.amountAwardedVnd,
+      resolvedAt: claim.resolvedAt,
+      booking: {
+        id: claim.booking.id,
+        depositVnd: claim.booking.depositVnd,
+        item: claim.booking.item,
+      },
+    };
+  });
+}
+
 export async function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
-  requireClaimAdmin(actor);
+  await assertActiveAccount(actor, tx ?? prisma, "ADMIN");
   const id = claimIdSchema.safeParse(rawId);
   if (!id.success) return null;
   const claim = await claimRepository.findDetail(id.data, tx);
   if (!claim) return null;
-  const [logs, opening] = await Promise.all([
+  const [logs, opening, resolution] = await Promise.all([
     conditionReportRepository.findHandoverAuditLogs(tx, claim.booking.id),
     claimRepository.findOpeningAudit(claim.id, tx),
+    claimRepository.findResolutionAudit(claim.id, tx),
   ]);
-  const detail = opening?.detail;
-  const reportedEntryLabel = detail && typeof detail === "object" && !Array.isArray(detail)
-    && typeof detail.label === "string" ? detail.label : null;
-  return { ...claim, capturedAtByPhase: extractCapturedAtByPhase(logs), reportedEntryLabel };
+  const reportedEntryLabel = extractDetailString(opening?.detail, "label");
+  const ledgerResolutionReason = claim.booking.ledgerEntries[0]?.reason.trim() || null;
+  const resolutionReason = extractDetailString(resolution?.detail, "reason") ?? ledgerResolutionReason;
+  return {
+    ...claim,
+    capturedAtByPhase: extractCapturedAtByPhase(logs),
+    reportedEntryLabel,
+    resolutionReason,
+  };
 }
 
 export async function startClaimReview(
   actor: ServiceActor | null,
   rawId: string,
   tx?: Prisma.TransactionClient,
+  dbClient: PrismaClient = prisma,
 ) {
   const actorId = requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
+  await assertActiveAccount(actor, tx ?? dbClient, "ADMIN");
 
   async function startReview(db: Prisma.TransactionClient) {
-    const claim = await claimRepository.findBookingId(db, id);
-    if (!claim || !await lockDepositBooking(db, claim.bookingId)) throw new AppError("ERR-USR-018");
+    const scope = await rowLockRepository.findClaimLockScope(db, id);
+    if (!scope) throw new AppError("ERR-USR-018");
+    const { booking } = await rowLockRepository.lockBookingHierarchy(
+      db,
+      scope,
+      "NO_KEY_UPDATE",
+    );
+    if (!booking) throw new AppError("ERR-USR-018");
+    await rowLockRepository.lockClaimsByIds(db, [id], "NO_KEY_UPDATE");
+
     const { count } = await claimRepository.startReview(db, id);
     if (count === 1) {
       await bookingRepository.createAuditLog(db, {
@@ -69,7 +135,11 @@ export async function startClaimReview(
     return { id, status: "UNDER_REVIEW" as const };
   }
 
-  return tx ? startReview(tx) : prisma.$transaction(startReview);
+  return tx
+    ? startReview(tx)
+    : runTransactionWithRetry(dbClient, startReview, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
 }
 
 export function requireClaimParticipant(actor: ServiceActor | null) {
@@ -83,47 +153,121 @@ export async function openClaim(
   input: unknown,
   tx?: Prisma.TransactionClient,
   now?: Date,
+  dbClient: PrismaClient = prisma,
 ) {
   const participant = requireClaimParticipant(actor);
-  const { bookingId, conditionReportEntryId, amountRequestedVnd, reason } = parseInput(
-    openClaimSchema, input, "ERR-USR-005", ["Lượt thuê, hạng mục hư hỏng, số tiền và lý do"],
+  const { bookingId, conditionReportEntryId, amountRequestedVnd, reason } = parseValidatedInput(
+    openClaimSchema,
+    input,
+    {
+      defaultCode: "ERR-USR-005",
+      fieldLabels: {
+        "": "Lượt thuê, hạng mục hư hỏng, số tiền và lý do",
+        bookingId: "Lượt thuê",
+        conditionReportEntryId: "Hạng mục hư hỏng",
+        amountRequestedVnd: "Số tiền yêu cầu",
+        reason: "Lý do mở khiếu nại",
+      },
+    },
   );
+  const effectiveNow = now ?? new Date();
+  if (Number.isNaN(effectiveNow.getTime())) {
+    throw new AppError("ERR-SYS-001");
+  }
 
   async function open(db: Prisma.TransactionClient) {
-    // Share the booking lock with automatic release and other claim operations.
-    const locked = await lockDepositBooking(db, bookingId);
+    // Luôn kiểm tra tài khoản còn hoạt động và vai trò thật từ DB, không tin role/userId phía client.
+    const actorRecord = await bookingRepository.findUserById(participant.id, db);
+    if (!actorRecord) throw new AppError("ERR-SYS-003");
+    if (!actorRecord.isActive) throw new AppError("ERR-USR-011");
+    if (actorRecord.role !== "OWNER" && actorRecord.role !== "RENTER") {
+      throw new AppError("ERR-USR-008");
+    }
+
+    // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking (chia sẻ với quyết toán & kiểm duyệt).
+    const scope = await rowLockRepository.findBookingLockScope(db, bookingId);
+    if (!scope) throw new AppError("ERR-USR-004");
+    const { users, booking: locked } = await rowLockRepository.lockBookingHierarchy(
+      db,
+      scope,
+      "NO_KEY_UPDATE",
+    );
+    const lockedParticipant = users.find((user) => user.id === actorRecord.id);
+    if (lockedParticipant) {
+      if (!lockedParticipant.isActive) {
+        throw new AppError("ERR-USR-011");
+      }
+      if (lockedParticipant.role !== "OWNER" && lockedParticipant.role !== "RENTER") {
+        throw new AppError("ERR-USR-008");
+      }
+    }
     if (!locked) throw new AppError("ERR-USR-004");
+    const verifiedRole = lockedParticipant?.role ?? actorRecord.role;
+
     const booking = await claimRepository.findBookingForOpening(db, bookingId, conditionReportEntryId);
     if (!booking) throw new AppError("ERR-USR-004");
     const { renterId, itemId, item, returnedAt, conditionReports } = booking;
-    requireOwnership({ ownerId: participant.role === "OWNER" ? item.ownerId : renterId }, {
-      user: { id: String(participant.id), role: participant.role },
+    requireOwnership({ ownerId: verifiedRole === "OWNER" ? item.ownerId : renterId }, {
+      user: { id: String(actorRecord.id), role: verifiedRole },
     });
-    if (booking._count.claims > 0 || !returnedAt) throw new AppError("ERR-USR-018");
+
+    if (locked.status !== "RETURNED" || booking._count.claims > 0 || !returnedAt) {
+      throw new AppError("ERR-USR-018");
+    }
     const policy = await bookingRepository.findPolicyValue(db, "claim_window_hours");
     const windowMs = getClaimWindowHours(policy?.value) * HOUR_MS;
-    if ((now ?? new Date()).getTime() - returnedAt.getTime() >= windowMs) {
+    if (effectiveNow.getTime() - returnedAt.getTime() >= windowMs) {
       throw new AppError("ERR-USR-012");
     }
-    if (locked.status !== "RETURNED") throw new AppError("ERR-USR-018");
-    const evidence = conditionReports.find(({ phase }) => phase === "RETURN")?.entries[0];
-    if (conditionReports.length !== 2 || !evidence) throw new AppError("ERR-USR-013");
+
+    const pickupReport = conditionReports.find(({ phase }) => phase === "PICKUP");
+    const returnReport = conditionReports.find(({ phase }) => phase === "RETURN");
+    const evidence = returnReport?.entries[0];
+    if (!pickupReport || !returnReport || !evidence) {
+      throw new AppError("ERR-USR-013");
+    }
 
     const { heldVnd, balanceVnd } = summarizeDeposit(await listLedgerAmounts(db, bookingId));
-    if (heldVnd !== locked.depositVnd || balanceVnd !== heldVnd) throw new AppError("ERR-USR-018");
-    const claim = await claimRepository.open(db, { bookingId, openedById: participant.id, amountRequestedVnd, reason });
+    if (heldVnd !== locked.depositVnd || balanceVnd !== heldVnd) {
+      throw new AppError("ERR-USR-018");
+    }
+    if (amountRequestedVnd <= 0 || amountRequestedVnd > locked.depositVnd) {
+      throw new AppError("ERR-USR-005", ["Số tiền yêu cầu"], 400);
+    }
+
+    const claim = await claimRepository.open(db, {
+      bookingId,
+      openedById: actorRecord.id,
+      amountRequestedVnd,
+      reason,
+    });
     await bookingRepository.createAuditLog(db, {
-      actorId: participant.id, action: "claim.open", entity: "DamageClaim", entityId: String(claim.id),
+      actorId: actorRecord.id,
+      action: "claim.open",
+      entity: "DamageClaim",
+      entityId: String(claim.id),
       detail: { bookingId, conditionReportEntryId, label: evidence.labelSnapshot, amountRequestedVnd, reason },
     });
-    const otherPartyId = participant.role === "OWNER" ? renterId : item.ownerId;
-    const admins = await claimRepository.listActiveAdminIds(db);
-    const recipients = new Set([otherPartyId, ...admins.map(({ id }) => id)]);
-    await emitNotifications(db, [...recipients].map((userId) => ({ userId, code: "NTF-010", bookingId, itemId })));
+    if (claim.status === "OPEN") {
+      const otherPartyId = verifiedRole === "OWNER" ? renterId : item.ownerId;
+      const admins = await claimRepository.listActiveAdminIds(db);
+      const recipients = new Set([otherPartyId, ...admins.map(({ id }) => id)]);
+      recipients.delete(actorRecord.id);
+      if (recipients.size > 0) {
+        await emitNotifications(
+          db,
+          [...recipients].map((userId) => ({ userId, code: "NTF-010", bookingId, itemId })),
+        );
+      }
+    }
     return claim;
   }
 
-  return tx ? open(tx) : prisma.$transaction(open, { isolationLevel: "ReadCommitted" });
+  return tx
+    ? open(tx)
+    : runTransactionWithRetry(dbClient, open, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
 }
 
 export async function resolveClaim(
@@ -131,20 +275,36 @@ export async function resolveClaim(
   rawId: string,
   input: unknown,
   tx?: Prisma.TransactionClient,
+  dbClient: PrismaClient = prisma,
 ) {
-  const actorId = requireClaimAdmin(actor);
+  requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
   const { amountAwardedVnd, deductPercent, reason } = parseValidatedInput(claimDecisionSchema, input, {
     defaultCode: "ERR-USR-019",
     codeByPath: { reason: "ERR-USR-023" },
   });
+  const trimmedReason = reason.trim();
+  if (trimmedReason.length < 10) {
+    throw new AppError("ERR-USR-023");
+  }
+  if (!Number.isInteger(amountAwardedVnd) || amountAwardedVnd < 0) {
+    throw new AppError("ERR-USR-019");
+  }
 
   async function settle(db: Prisma.TransactionClient) {
-    const target = await claimRepository.findBookingId(db, id);
-    if (!target) throw new AppError("ERR-USR-018");
-    const { bookingId } = target;
-    const booking = await lockDepositBooking(db, bookingId);
+    // Luôn kiểm tra tài khoản còn hoạt động và vai trò ADMIN thật từ DB, không tin phiên/client.
+    const { id: actorId } = await assertActiveAccount(actor, db, "ADMIN");
+
+    const scope = await rowLockRepository.findClaimLockScope(db, id);
+    if (!scope) throw new AppError("ERR-USR-018");
+    const { bookingId } = scope;
+    // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking (khóa sổ cọc) -> Rank 4 DamageClaim
+    const { booking } = await rowLockRepository.lockBookingHierarchy(db, scope, "NO_KEY_UPDATE");
+    const [lockedClaim] = await rowLockRepository.lockClaimsByIds(db, [id], "NO_KEY_UPDATE");
     if (!booking || (booking.status !== "RETURNED" && booking.status !== "DISPUTED")) {
+      throw new AppError("ERR-USR-018");
+    }
+    if (!lockedClaim || (lockedClaim.status !== "OPEN" && lockedClaim.status !== "UNDER_REVIEW")) {
       throw new AppError("ERR-USR-018");
     }
     const claim = await claimRepository.findSettlementTarget(db, id);
@@ -154,8 +314,12 @@ export async function resolveClaim(
 
     const { heldVnd, balanceVnd } = summarizeDeposit(await listLedgerAmounts(db, bookingId));
     if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) throw new AppError("ERR-USR-018");
-    if (amountAwardedVnd > heldVnd || (deductPercent !== undefined
-      && amountAwardedVnd !== calculateDeductionVnd(heldVnd, deductPercent))) {
+    if (
+      !Number.isInteger(amountAwardedVnd) ||
+      amountAwardedVnd < 0 ||
+      amountAwardedVnd > heldVnd ||
+      (deductPercent !== undefined && amountAwardedVnd !== calculateDeductionVnd(heldVnd, deductPercent))
+    ) {
       throw new AppError("ERR-USR-019");
     }
 
@@ -166,7 +330,7 @@ export async function resolveClaim(
     if (claimUpdate.count !== 1) throw new AppError("ERR-USR-018");
 
     const amountReleasedVnd = heldVnd - amountAwardedVnd;
-    const entry = { bookingId, eventKey: `claim:${id}:resolve`, reason, createdById: actorId };
+    const entry = { bookingId, eventKey: `claim:${id}:resolve`, reason: trimmedReason, createdById: actorId };
     if (amountAwardedVnd > 0) {
       await appendDepositEntry(db, { ...entry, type: "DEDUCT", amountVnd: amountAwardedVnd });
     }
@@ -179,12 +343,20 @@ export async function resolveClaim(
     });
     if (transitioned !== 1) throw new AppError("ERR-SYS-002");
     await bookingRepository.createAuditLog(db, {
-      actorId, action: "claim.resolve", entity: "DamageClaim", entityId: String(id),
+      actorId,
+      action: "claim.resolve",
+      entity: "DamageClaim",
+      entityId: String(id),
       detail: {
-        bookingId, fromStatus: claim.status, toStatus: "RESOLVED", reason,
+        bookingId,
+        fromStatus: claim.status,
+        toStatus: "RESOLVED",
+        reason: trimmedReason,
         outcome: amountAwardedVnd > 0 ? "RESOLVED_DEDUCT" : "RESOLVED_RELEASE",
-        deductPercent: deductPercent ?? (heldVnd > 0 ? amountAwardedVnd / heldVnd * 100 : 0),
-        amountAwardedVnd, amountReleasedVnd, resolvedAt: resolvedAt.toISOString(),
+        ...(deductPercent !== undefined ? { deductPercent } : {}),
+        amountAwardedVnd,
+        amountReleasedVnd,
+        resolvedAt: resolvedAt.toISOString(),
       },
     });
     await emitNotifications(db, [item.ownerId, renterId].map((userId) => ({
@@ -193,5 +365,9 @@ export async function resolveClaim(
     return { id, status: "RESOLVED" as const, amountAwardedVnd, amountReleasedVnd };
   }
 
-  return tx ? settle(tx) : prisma.$transaction(settle, { isolationLevel: "ReadCommitted" });
+  return tx
+    ? settle(tx)
+    : runTransactionWithRetry(dbClient, settle, {
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      });
 }

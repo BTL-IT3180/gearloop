@@ -31,6 +31,15 @@ const notificationInclude = {
         take: 1,
         select: { id: true, status: true, amountAwardedVnd: true },
       },
+      ledgerEntries: {
+        where: {
+          eventKey: { startsWith: "claim:" },
+          type: { in: ["DEDUCT", "RELEASE"] },
+        },
+        orderBy: { id: "desc" },
+        take: 1,
+        select: { eventKey: true, reason: true },
+      },
       renter: { select: { id: true, fullName: true } },
       item: { select: { id: true, title: true, status: true, ownerId: true } },
     },

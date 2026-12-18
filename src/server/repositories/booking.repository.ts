@@ -58,6 +58,13 @@ export const bookingRepository = {
     });
   },
 
+  async findItemOwnerId(tx: Prisma.TransactionClient, itemId: number) {
+    return tx.item.findUnique({
+      where: { id: itemId },
+      select: { id: true, ownerId: true },
+    });
+  },
+
   async findItemForBooking(tx: Prisma.TransactionClient, itemId: number) {
     return tx.item.findUnique({
       where: { id: itemId },
@@ -82,7 +89,7 @@ export const bookingRepository = {
     });
   },
 
-  async findPolicyValue(tx: Prisma.TransactionClient, key: string) {
+  async findPolicyValue(tx: DbClient, key: string) {
     return tx.policySetting.findUnique({
       where: { key },
       select: { value: true },

@@ -13,7 +13,10 @@ import {
   confirmBookingReturn,
   getBookingHandoverDetail,
 } from "../src/server/services/condition-report.service";
-import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
+import {
+  listUserDepositHistory,
+  settleDueDeposits,
+} from "../src/server/services/deposit-history.service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 const schema = `e3_f1_f2_${randomUUID().replaceAll("-", "")}`;
@@ -79,6 +82,32 @@ async function expectLedgerSnapshot(
   expect(outflowVnd).toBeLessThanOrEqual(heldVnd);
 }
 
+/** Ghi ảnh chờ (#281) cho mọi ảnh trong biên bản để lượt gửi hợp lệ gắn được ảnh do hệ thống lưu. */
+async function registerPhotos<T extends { photoUrl?: string }>(
+  uploaderId: number,
+  bookingId: number,
+  phase: "PICKUP" | "RETURN",
+  entries: T[],
+): Promise<T[]> {
+  for (const entry of entries) {
+    const filename = entry.photoUrl?.split("/").pop();
+    if (!filename) continue;
+    await db.conditionPhotoUpload.create({
+      data: {
+        filename,
+        uploaderId,
+        bookingId,
+        phase,
+        mimeType: filename.endsWith(".png") ? "image/png" : "image/jpeg",
+        sizeBytes: 1024,
+        capturedAt: CAPTURE_TIME,
+        expiresAt: new Date(CAPTURE_TIME.getTime() + 24 * 60 * 60 * 1000),
+      },
+    });
+  }
+  return entries;
+}
+
 function buildValidEntries(overrides?: {
   firstState?: "OK" | "NOT_OK";
   firstNote?: string;
@@ -91,7 +120,7 @@ function buildValidEntries(overrides?: {
     photoUrl:
       index === 0
         ? overrides?.firstPhotoUrl === undefined
-          ? "/api/uploads/condition-photos/11111111-1111-1111-1111-111111111111.jpg"
+          ? `/api/uploads/condition-photos/${randomUUID()}.jpg`
           : (overrides.firstPhotoUrl ?? undefined)
         : undefined,
   }));
@@ -258,7 +287,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       {
         capturedAt: "2030-07-10T09:20:00.000Z",
         note: "Đã kiểm tra tại điểm hẹn",
-        entries: buildValidEntries(),
+        entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
       },
       { db, now: CAPTURE_TIME },
     );
@@ -286,10 +315,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       {
         capturedAt: "2030-07-10T09:25:00.000Z",
         note: "Nhận lại máy đầy đủ phụ kiện",
-        entries: buildValidEntries({
-          firstPhotoUrl:
-            "/api/uploads/condition-photos/22222222-2222-2222-2222-222222222222.png",
-        }),
+        entries: await registerPhotos(ownerId, approved.id, "RETURN", buildValidEntries()),
       },
       { db, now: CAPTURE_TIME },
     );
@@ -329,7 +355,6 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       const at24h = await listUserDepositHistory(
         { id: renterId, role: "RENTER" },
         tx,
-        new Date(returnedAtMs + 24 * 60 * 60 * 1000),
       );
       const current = at24h.find((b) => b.bookingId === approved.id);
       expect(current?.balanceVnd).toBe(10_000_000);
@@ -340,11 +365,11 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
 
     // Sau 49h tự động RELEASE -> CLOSED + NTF-009
     await db.$transaction(async (tx) => {
-      const at49h = await listUserDepositHistory(
-        { id: renterId, role: "RENTER" },
+      await settleDueDeposits({
+        now: new Date(returnedAtMs + 49 * 60 * 60 * 1000),
         tx,
-        new Date(returnedAtMs + 49 * 60 * 60 * 1000),
-      );
+      });
+      const at49h = await listUserDepositHistory({ id: renterId, role: "RENTER" }, tx);
       const current = at49h.find((b) => b.bookingId === approved.id);
       expect(current?.balanceVnd).toBe(0);
       expect(current?.entries.some((e) => e.type === "RELEASE")).toBe(true);
@@ -389,7 +414,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       approved.id,
       {
         capturedAt: "2030-07-10T09:20:00.000Z",
-        entries: buildValidEntries(),
+        entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
       },
       { db, now: CAPTURE_TIME },
     );
@@ -485,7 +510,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       approved.id,
       {
         capturedAt: "2030-07-10T09:20:00.000Z",
-        entries: buildValidEntries(),
+        entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
       },
       { db, now: CAPTURE_TIME },
     );
@@ -535,12 +560,10 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       approved.id,
       {
         capturedAt: "2030-07-10T09:20:00.000Z",
-        entries: buildValidEntries({
+        entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries({
           firstState: "NOT_OK",
           firstNote: "Có vết xước nhỏ ở góc trái khi nhận",
-          firstPhotoUrl:
-            "/api/uploads/condition-photos/33333333-3333-3333-3333-333333333333.jpg",
-        }),
+        })),
       },
       { db, now: CAPTURE_TIME },
     );
@@ -550,12 +573,10 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       approved.id,
       {
         capturedAt: "2030-07-10T09:25:00.000Z",
-        entries: buildValidEntries({
+        entries: await registerPhotos(ownerId, approved.id, "RETURN", buildValidEntries({
           firstState: "NOT_OK",
           firstNote: "Nứt mặt kính bảo vệ cảm biến khi trả",
-          firstPhotoUrl:
-            "/api/uploads/condition-photos/44444444-4444-4444-4444-444444444444.png",
-        }),
+        })),
       },
       { db, now: CAPTURE_TIME },
     );
@@ -591,7 +612,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
 
     const payload = {
       capturedAt: "2030-07-10T09:20:00.000Z",
-      entries: buildValidEntries(),
+      entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
     };
 
     const results = await Promise.allSettled([

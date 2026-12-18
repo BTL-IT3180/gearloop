@@ -63,6 +63,7 @@ export type NotificationBookingSnapshot = {
     amountAwardedVnd: number | null;
     resolutionReason?: string | null;
   }[];
+  ledgerEntries?: readonly { eventKey: string; reason: string }[];
   renter: { id: number; fullName: string };
   item: { id: number; title: string; status: ItemStatus; ownerId?: number };
 };
@@ -259,13 +260,19 @@ export function formatNotification(record: NotificationRecord): NotificationView
         : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
       const claim = booking?.claims?.[0];
       const award = claim?.amountAwardedVnd;
-      if (booking && award != null) {
+      if (booking && claim && award != null) {
         message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
         href = `/bookings/${booking.id}/handover`;
       }
-      const reason = claim?.resolutionReason?.trim();
+      // Lý do lưu ở dòng sổ cọc của phán quyết (#359); thiếu thì lấy từ AuditLog claim.resolve (#294).
+      const ledgerReason = claim
+        ? booking?.ledgerEntries?.find(
+            (entry) => entry.eventKey === `claim:${claim.id}:resolve` && entry.reason.trim().length > 0,
+          )?.reason
+        : undefined;
+      const reason = (ledgerReason ?? claim?.resolutionReason ?? "").trim();
       if (reason) {
-        message += ` Lý do phán quyết: ${reason}${reason.endsWith(".") ? "" : "."}`;
+        message += ` Lý do phân xử: ${reason}${reason.endsWith(".") ? "" : "."}`;
       }
       break;
     }
