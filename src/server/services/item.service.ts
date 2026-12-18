@@ -1,7 +1,7 @@
-import { Prisma, type PrismaClient, type Role } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Session } from "next-auth";
+import { resolveDepositCapPercent } from "../../features/deposits/rules";
 import {
-  DEPOSIT_MAX_PERCENT,
   expandAvailabilityRanges,
   parseCreateItemInput,
   type UpdateItemInput,
@@ -10,22 +10,16 @@ import { requireOwnership, requireRole } from "../../lib/rbac";
 import { prisma } from "../db/client";
 import { AppError, unauthorized } from "../errors";
 import { itemRepository, type ItemWithDetails } from "../repositories/item.repository";
+import { toRbacSession, type ServiceActor } from "../utils/actor";
 import { runTransactionWithRetry } from "../utils/transaction";
 import {
   assertItemCanBeArchivedByOwner,
   assertOwnerCanModifyItemStatus,
 } from "./moderation-policy.service";
 
-export type ServiceActor = {
-  id: number;
-  role: Role;
-};
+export type { ServiceActor };
 
 type RbacSession = Pick<Session, "user"> | null | undefined;
-
-function toRbacSession(actor: ServiceActor | null | undefined) {
-  return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
-}
 
 /**
  * Tạo tin cho thuê mới cho Owner trong một transaction (Item + Photo + RateTier + DepositPolicy + CalendarDay).
@@ -54,11 +48,7 @@ export async function createOwnerItem(
       "deposit_cap_percent",
       tx,
     );
-    const parsedCap = capSetting ? Number(capSetting.value) : DEPOSIT_MAX_PERCENT;
-    const depositCap =
-      Number.isSafeInteger(parsedCap) && parsedCap > 0
-        ? parsedCap
-        : DEPOSIT_MAX_PERCENT;
+    const depositCap = resolveDepositCapPercent(capSetting?.value);
 
     if (input.depositPercent > depositCap) {
       throw new AppError("ERR-USR-014");

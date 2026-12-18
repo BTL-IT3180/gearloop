@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Prisma, PrismaClient, ReportPhase, Role } from "@prisma/client";
-import { requireOwnership, requireRole } from "../../lib/rbac";
+import { requireOwnership } from "../../lib/rbac";
 import { parseBookingId } from "../../lib/validation/booking";
 import {
   extractConditionPhotoFilename,
@@ -11,12 +11,12 @@ import {
 } from "../../lib/validation/condition-report";
 import { prisma } from "../db/client";
 import { AppError } from "../errors";
-import { bookingRepository } from "../repositories/booking.repository";
 import {
   uploadRepository,
   type UploadDbClient,
 } from "../repositories/upload.repository";
-import type { ServiceActor } from "./item.service";
+import { toRbacSession, type ServiceActor } from "../utils/actor";
+import { assertActiveActor } from "./active-account.service";
 
 const CONDITION_PHOTO_FILENAME_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png)$/;
@@ -35,10 +35,6 @@ export type SavedConditionPhoto = {
   sizeBytes: number;
   capturedAt: string;
 };
-
-function toRbacSession(actor: ServiceActor | null | undefined) {
-  return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
-}
 
 function parseReportPhase(raw: unknown): ReportPhase {
   if (raw === "PICKUP" || raw === "RETURN") {
@@ -60,21 +56,7 @@ export async function assertActiveUploadActor(
   db: UploadDbClient,
   ...allowedRoles: Role[]
 ): Promise<ServiceActor> {
-  requireRole(toRbacSession(actor), ...allowedRoles);
-  const current = actor as ServiceActor;
-
-  const userRecord = await bookingRepository.findUserById(current.id, db);
-  if (!userRecord) {
-    throw new AppError("ERR-SYS-003");
-  }
-  if (!userRecord.isActive) {
-    throw new AppError("ERR-USR-011");
-  }
-  if (!allowedRoles.includes(userRecord.role)) {
-    throw new AppError("ERR-USR-008");
-  }
-
-  return { id: userRecord.id, role: userRecord.role };
+  return assertActiveActor(actor, db, ...allowedRoles);
 }
 
 export function resolveConditionPhotoUploadDir(overrideDir?: string): string {

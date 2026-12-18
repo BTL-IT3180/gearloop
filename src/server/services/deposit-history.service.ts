@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { summarizeDeposit } from "../../features/deposits/rules";
+import { checkFullDepositHeld, summarizeDeposit } from "../../features/deposits/rules";
 import { prisma } from "../db/client";
 import { AppError } from "../errors";
 import { bookingRepository } from "../repositories/booking.repository";
@@ -9,11 +9,11 @@ import {
   listDueDepositBookings,
 } from "../repositories/deposit-history.repository";
 import { rowLockRepository } from "../repositories/row-lock.repository";
+import type { ServiceActor } from "../utils/actor";
 import { getClaimWindowHours, HOUR_MS } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
 import { assertActiveAccount } from "./active-account.service";
 import { appendDepositEntry } from "./deposit-ledger.service";
-import type { ServiceActor } from "./item.service";
 import { emitNotifications } from "./notification.service";
 
 type DepositSettlementOptions = {
@@ -36,8 +36,11 @@ async function releaseDueDeposit(
   const booking = await findDueDepositBookingForUpdate(tx, bookingId, eligibility);
   if (!booking || !booking.returnedAt) return false;
 
-  const { heldVnd, balanceVnd } = summarizeDeposit(booking.ledgerEntries);
-  if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) {
+  const { balanceVnd, isConsistent } = checkFullDepositHeld(
+    booking.ledgerEntries,
+    booking.depositVnd,
+  );
+  if (!isConsistent) {
     throw new AppError("ERR-SYS-001");
   }
 
