@@ -3,8 +3,12 @@
 Mục đích: Chiến lược kiểm thử và regression của GearLoop; bảng kiểm kê chi tiết từng suite hiện có nằm ở [test-cases.md](./test-cases.md).
 
 Triết lý mirror từ template: **bộ test bảo vệ tính năng đã có**, chạy lại sau
-mỗi story mới để code mới không làm vỡ luồng cũ. Test dùng HTTP thật và
-PostgreSQL thật — **không mock** (mock chỉ che giấu lỗi tích hợp).
+mỗi story mới để code mới không làm vỡ luồng cũ. Mỗi tầng kiểm thử chứng minh
+một phạm vi khác nhau: test API/route có thể mock xác thực hoặc service để cô
+lập hợp đồng; test tích hợp kiểm tra PostgreSQL thật; E2E dùng Chromium và HTTP
+thật khi cần chứng minh toàn luồng. Một response 409 được mock chỉ chứng minh
+giao diện xử lý lỗi đó, không chứng minh request đã tới PostgreSQL hay dữ liệu
+được lưu.
 
 ## 1. Phạm vi hiện tại (S1)
 
@@ -18,6 +22,8 @@ PostgreSQL thật — **không mock** (mock chỉ che giấu lỗi tích hợp).
   fallback 500 không trả thông tin nội bộ; ZodError nội bộ vẫn trả 500.
 - Guard cho phép đúng role, từ chối thiếu phiên/sai role. Đây là kiểm thử
   handler boundary, chưa phải E2E qua HTTP server hay tính năng auth đầy đủ.
+  Các test route khác có thể mock xác thực/service; cần xem setup của từng test,
+  không suy rộng cấu hình của suite này cho toàn bộ dự án.
 
 Chạy riêng: `npm test -- tests/api-contract.test.ts`. Bộ test DB hiện có vẫn
 chạy regression theo hướng dẫn bên dưới; không thay DB bằng mock.
@@ -60,8 +66,21 @@ migrate/seed:
 - `smoke.spec.ts`: mở trang chủ và xác nhận heading hiển thị.
 - `auth.spec.ts`: thông tin đăng nhập sai dùng ERR-USR-010 chung; đăng nhập
   đúng role từ DB và đăng xuất xóa session.
+- `renter-booking-journey.spec.ts`: test 390px/1440px chặn POST bằng response
+  409 giả lập chỉ xác nhận trạng thái chờ/lỗi trên giao diện. Test
+  `@real-booking` không chặn request: Chromium gửi form thật tới
+  `POST /api/bookings`, rồi tải lại `/bookings`, trang thiết bị và `/deposits`
+  để xác nhận booking, khung lịch đã bị chiếm và giao dịch `Giữ cọc` trong
+  PostgreSQL.
 - Chạy local bằng `npx playwright install chromium` (một lần), sau đó
   `DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm run test:e2e`.
+
+Để chạy riêng luồng đặt chỗ thật tại local mà không để lại dữ liệu nghiệp vụ,
+chạy `node_modules/tsx/dist/cli.mjs scripts/run-renter-booking-e2e.ts` với
+`DATABASE_URL` trỏ tới PostgreSQL local `gearloop_test` (có thể đặt trong
+`.env.test`). Runner tạo schema ngẫu nhiên, migrate + seed schema đó, chạy test
+trên trình duyệt rồi xóa đúng schema vừa tạo. Nó từ chối URL không phải DB test
+local. CI dùng PostgreSQL riêng cho job E2E và hủy DB cùng job.
 
 `src/features/auth/credentials.test.ts` kiểm tra xác thực credentials bằng
 PostgreSQL đã seed: mật khẩu/role hợp lệ, mật khẩu sai, user không tồn tại,
