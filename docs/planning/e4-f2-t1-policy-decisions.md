@@ -31,7 +31,7 @@ Nguồn đối chiếu (đã đọc): `docs/planning/backlog.md:81-96`; `docs/re
 | C2 | Hết hạn 24h / `EXPIRED` / `NTF-004` | Q3 (85): **không** triển khai | BR-005-04, BR-007-03, BR-009-04, AC-009-04 vẫn ghi `[ĐỀ XUẤT]` | Không có job hết hạn; `ERR-USR-015` có cờ `pending` (`error-catalog.ts:17`); `Notification` CHECK bỏ `NTF-004` (`schema.prisma:356`) | **GIỮ Q3.** Bốn mục BR/AC trên coi là **không áp dụng** trong 6 tuần | GIỮ |
 | C3 | Múi giờ & "hôm nay" | Q11 (93): ngày bắt đầu ≥ hôm nay hợp lệ — **không nêu múi giờ** | BR-005-06 `[CẦN XÁC NHẬN]`; schema ghi "Thời gian: UTC" (`schema.prisma:3`) | "Hôm nay" = **ngày UTC** (`item.ts:35-41`, dùng ở `booking.ts:52,90`, `CreateItemForm.tsx:27-33`). Lệch 7 giờ so với người dùng VN | **CHỐT** UTC+7 làm múi giờ nghiệp vụ (§3.1). Code cần đổi sau duyệt | CHỐT (đề xuất) |
 | C4 | Ngày đầu/cuối, thuê trong ngày | — | AC-002-05, BR-002-03, `ERR-USR-003`: "ngày kết thúc **phải sau** ngày bắt đầu" | `dateRangeSchema`: `endDate >= startDate`, "thuê cùng ngày hợp lệ" (`date-range.ts:11-17`); `countInclusiveDays` tính cả hai đầu (`booking.ts:40-44`); `Booking.endDate` "inclusively tính phí" (`schema.prisma:203`) | **CHỐT** khoảng đóng `[start, end]`, `end ≥ start`, tối thiểu 1 ngày; đổi câu chữ `ERR-USR-003` | CHỐT (đề xuất) |
-| C5 | Cửa sổ khiếu nại & auto-RELEASE 48h | Q4 (86): 48h từ `Booking.returnedAt` | E-R4, BR-009-02, BR-009-10 `[CẦN XÁC NHẬN]`, BR-012-07 | Khiếu nại bị chặn khi `now − returnedAt ≥ 48h` (`claim-review.service.ts:105`); tự nhả khi `returnedAt ≤ now − 48h` và chưa có claim (`deposit-history.service.ts:79-84`) — **chỉ chạy khi chính user mở lịch sử cọc** | **GIỮ Q4.** Hai biên khớp nhau (đúng 48h: hết hạn khiếu nại **và** đủ điều kiện nhả). Cơ chế tại-lúc-đọc: **CÒN CHỜ QUYẾT ĐỊNH** (§3.4) | GIỮ + CÒN CHỜ |
+| C5 | Cửa sổ khiếu nại & auto-RELEASE 48h | Q4 (86): 48h từ `Booking.returnedAt` | E-R4, BR-009-02, BR-009-10 `[CẦN XÁC NHẬN]`, BR-012-07 | Khiếu nại bị chặn khi `now − returnedAt ≥ 48h`; job nền chọn `returnedAt ≤ now − claim_window_hours` và đọc lại sau khi khóa | **GIỮ Q4.** Hai biên khớp nhau (đúng 48h: hết hạn khiếu nại và đủ điều kiện nhả). E4-F3-T4 chuyển xử lý khỏi luồng đọc lịch sử sang Vercel Cron mỗi phút; deploy cần gói Pro | GIỮ |
 | C6 | Ảnh tin đăng vs tệp bàn giao | Q7 (89): ≥1, ≤10 ảnh, URL hợp lệ; checklist theo danh mục | BR-002-01 (≥1 ảnh thực tế), BR-010-01/011-02 | Tin: chỉ **URL** (`photoUrls` 1–10, `/…` hoặc `http(s)://`, `item.ts:9-28`; form nhập URL, `CreateItemForm.tsx:51-71`). Bàn giao: **upload tệp** JPG/PNG ≤ 5 MB + kiểm magic-bytes (JPG/PNG, cho phép MIME rỗng/`application/octet-stream` theo #281) + `capturedAt` (`upload.service.ts:38-85`, `condition-report.ts:3-10`). **Lệch:** `updateItemSchema.photos` chỉ `min(1)`, URL chỉ `min(1)`, không `max(10)` (`item.ts:204-208,230-233`) | **GIỮ Q7.** **CHỐT** tách hai luồng; tin đăng **không bắt buộc** tải tệp (§4) | CHỐT (đề xuất) |
 | C7 | Hủy trước `PICKED_UP` hoàn cọc | Q5 (87): hoàn 100% cọc HOLD | ADR-009; AC-008-01/02/03; BR-009-03/05/06; business-rules §3 mục 7 | `RELEASE` 100% `heldVnd`, nhả lịch `FREE`, hoàn voucher đã áp dụng (`booking.service.ts:658-682`) cho cả Renter lẫn Owner; ghi `eventKey=booking:{id}:cancel:release` | **GIỮ Q5 + ADR-009.** Code khớp | GIỮ |
 | C8 | Hủy muộn ≤ 48h: cảnh báo & `ERR-USR-021` | Q5 (87): chỉ cảnh báo UI, `ERR-USR-021` còn pending | AC-008-03: cảnh báo **trước khi** xác nhận hủy, mã `ERR-USR-021`; spec §6: *"Chỉ 50% tiền thuê được hoàn"* | Catalog: *"Chính sách hoàn tiền cần được nhóm chốt"* + `pending` (`error-catalog.ts:23`) → không phát ra. UI: banner trước khi bấm chỉ cho `APPROVED` (`RenterBookingList.tsx:46-50,254-260`), **không có hộp xác nhận**; server trả `warning` sau khi đã hủy (`booking.service.ts:639-641`) | **GIỮ** `ERR-USR-021` ở trạng thái pending, không chặn 409. Hộp xác nhận trước khi hủy: **CÒN CHỜ QUYẾT ĐỊNH** (§5.2) | GIỮ + CÒN CHỜ |
@@ -141,7 +141,7 @@ Giữ Q1 (xem D1) và Q3 (xem D2). Bổ sung cho Q3: `ERR-USR-015` tiếp tục 
 > [!NOTE]
 > Ví dụ D4-D chỉ minh họa quy tắc bảo toàn tổng; cách làm tròn chính xác của phần `DEDUCT` nằm ở US-012 đã hoàn thành, **không** thuộc phạm vi thay đổi của #277.
 
-**CÒN CHỜ QUYẾT ĐỊNH (Q4-a) — kích hoạt tự hoàn cọc.** Hiện việc nhả chỉ chạy khi **chính Renter hoặc Owner** mở "Lịch sử cọc" (reconciliation-on-read; không có cron). Hệ quả: booking có thể ở `RETURNED` lâu hơn 48h nếu không ai mở trang, và `ledger.createdAt` trễ hơn hạn. Phương án: **(A) giữ nguyên** + ghi `dueAt` vào `AuditLog.detail` (đề xuất, không đổi schema); **(B)** thêm job định kỳ. · **Người duyệt:** P3/Quốc Anh (+ DB Owner nếu chọn B). Việc phụ thuộc: E2-F5-T4, E2-F5-T6, E3-F2-T2, E3-F3-T4.
+**Q4-a — kích hoạt tự hoàn cọc (E4-F3-T4).** Yêu cầu task mới là không phụ thuộc việc người dùng mở lịch sử cọc; triển khai phương án **(B) job định kỳ** bằng Vercel Cron mỗi phút. Secret được cấu hình qua `CRON_SECRET`; lịch mỗi phút cần Vercel Pro. **[Cần xác minh trước deploy]** project Vercel đang dùng gói hỗ trợ lịch này. Tất toán vẫn kiểm tra lại claim và trạng thái sau khi khóa; lịch sử chỉ đọc.
 
 ---
 
@@ -361,7 +361,7 @@ Hành động liên quan chính sách: `booking.create`, `booking.approve`, `boo
 | Triển khai API/UI Admin hủy khẩn cấp (`booking.cancel_by_admin`) | §5.3 (Q-A1) | ⏸ Tạm dừng |
 | Đếm strike/`suspension_review_required`, chặn booking mới trong thời gian hoãn khóa | §5.4 (Q-A2) | ⏸ Tạm dừng |
 | Review hồi tố 2 migration voucher đã merge (`20261210…`, `20261214…`) & phê duyệt chuyển trạng thái ADR-010 sang "Chấp nhận" | §6 + DB Owner | ⏸ Tạm dừng |
-| Job định kỳ tự hoàn cọc / ghi `dueAt` | §3.4 (Q4-a) | ⏸ Tạm dừng |
+| Job định kỳ tự hoàn cọc / ghi `dueAt` | §3.4 (Q4-a), E4-F3-T4 | ▶ Đã triển khai; cần xác minh Vercel Pro và cấu hình `CRON_SECRET` |
 | Đổi `ERR-USR-003` (câu chữ "phải sau"), `ERR-USR-006` phạm vi sửa tin, `updateItemSchema` ảnh/giá | §1 C1, C4, C6 | ⏸ Tạm dừng (cần đồng bộ `api-contract.md`) |
 | **Không bị chặn:** giữ nguyên Q1/Q3/Q4/Q5(≥ hoàn cọc)/Q6/Q7; code hủy trước nhận, voucher, auto-release 48h đang khớp | — | ▶ Tiếp tục |
 
@@ -373,7 +373,7 @@ Hành động liên quan chính sách: `booking.create`, `booking.approve`, `boo
 | Q5-c | `ERR-USR-021` tiếp tục `pending` (không dùng 409) — xác nhận lần cuối nội dung cảnh báo UI | P3/Quốc Anh |
 | Q-A1 | Admin hủy khẩn cấp: mã thông báo, tham số `faultParty` | P3/Quốc Anh + DB Owner |
 | Q-A2 | Chặn booking mới của Owner trong thời gian hoãn khóa | P3/Quốc Anh |
-| Q4-a | Cách kích hoạt tự hoàn cọc (đọc-khi-xem vs job) | P3/Quốc Anh (+ DB Owner nếu job) |
+| Q4-a | Xác minh project Vercel có gói Pro và đã cấu hình `CRON_SECRET` cho lịch mỗi phút | P3/Quốc Anh / người quản lý deploy |
 | ADR-010 | Phê chuẩn điều khoản §6 và đổi trạng thái ADR | P3/Quốc Anh + DB Owner |
 | DB-1…5 | §7.6 | DB Owner |
 

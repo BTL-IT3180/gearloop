@@ -13,7 +13,10 @@ import {
   confirmBookingReturn,
   getBookingHandoverDetail,
 } from "../src/server/services/condition-report.service";
-import { listUserDepositHistory } from "../src/server/services/deposit-history.service";
+import {
+  listUserDepositHistory,
+  settleDueDeposits,
+} from "../src/server/services/deposit-history.service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 const schema = `e3_f1_f2_${randomUUID().replaceAll("-", "")}`;
@@ -352,7 +355,6 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       const at24h = await listUserDepositHistory(
         { id: renterId, role: "RENTER" },
         tx,
-        new Date(returnedAtMs + 24 * 60 * 60 * 1000),
       );
       const current = at24h.find((b) => b.bookingId === approved.id);
       expect(current?.balanceVnd).toBe(10_000_000);
@@ -363,11 +365,11 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
 
     // Sau 49h tự động RELEASE -> CLOSED + NTF-009
     await db.$transaction(async (tx) => {
-      const at49h = await listUserDepositHistory(
-        { id: renterId, role: "RENTER" },
+      await settleDueDeposits({
+        now: new Date(returnedAtMs + 49 * 60 * 60 * 1000),
         tx,
-        new Date(returnedAtMs + 49 * 60 * 60 * 1000),
-      );
+      });
+      const at49h = await listUserDepositHistory({ id: renterId, role: "RENTER" }, tx);
       const current = at49h.find((b) => b.bookingId === approved.id);
       expect(current?.balanceVnd).toBe(0);
       expect(current?.entries.some((e) => e.type === "RELEASE")).toBe(true);

@@ -76,9 +76,16 @@ Sao chép `.env.example` thành `.env` (cách 3; Makefile tự sao chép nếu t
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://gearloop:gearloop@localhost:55433/gearloop` | Chuỗi kết nối PostgreSQL |
 | `AUTH_SECRET` | `change-me-to-a-random-32-char-min-string` (placeholder — hãy thay) | Secret ký session cookie, tối thiểu 32 ký tự ngẫu nhiên |
+| `CRON_SECRET` | `replace-me` (placeholder — hãy thay bằng chuỗi ngẫu nhiên ≥32 ký tự) | Bearer secret cho Vercel Cron; chỉ cần khi chạy cron ở môi trường deploy |
 | `NODE_ENV` | `development` | Môi trường chạy của Node |
 
 `docker-compose.yml` tự đặt `DATABASE_URL` (trỏ tới service `db`) và `AUTH_SECRET` riêng cho container, không đọc `.env`.
+
+Vercel Cron được cấu hình trong `vercel.json` để gọi `/api/cron/deposits` mỗi
+phút. Khi deploy, đặt `CRON_SECRET` trong Environment Variables của Vercel bằng
+một secret ngẫu nhiên riêng; không dùng giá trị placeholder. Lịch mỗi phút cần
+gói Vercel Pro. Không tự gọi route trong môi trường local nếu chưa cấu hình
+`CRON_SECRET`.
 
 Compose đặt `AUTH_TRUST_HOST=true` cho app production trong môi trường Docker
 local; thiếu cấu hình này Auth.js trả lỗi `UntrustedHost` khi đọc session hoặc
