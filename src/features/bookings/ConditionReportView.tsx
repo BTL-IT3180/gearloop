@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@/components/ui";
 import type { ConditionReportView as ConditionReportData } from "@/server/services/condition-report.service";
+import { isValidConditionPhotoUrl } from "@/lib/validation/condition-report";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
@@ -17,15 +18,9 @@ const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+/** Chỉ hiển thị ảnh do hệ thống lưu (#281); URL ngoài của biên bản cũ không được tải vào trình duyệt. */
 function photoSource(value: string | null): string | null {
-  if (
-    value &&
-    (/^\/(?![\\/])[^\\]*$/.test(value) ||
-      (/^https?:\/\//i.test(value) && URL.canParse(value)))
-  ) {
-    return value;
-  }
-  return null;
+  return value && isValidConditionPhotoUrl(value) ? value : null;
 }
 
 function formatVnDateTime(iso: string): string {
@@ -121,6 +116,12 @@ export function ConditionReportView({
                 {entry.note && (
                   <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--color-text-main)]">
                     {entry.note}
+                  </p>
+                )}
+
+                {entry.photoUrl && !src && (
+                  <p className="break-all text-xs text-[var(--color-text-muted)]">
+                    Ảnh liên kết ngoài (biên bản cũ, không do hệ thống lưu): {entry.photoUrl}
                   </p>
                 )}
 
