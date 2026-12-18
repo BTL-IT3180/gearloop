@@ -272,6 +272,12 @@ Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ
 đã hoàn thành cho US-003. Dòng `/api/items/available?from=&to=` cũ được gộp vào
 `/api/items/search` với tham số `from`/`to`.
 
+Quy tắc lọc và phân trang của `/api/items/search` (#292): tin chỉ vào kết quả khi tin
+`ACTIVE`, chủ đang hoạt động và, nếu có `from`/`to`, **mọi** ngày trong khoảng có dòng
+`CalendarDay` `FREE`. Ngày `BLOCKED`, `BOOKED` hay chưa có dòng lịch đều loại tin, khớp với
+điều kiện giữ lịch khi đặt thuê. Lọc, đếm `total`, sắp xếp và `LIMIT/OFFSET` chạy trong
+một câu SQL; khi hòa giá trị sắp xếp, thứ tự phụ là `createdAt` giảm dần rồi `id` giảm dần.
+
 ```bash
 curl http://localhost:4300/api/health
 # {"data":{"ok":true,"db":"up"}}

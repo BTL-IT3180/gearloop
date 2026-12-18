@@ -43,82 +43,75 @@ export type PublicItemCardRow = Prisma.ItemGetPayload<{ select: typeof itemCardS
 
 export type PublicItemListPage = { items: PublicItemCardRow[]; total: number };
 
-// Chỉ từng cột tối thiểu cho bước sắp xếp: Prisma không orderBy được theo min của relation rateTiers.
-const itemCandidateSelect = {
-  id: true,
-  createdAt: true,
-  rateTiers: { select: { pricePerDayVnd: true } },
-} satisfies Prisma.ItemSelect;
+// Một ngày UTC đúng 24 giờ; dùng để đếm số ngày của khoảng lọc [from, to] (tính cả hai đầu).
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-type ItemCandidateRow = Prisma.ItemGetPayload<{ select: typeof itemCandidateSelect }>;
+// Thoát ký tự đại diện của LIKE để từ khóa "%" hay "_" chỉ khớp đúng ký tự đó (ESCAPE '\').
+const likePattern = (keyword: string) => `%${keyword.replace(/[\\%_]/g, "\\$&")}%`;
 
-// Tin mới nhất trước (createdAt giảm dần); id giảm dần phân xử hòa để kết quả ổn định.
-const compareNewest = (a: ItemCandidateRow, b: ItemCandidateRow) => {
-  const byCreatedAt = b.createdAt.getTime() - a.createdAt.getTime();
-  return byCreatedAt !== 0 ? byCreatedAt : b.id - a.id;
+// Thứ tự cố định: khóa sắp xếp chính, rồi createdAt giảm dần, cuối cùng id giảm dần (duy nhất)
+// để hai tin cùng giá trị sắp xếp luôn có thứ tự như nhau giữa các trang (#292).
+// Tin không có bậc giá có min_price NULL và luôn xếp cuối ở cả hai chiều giá.
+const ORDER_BY: Record<ItemSort, Prisma.Sql> = {
+  newest: Prisma.sql`"createdAt" DESC, id DESC`,
+  price_asc: Prisma.sql`min_price ASC NULLS LAST, "createdAt" DESC, id DESC`,
+  price_desc: Prisma.sql`min_price DESC NULLS LAST, "createdAt" DESC, id DESC`,
 };
 
-// Giá ngày thấp nhất của tin; không có khung giá nào thì là +Infinity để xếp cuối cùng.
-const minPrice = (candidate: ItemCandidateRow) =>
-  candidate.rateTiers.reduce((min, tier) => Math.min(min, tier.pricePerDayVnd), Number.POSITIVE_INFINITY);
-
-const compareByPrice = (a: ItemCandidateRow, b: ItemCandidateRow, descending: boolean) => {
-  // Tin không có khung giá nào luôn xếp cuối, kể cả khi sắp xếp theo giá.
-  if (a.rateTiers.length === 0 || b.rateTiers.length === 0) {
-    if (a.rateTiers.length === 0 && b.rateTiers.length === 0) return compareNewest(a, b);
-    return a.rateTiers.length === 0 ? 1 : -1;
-  }
-  const priceA = minPrice(a);
-  const priceB = minPrice(b);
-  if (priceA !== priceB) return descending ? (priceA < priceB ? 1 : -1) : (priceA < priceB ? -1 : 1);
-  return compareNewest(a, b);
-};
-
-const compareCandidates =
-  (sort: ItemSort) =>
-    (a: ItemCandidateRow, b: ItemCandidateRow) => {
-      if (sort === "price_asc") return compareByPrice(a, b, false);
-      if (sort === "price_desc") return compareByPrice(a, b, true);
-      return compareNewest(a, b);
-    };
-
+/**
+ * #292 (E4-F4-T6): lọc, đếm, sắp xếp và phân trang ngay trong PostgreSQL bằng MỘT câu lệnh,
+ * nên tổng và trang hiện tại cùng đọc một snapshot. Tin chỉ vào kết quả khi tin ACTIVE, chủ
+ * đang hoạt động và — nếu có lọc ngày — MỌI ngày trong [from, to] có dòng CalendarDay FREE.
+ * Ngày BLOCKED, BOOKED hay thiếu dòng đều làm số ngày FREE nhỏ hơn số ngày của khoảng.
+ */
 export async function findPublicItems(filters: PublicItemFilters): Promise<PublicItemListPage> {
-  const where: Prisma.ItemWhereInput = { status: "ACTIVE", owner: { isActive: true } };
-  if (filters.categoryId !== undefined) where.categoryId = filters.categoryId;
+  const conditions: Prisma.Sql[] = [Prisma.sql`i.status = 'ACTIVE'`, Prisma.sql`u."isActive" = true`];
+  if (filters.categoryId !== undefined) {
+    conditions.push(Prisma.sql`i."categoryId" = ${filters.categoryId}`);
+  }
   if (filters.q !== undefined) {
-    where.OR = [
-      { title: { contains: filters.q, mode: "insensitive" } },
-      { description: { contains: filters.q, mode: "insensitive" } },
-    ];
+    const pattern = likePattern(filters.q);
+    conditions.push(
+      Prisma.sql`(i.title ILIKE ${pattern} ESCAPE '\\' OR i.description ILIKE ${pattern} ESCAPE '\\')`,
+    );
   }
 
-  // Lọc ngày chỉ áp dụng khi có from hoặc to; mặc định khoảng ĐÓNG NGÀY ĐƠN trên ngày còn lại.
-  const fromDay = filters.from;
-  const toDay = filters.to;
-  const rangeStart = fromDay ?? toDay;
-  const rangeEnd = toDay ?? fromDay;
+  // Lọc ngày chỉ áp dụng khi có from hoặc to; thiếu một đầu thì là khoảng một ngày.
+  const rangeStart = filters.from ?? filters.to;
+  const rangeEnd = filters.to ?? filters.from;
   if (rangeStart !== undefined && rangeEnd !== undefined) {
-    const fromDate = utcDay(rangeStart);
-    const toDate = utcDay(rangeEnd);
-    // Loại tin có bất kỳ ngày BOOKED nào giao với khoảng; BLOCKED của chủ không chặn hiển thị.
-    where.calendarDays = { none: { kind: "BOOKED", date: { gte: fromDate, lte: toDate } } };
+    const dayCount = Math.round((utcDay(rangeEnd).getTime() - utcDay(rangeStart).getTime()) / DAY_MS) + 1;
+    // @@unique([itemId, date]) bảo đảm mỗi ngày tối đa một dòng, nên đếm đủ dayCount = đủ mọi ngày FREE.
+    conditions.push(Prisma.sql`(
+      SELECT COUNT(*) FROM "CalendarDay" cd
+      WHERE cd."itemId" = i.id AND cd.kind = 'FREE'
+        AND cd.date BETWEEN ${rangeStart}::date AND ${rangeEnd}::date
+    ) = ${dayCount}`);
   }
 
-  // Bước 1: lấy toàn bộ ứng viên khớp where, tính tổng từ chính số ứng viên đó.
-  const candidates = await prisma.item.findMany({
-    where,
-    select: itemCandidateSelect,
-  });
-  const total = candidates.length;
-
-  // Bước 2: sắp xếp trong bộ nhớ theo kiểu yêu cầu, rồi cắt đúng trang hiện tại.
-  const sorted = [...candidates].sort(compareCandidates(filters.sort));
-  const pageIds = sorted
-    .slice((filters.page - 1) * filters.pageSize, filters.page * filters.pageSize)
-    .map((candidate) => candidate.id);
+  const offset = (filters.page - 1) * filters.pageSize;
+  const [result] = await prisma.$queryRaw<{ total: number; ids: number[] }[]>`
+    WITH filtered AS (
+      SELECT i.id, i."createdAt",
+        (SELECT MIN(rt."pricePerDayVnd") FROM "RateTier" rt WHERE rt."itemId" = i.id) AS min_price
+      FROM "Item" i
+      JOIN "User" u ON u.id = i."ownerId"
+      WHERE ${Prisma.join(conditions, " AND ")}
+    ),
+    page AS (
+      SELECT id, ROW_NUMBER() OVER (ORDER BY ${ORDER_BY[filters.sort]}) AS position
+      FROM filtered
+      ORDER BY position
+      LIMIT ${filters.pageSize} OFFSET ${offset}
+    )
+    SELECT (SELECT COUNT(*) FROM filtered)::int AS total,
+      COALESCE((SELECT array_agg(id ORDER BY position) FROM page), ARRAY[]::int[]) AS ids
+  `;
+  const total = result?.total ?? 0;
+  const pageIds = result?.ids ?? [];
   if (pageIds.length === 0) return { items: [], total };
 
-  // Bước 3: chỉ lấy dữ liệu thẻ của trang hiện tại, rồi sắp xếp lại đúng thứ tự pageIds.
+  // Chỉ lấy dữ liệu thẻ của trang hiện tại, rồi xếp lại đúng thứ tự trang do SQL trả về.
   const rows = await prisma.item.findMany({
     where: { id: { in: pageIds } },
     select: itemCardSelect,
