@@ -133,7 +133,7 @@ export async function markNotificationRead(
   const updated =
     existing.readAt !== null
       ? existing
-      : await notificationRepository.markAsRead(id, new Date());
+      : await notificationRepository.markAsRead(id, new Date(), user.id);
 
   if (!updated) {
     throw new AppError("ERR-USR-004");

@@ -1,4 +1,5 @@
 import type { BookingStatus, ClaimStatus, ItemStatus } from "@prisma/client";
+import { bookingListAnchor } from "./booking-anchors";
 
 /**
  * 12 mã sự kiện thông báo B3 đang kích hoạt (chốt 30/11/2026).
@@ -56,7 +57,12 @@ export type NotificationBookingSnapshot = {
   totalVnd: number;
   depositVnd: number;
   rentalRefundPolicyVnd: number;
-  claims?: readonly { id: number; status: ClaimStatus; amountAwardedVnd: number | null }[];
+  claims?: readonly {
+    id: number;
+    status: ClaimStatus;
+    amountAwardedVnd: number | null;
+    resolutionReason?: string | null;
+  }[];
   ledgerEntries?: readonly { eventKey: string; reason: string }[];
   renter: { id: number; fullName: string };
   item: { id: number; title: string; status: ItemStatus; ownerId?: number };
@@ -162,10 +168,19 @@ export function formatNotification(record: NotificationRecord): NotificationView
 
   switch (code) {
     case "NTF-001": {
-      if (booking && isPendingOwnerReview(booking.status)) {
+      const isOwner =
+        !booking ||
+        booking.item.ownerId === undefined ||
+        record.userId === booking.item.ownerId;
+      if (booking && isPendingOwnerReview(booking.status) && isOwner) {
         title = "Yêu cầu thuê mới · Chờ duyệt";
         message = `${booking.renter.fullName} muốn thuê "${itemTitle}" (${dateRange}). ${financeNote}. Trạng thái hiện tại: ${bookingStatusLabel}.`;
         isActionable = true;
+        href = `/requests#${bookingListAnchor(booking.id)}`;
+      } else if (booking && !isOwner) {
+        title = `Yêu cầu thuê (${bookingStatusLabel})`;
+        message = `Bạn không còn quyền xử lý yêu cầu thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`;
+        isActionable = false;
       } else if (booking) {
         title = `Yêu cầu thuê (${bookingStatusLabel})`;
         message = `Yêu cầu thuê "${itemTitle}" (${dateRange}) của ${booking.renter.fullName} hiện đã chuyển sang trạng thái ${bookingStatusLabel} — không cần phản hồi thêm.`;
@@ -247,13 +262,17 @@ export function formatNotification(record: NotificationRecord): NotificationView
       const award = claim?.amountAwardedVnd;
       if (booking && claim && award != null) {
         message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
-        const resolutionReason = booking.ledgerEntries?.find(
-          (entry) => entry.eventKey === `claim:${claim.id}:resolve` && entry.reason.trim().length > 0,
-        )?.reason.trim();
-        if (resolutionReason) {
-          message += ` Lý do phân xử: ${resolutionReason}.`;
-        }
         href = `/bookings/${booking.id}/handover`;
+      }
+      // Lý do lưu ở dòng sổ cọc của phán quyết (#359); thiếu thì lấy từ AuditLog claim.resolve (#294).
+      const ledgerReason = claim
+        ? booking?.ledgerEntries?.find(
+            (entry) => entry.eventKey === `claim:${claim.id}:resolve` && entry.reason.trim().length > 0,
+          )?.reason
+        : undefined;
+      const reason = (ledgerReason ?? claim?.resolutionReason ?? "").trim();
+      if (reason) {
+        message += ` Lý do phân xử: ${reason}${reason.endsWith(".") ? "" : "."}`;
       }
       break;
     }

@@ -2,7 +2,7 @@
 
 **Diagrams:** [Index](./diagrams/README.md) · [Identity and catalog ERD](./diagrams/erd-identity-catalog.svg) · [Rental transaction ERD](./diagrams/erd-rental-transaction.svg) · [Handover and administration ERD](./diagrams/erd-handover-administration.svg).
 
-Tài liệu mô tả 19 bảng, các cột nghiệp vụ chính, quan hệ giữa các bảng và
+Tài liệu mô tả **20 bảng** (mốc `v1.0.0` có 19 bảng; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`), các cột nghiệp vụ chính, quan hệ giữa các bảng và
 vòng đời dữ liệu. Danh sách field đầy đủ nằm trong schema Prisma.
 
 `prisma/schema.prisma` là nguồn đối chiếu cấu trúc model, field, enum và quan hệ.
@@ -28,14 +28,14 @@ rename riêng. DB đã áp dụng lịch sử cũ cần DB OWNER xử lý trư�
 
 ## 1. Bức tranh tổng thể
 
-GearLoop có **19 bảng**, chia 4 nhóm:
+GearLoop có **20 bảng** (mốc `v1.0.0`: 19 bảng), chia 4 nhóm:
 
 | Nhóm | Bảng | Bản chất |
 | --- | --- | --- |
 | **Con người** | `User`, `RevokedAuthSession` | Tài khoản, vai trò và các phiên đã thu hồi |
 | **Danh mục** (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting` | Cấu hình vận hành, Admin khai một lần |
 | **Tài sản** (nền kinh tế của app) | `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, giá theo ngày, % cọc, lịch ngày |
-| **Giao dịch** (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Lượt thuê, voucher một lần, vòng đời và sổ cọc |
+| **Giao dịch** (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Lượt thuê, voucher một lần, biên bản & ảnh chứng cứ, vòng đời và sổ cọc |
 
 Hiểu nhanh bằng một câu:
 
@@ -107,6 +107,8 @@ erDiagram
         int     ownerId FK
         int     categoryId FK
         text title
+        text description
+        text condition
         int     replacementValueVnd
         ItemStatus status "ACTIVE | ARCHIVED | SUSPENDED"
     }
@@ -288,7 +290,8 @@ Khóa chính cho phép đăng xuất lại mà vẫn chỉ ghi một dòng. Bả
 | --- | --- | --- | --- | --- | --- |
 | `ownerId` | `int` | Không | - | FK → User | Chủ thiết bị |
 | `categoryId` | `int` | Không | - | FK → Category | Quyết định checklist biên bản |
-| `title`, `description` | `text` | Không/Có | - | | Nội dung tin đăng |
+| `title`, `description` | `text` | Không/Có | - | | Tiêu đề và mô tả chi tiết tin đăng (bắt buộc không rỗng ở tầng ứng dụng) |
+| `condition` | `text` | Có | - | | Tình trạng hiện tại của thiết bị, tách riêng khỏi `description` (bắt buộc không rỗng ở tầng ứng dụng, #288) |
 | `replacementValueVnd` | `int` | Không | - | | Giá trị thay thế — nền tính cọc |
 | `status` | `ItemStatus` | Không | `ACTIVE` | | `ARCHIVED` ẩn khỏi tìm kiếm; `SUSPENDED` do Admin |
 
