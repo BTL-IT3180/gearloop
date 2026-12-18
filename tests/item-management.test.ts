@@ -3,7 +3,11 @@ import type { Role, ItemStatus } from "@prisma/client";
 import type { Session } from "next-auth";
 import { ItemService } from "../src/server/services/item.service";
 import { itemRepository, type ItemWithDetails } from "../src/server/repositories/item.repository";
-import { updateItemSchema, type UpdateItemInput } from "../src/lib/validation/item";
+import {
+  parseUpdateItemInput,
+  updateItemSchema,
+  type UpdateItemInput,
+} from "../src/lib/validation/item";
 import { AppError, ForbiddenError } from "../src/server/errors";
 import { prisma } from "../src/server/db/client";
 
@@ -20,6 +24,7 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
     categoryId: 2,
     title: "Máy ảnh Sony A7 III",
     description: "Máy kèm ống kính kit 28-70mm, hoạt động hoàn hảo.",
+    condition: "Còn mới 98%, cảm biến sạch, không trầy xước.",
     replacementValueVnd: 25000000,
     status: "ACTIVE" as ItemStatus,
     createdAt: new Date("2026-11-01T00:00:00Z"),
@@ -279,7 +284,8 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
     it("Chấp nhận input hợp lệ", () => {
       const valid = {
         title: "Canon EOS R5 kèm lens",
-        description: "Máy còn rất mới, hoạt động 100%",
+        description: "Máy kèm 2 pin và thẻ CFexpress",
+        condition: "Mới 99%, không trầy xước, hoạt động 100%",
         replacementValueVnd: 50000000,
         status: "ACTIVE",
         rateTiers: [
@@ -316,6 +322,96 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       const invalid = { photos: [] };
       const result = updateItemSchema.safeParse(invalid);
       expect(result.success).toBe(false);
+    });
+
+    it("#288: từ chối khi sửa tin với 11 ảnh, ảnh trỏ /api/uploads/ hoặc condition/description rỗng", () => {
+      const elevenPhotos = Array.from({ length: 11 }, (_, i) => ({
+        url: `https://example.com/photo-${i + 1}.jpg`,
+      }));
+      expect(updateItemSchema.safeParse({ photos: elevenPhotos }).success).toBe(false);
+      expect(
+        updateItemSchema.safeParse({
+          photos: [{ url: "/api/uploads/condition-photos/abc.jpg" }],
+        }).success,
+      ).toBe(false);
+      expect(updateItemSchema.safeParse({ condition: "   " }).success).toBe(false);
+      expect(updateItemSchema.safeParse({ description: "" }).success).toBe(false);
+
+      for (const badInput of [
+        { photos: [] },
+        { photos: elevenPhotos },
+        { photos: [{ url: "/api/uploads/condition-photos/abc.jpg" }] },
+        { condition: "   " },
+        { description: "  " },
+        { condition: null },
+        { description: null },
+      ]) {
+        try {
+          parseUpdateItemInput(badInput);
+          expect.unreachable("Phải ném lỗi ERR-USR-005");
+        } catch (error) {
+          expect(error).toBeInstanceOf(AppError);
+          expect((error as AppError).code).toBe("ERR-USR-005");
+          expect((error as AppError).status).toBe(400);
+        }
+      }
+    });
+
+    it("#288: chấp nhận sửa tin với 1 ảnh và 10 ảnh hợp lệ, lưu riêng condition và description", async () => {
+      const ownerSession = mockSession("1", "OWNER");
+      for (const photoCount of [1, 10]) {
+        const photos = Array.from({ length: photoCount }, (_, i) => ({
+          url: `https://example.com/updated-${i + 1}.jpg`,
+        }));
+        const parsed = parseUpdateItemInput({
+          description: "Phụ kiện gồm túi và 2 pin",
+          condition: "Mới 97%, hoạt động tốt",
+          photos,
+        });
+        expect(parsed.photos).toHaveLength(photoCount);
+        expect(parsed.condition).toBe("Mới 97%, hoạt động tốt");
+        expect(parsed.description).toBe("Phụ kiện gồm túi và 2 pin");
+
+        vi.spyOn(itemRepository, "findById").mockResolvedValue(mockItem);
+        const updateSpy = vi.spyOn(itemRepository, "update").mockResolvedValue({
+          ...mockItem,
+          description: "Phụ kiện gồm túi và 2 pin",
+          condition: "Mới 97%, hoạt động tốt",
+          photos: photos.map((p, idx) => ({
+            id: idx + 1,
+            itemId: 10,
+            url: p.url,
+            isBaseline: idx === 0,
+          })),
+        });
+
+        const updated = await itemService.updateItem(10, parsed, ownerSession);
+        expect(updated.condition).toBe("Mới 97%, hoạt động tốt");
+        expect(updated.description).toBe("Phụ kiện gồm túi và 2 pin");
+        expect(updated.photos).toHaveLength(photoCount);
+        expect(updateSpy).toHaveBeenCalled();
+      }
+    });
+
+    it("#288: itemService.updateItem từ chối 0 ảnh, 11 ảnh hoặc condition/description rỗng mà không ghi DB", async () => {
+      const ownerSession = mockSession("1", "OWNER");
+      const updateSpy = vi.spyOn(itemRepository, "update");
+      const elevenPhotos = Array.from({ length: 11 }, (_, i) => ({
+        url: `https://example.com/photo-${i + 1}.jpg`,
+      }));
+
+      for (const badInput of [
+        { photos: [] } as UpdateItemInput,
+        { photos: elevenPhotos } as UpdateItemInput,
+        { condition: "  " } as UpdateItemInput,
+        { description: "" } as UpdateItemInput,
+      ]) {
+        const err = await itemService.updateItem(10, badInput, ownerSession).catch((e) => e);
+        expect(err).toBeInstanceOf(AppError);
+        expect((err as AppError).code).toBe("ERR-USR-005");
+        expect((err as AppError).status).toBe(400);
+      }
+      expect(updateSpy).not.toHaveBeenCalled();
     });
   });
 });

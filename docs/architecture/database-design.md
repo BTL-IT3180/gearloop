@@ -107,6 +107,8 @@ erDiagram
         int     ownerId FK
         int     categoryId FK
         text title
+        text description
+        text condition
         int     replacementValueVnd
         ItemStatus status "ACTIVE | ARCHIVED | SUSPENDED"
     }
@@ -288,7 +290,8 @@ Khóa chính cho phép đăng xuất lại mà vẫn chỉ ghi một dòng. Bả
 | --- | --- | --- | --- | --- | --- |
 | `ownerId` | `int` | Không | - | FK → User | Chủ thiết bị |
 | `categoryId` | `int` | Không | - | FK → Category | Quyết định checklist biên bản |
-| `title`, `description` | `text` | Không/Có | - | | Nội dung tin đăng |
+| `title`, `description` | `text` | Không/Có | - | | Tiêu đề và mô tả chi tiết tin đăng (bắt buộc không rỗng ở tầng ứng dụng) |
+| `condition` | `text` | Có | - | | Tình trạng hiện tại của thiết bị, tách riêng khỏi `description` (bắt buộc không rỗng ở tầng ứng dụng, #288) |
 | `replacementValueVnd` | `int` | Không | - | | Giá trị thay thế — nền tính cọc |
 | `status` | `ItemStatus` | Không | `ACTIVE` | | `ARCHIVED` ẩn khỏi tìm kiếm; `SUSPENDED` do Admin |
 

@@ -7,7 +7,7 @@ vi.mock("../src/server/services/public-item-service", () => ({
 
 import { getPublicItemDetail, searchPublicItems } from "../src/server/services/public-item-service";
 import { GET as GET_ITEMS } from "../src/app/api/items/search/route";
-import { GET as GET_ITEM } from "../src/app/api/items/[id]/route";
+import { GET as GET_ITEM, PATCH as PATCH_ITEM } from "../src/app/api/items/[id]/route";
 import { AppError } from "../src/server/errors";
 import { errorMessage } from "../src/lib/error-catalog";
 import type { PublicItemDetail, PublicItemListResult } from "../src/server/services/public-item-service";
@@ -44,7 +44,8 @@ const listResult: PublicItemListResult = {
 const detailResult: PublicItemDetail = {
   id: 7,
   title: "Máy ảnh Fujifilm X-T30 II",
-  description: "Máy mới, dùng chưa quá 10 lần chụp.",
+  description: "Máy kèm ống kính 18-55mm, sạc và túi đựng.",
+  condition: "Máy mới 99%, dùng chưa quá 10 lần chụp.",
   category: { id: 3, name: "Máy ảnh" },
   replacementValueVnd: 28000000,
   owner: { fullName: "Trần Thị B" },
@@ -237,5 +238,41 @@ describe("lỗi hệ thống của service", () => {
     expect(body.error).toBe(errorMessage("ERR-SYS-001"));
     expect(body.data).toBeUndefined();
     expect(JSON.stringify(body)).not.toContain("secret internal detail");
+  });
+});
+
+describe("PATCH /api/items/[id] — kiểm tra tình trạng và ảnh theo #288 & Q7", () => {
+  it.each([
+    { moTa: "condition rỗng", payload: { condition: "   " } },
+    { moTa: "description rỗng", payload: { description: "" } },
+    { moTa: "0 ảnh", payload: { photos: [] } },
+    {
+      moTa: "11 ảnh",
+      payload: {
+        photos: Array.from({ length: 11 }, (_, i) => ({
+          url: `https://cdn.test/photo-${i + 1}.jpg`,
+        })),
+      },
+    },
+    {
+      moTa: "URL ảnh trỏ vào kho bằng chứng bàn giao (/api/uploads/)",
+      payload: {
+        photos: [{ url: "/api/uploads/condition-photos/550e8400-e29b-41d4-a716-446655440000.jpg" }],
+      },
+    },
+  ])("từ chối $moTa với 400 ERR-USR-005", async ({ payload }) => {
+    const response = await PATCH_ITEM(
+      new Request(itemUrl("7"), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      itemContext("7"),
+    );
+
+    expect(response.status).toBe(400);
+    const body = await readBody(response);
+    expect(body.code).toBe("ERR-USR-005");
+    expect(body.data).toBeUndefined();
   });
 });

@@ -38,6 +38,7 @@ export type PublicItemDetail = {
   id: number;
   title: string;
   description: string | null;
+  condition: string | null;
   category: { id: number; name: string };
   replacementValueVnd: number;
   owner: { fullName: string };
@@ -113,6 +114,7 @@ export async function getPublicItemDetail(id: number): Promise<PublicItemDetail>
     id: row.id,
     title: row.title,
     description: row.description,
+    condition: row.condition ?? null,
     category: { id: row.category.id, name: row.category.name },
     replacementValueVnd: row.replacementValueVnd,
     owner: { fullName: row.owner.fullName },

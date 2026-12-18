@@ -32,8 +32,8 @@ import {
 // Tin công khai thay đổi liên tục (ẩn/khoá chủ, booking chiếm lịch) nên luôn dựng trang theo yêu cầu.
 export const dynamic = "force-dynamic";
 
-// Ghi chú hiện trạng: schema chưa có bảng PickupPoint (E-R8) và chưa có "tình trạng thiết bị do chủ kê khai",
-// nên trang chỉ hiển thị đúng những mục schema đang có theo hợp đồng của `getPublicItemDetail`.
+// Ghi chú hiện trạng: schema chưa có bảng PickupPoint (E-R8),
+// trang hiển thị đầy đủ ảnh thực tế, tình trạng thiết bị và mô tả chi tiết theo `getPublicItemDetail`.
 
 function PhotoGallery({ photos, title }: { photos: PublicItemDetail["photos"]; title: string }) {
   return (
@@ -262,6 +262,8 @@ export default async function ItemDetailPage({
 
   const description =
     detail.description ?? "Chưa có mô tả chi tiết cho thiết bị này.";
+  const condition =
+    detail.condition ?? "Chưa có thông tin tình trạng cho thiết bị này.";
 
   return (
     <div className="page-width py-6 md:py-10">
@@ -285,6 +287,16 @@ export default async function ItemDetailPage({
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <PhotoGallery photos={detail.photos} title={detail.title} />
           <Card className="order-2 lg:order-none">
+            <CardHeader>
+              <CardTitle>Tình trạng thiết bị</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-main)]">
+                {condition}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="order-3 lg:order-none">
             <CardHeader>
               <CardTitle>Mô tả chi tiết</CardTitle>
             </CardHeader>
