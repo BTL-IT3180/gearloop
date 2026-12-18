@@ -87,8 +87,10 @@ export type BookingHandoverDetailView = {
     id: number;
     status: ClaimStatus;
     reason: string;
+    resolutionReason: string | null;
     amountRequestedVnd: number;
     amountAwardedVnd: number | null;
+    resolvedAt: string | null;
   } | null;
   canOpenClaim: boolean;
 };
@@ -206,7 +208,26 @@ function formatHandoverDetailView(
     ? formatConditionReport(returnRaw, capturedAtByPhase.RETURN ?? null)
     : null;
   const { heldVnd, balanceVnd } = summarizeDeposit(record.ledgerEntries);
-  const [claim = null] = record.claims;
+  const [rawClaim = null] = record.claims;
+  const claim = rawClaim
+    ? {
+        id: rawClaim.id,
+        status: rawClaim.status,
+        reason: rawClaim.reason,
+        resolutionReason:
+          rawClaim.status === "RESOLVED"
+            ? (record.ledgerEntries.find(
+                (entry) =>
+                  entry.eventKey === `claim:${rawClaim.id}:resolve` &&
+                  (entry.type === "DEDUCT" || entry.type === "RELEASE") &&
+                  entry.reason.trim().length > 0,
+              )?.reason.trim() ?? null)
+            : null,
+        amountRequestedVnd: rawClaim.amountRequestedVnd,
+        amountAwardedVnd: rawClaim.amountAwardedVnd,
+        resolvedAt: rawClaim.resolvedAt ? rawClaim.resolvedAt.toISOString() : null,
+      }
+    : null;
   const autoReleaseDeadlineAt = record.returnedAt
     ? new Date(
         record.returnedAt.getTime() + claimWindowHours * HOUR_MS,
