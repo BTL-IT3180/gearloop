@@ -15,7 +15,6 @@ const MAX_PHOTO_URL_LENGTH = 2000;
 
 const ISO_DATETIME_REGEX =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?$/i;
-const SAFE_RELATIVE_PHOTO_REGEX = /^\/(?![\\/])[^\\]*$/;
 const CONDITION_PHOTO_URL_REGEX =
   /^\/api\/uploads\/condition-photos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|png))$/;
 
@@ -86,13 +85,9 @@ export function isValidConditionPhotoUrl(value: string): boolean {
   if (!trimmed || trimmed.length > MAX_PHOTO_URL_LENGTH) {
     return false;
   }
-  if (SAFE_RELATIVE_PHOTO_REGEX.test(trimmed)) {
-    return true;
-  }
-  if (/^https?:\/\//i.test(trimmed) && URL.canParse(trimmed)) {
-    return true;
-  }
-  return false;
+  // Chỉ nhận ảnh do hệ thống lưu (#281): URL ngoài có thể bị tráo nội dung sau khi ký biên bản
+  // và bỏ qua kiểm tra quyền, định dạng, dung lượng của luồng tải ảnh.
+  return CONDITION_PHOTO_URL_REGEX.test(trimmed);
 }
 
 export function getCapturedAtError(
@@ -417,7 +412,7 @@ export function validateConditionReportDraft(
     if (trimmedUrl.length > 0) {
       if (!isValidConditionPhotoUrl(trimmedUrl)) {
         fieldError.photoUrl =
-          "URL ảnh không hợp lệ (chỉ chấp nhận /... hoặc http(s)://...).";
+          "Ảnh không hợp lệ: chỉ dùng ảnh đã tải lên hệ thống.";
         invalidPhotoUrlCount += 1;
       } else {
         validPhotoCount += 1;
@@ -446,7 +441,7 @@ export function validateConditionReportDraft(
   }
   if (invalidPhotoUrlCount > 0) {
     summaryMessages.push(
-      `Có ${invalidPhotoUrlCount} URL ảnh không hợp lệ (chỉ chấp nhận /... hoặc http(s)://...).`,
+      `Có ${invalidPhotoUrlCount} ảnh không hợp lệ: chỉ dùng ảnh đã tải lên hệ thống.`,
     );
   }
 

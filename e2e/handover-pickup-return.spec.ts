@@ -121,9 +121,8 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     if (uploadJson.data?.filename) {
       uploadedFilenames.push(uploadJson.data.filename);
     }
-    await expect(firstFieldset.getByLabel("Hoặc URL ảnh minh chứng")).toHaveValue(
-      uploadJson.data!.url,
-    );
+    expect(uploadJson.data?.url).toMatch(/^\/api\/uploads\/condition-photos\//);
+    await expect(firstFieldset.getByText("Tệp đã tải lên (pickup-proof.png)")).toBeVisible();
 
     await pickupSubmit.click();
     await expect(
