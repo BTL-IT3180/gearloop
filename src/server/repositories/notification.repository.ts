@@ -53,6 +53,57 @@ const notificationInclude = {
   },
 } satisfies Prisma.NotificationInclude;
 
+async function attachClaimResolutionReasons(
+  records: NotificationRecord[],
+  db: DbClient,
+): Promise<NotificationRecord[]> {
+  const claimIds = Array.from(
+    new Set(
+      records
+        .filter((r) => r.code === "NTF-011")
+        .map((r) => r.booking?.claims?.[0]?.id)
+        .filter((id): id is number => typeof id === "number"),
+    ),
+  );
+  if (claimIds.length === 0) return records;
+
+  const logs = await db.auditLog.findMany({
+    where: {
+      entity: "DamageClaim",
+      action: "claim.resolve",
+      entityId: { in: claimIds.map(String) },
+    },
+    orderBy: { id: "desc" },
+    select: { entityId: true, detail: true },
+  });
+
+  const reasonMap = new Map<number, string>();
+  for (const log of logs) {
+    const id = Number(log.entityId);
+    if (!Number.isSafeInteger(id) || reasonMap.has(id)) continue;
+    const detail = log.detail;
+    if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+      const reason = (detail as { reason?: unknown }).reason;
+      if (typeof reason === "string" && reason.trim()) {
+        reasonMap.set(id, reason.trim());
+      }
+    }
+  }
+
+  return records.map((r) => {
+    const claim = r.booking?.claims?.[0];
+    if (r.code !== "NTF-011" || !r.booking || !claim) return r;
+    const resolutionReason = reasonMap.get(claim.id) ?? null;
+    return {
+      ...r,
+      booking: {
+        ...r.booking,
+        claims: [{ ...claim, resolutionReason }],
+      },
+    };
+  });
+}
+
 export const notificationRepository = {
   async create(
     tx: DbClient,
@@ -90,7 +141,7 @@ export const notificationRepository = {
     options: ListNotificationsOptions,
     db: DbClient = prisma,
   ): Promise<NotificationRecord[]> {
-    return db.notification.findMany({
+    const records = await db.notification.findMany({
       where: {
         userId,
         ...(options.unreadOnly ? { readAt: null } : {}),
@@ -99,6 +150,7 @@ export const notificationRepository = {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: options.limit,
     });
+    return attachClaimResolutionReasons(records, db);
   },
 
   async countUnreadByUser(
@@ -114,25 +166,32 @@ export const notificationRepository = {
     id: number,
     db: DbClient = prisma,
   ): Promise<NotificationRecord | null> {
-    return db.notification.findUnique({
+    const record = await db.notification.findUnique({
       where: { id },
       include: notificationInclude,
     });
+    if (!record) return null;
+    const [enriched] = await attachClaimResolutionReasons([record], db);
+    return enriched ?? record;
   },
 
   async markAsRead(
     id: number,
     readAt: Date,
+    userId?: number,
     db: DbClient = prisma,
   ): Promise<NotificationRecord | null> {
     await db.notification.updateMany({
-      where: { id, readAt: null },
+      where: { id, readAt: null, ...(userId !== undefined ? { userId } : {}) },
       data: { readAt },
     });
-    return db.notification.findUnique({
+    const record = await db.notification.findUnique({
       where: { id },
       include: notificationInclude,
     });
+    if (!record) return null;
+    const [enriched] = await attachClaimResolutionReasons([record], db);
+    return enriched ?? record;
   },
 
   async markAllAsRead(
