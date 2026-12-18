@@ -137,7 +137,7 @@ npm run lint                  # ESLint — không cần DB
 npm run typecheck             # tsc --noEmit — không cần DB
 
 npx playwright install chromium   # cài browser một lần
-DATABASE_URL="******localhost:55433/gearloop_test" npm run test:e2e
+DATABASE_URL="postgres://gearloop:gearloop@localhost:55433/gearloop_test" npm run test:e2e
 ```
 
 `make test` chuẩn bị database rồi chạy Vitest. Khi chạy E2E thủ công, DB test

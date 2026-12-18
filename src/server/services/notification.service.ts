@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient, Role } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   formatNotification,
   isActiveNotificationCode,
@@ -11,13 +11,11 @@ import {
   notificationRepository,
   type CreateNotificationRecordInput,
 } from "../repositories/notification.repository";
+import { toRbacSession, type ServiceActor } from "../utils/actor";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
-export type NotificationActor = {
-  id: number;
-  role: Role;
-};
+export type NotificationActor = ServiceActor;
 
 export type ListNotificationsQuery = {
   limit?: number;
@@ -31,10 +29,6 @@ export type NotificationListResult = {
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
-
-function toRbacSession(actor: NotificationActor | null | undefined) {
-  return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
-}
 
 function normalizeLimit(rawLimit: number | undefined): number {
   if (rawLimit === undefined || !Number.isFinite(rawLimit)) {

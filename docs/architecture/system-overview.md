@@ -52,36 +52,37 @@ Cây thư mục vẽ trong [README.md](../../README.md#kiến-trúc) là **cấu
 (theo ADR-001 bảng ánh xạ template), không phải hiện trạng. Hai phần dưới đây
 tách bạch dựa trên cây `src/` thực tế.
 
-### 3.1 Đã có trong repo (kiểm tra 12/11/2026)
+### 3.1 Đã có trong repo (đối chiếu cấu trúc thực tế)
 
 | File thực tế | Vai trò |
 | --- | --- |
-| `src/app/api/health/route.ts`, `src/app/api/auth/[...nextauth]/route.ts` | Health check và Auth.js handlers |
-| `src/app/(auth)/login/page.tsx`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css` | Trang đăng nhập và giao diện Next.js App Router |
+| `src/app/api/health/route.ts`, `src/app/api/auth/[...nextauth]/route.ts`, `src/app/api/{items,bookings,claims,admin,notifications,uploads,cron}/` | Health check, Auth.js handlers và các API route nghiệp vụ |
+| `src/app/(auth)/login/page.tsx`, `src/app/(app)/page.tsx`, `src/app/(app)/admin/`, `src/app/layout.tsx`, `src/app/globals.css` | Trang đăng nhập, storefront, trang quản trị và layout Next.js App Router |
 | `src/features/auth/` | Auth.js Credentials, xác thực bcrypt và login/logout actions |
 | `src/lib/auth.ts` | Helper server đọc user và role từ session |
 | `src/server/api/withApi.ts` | Gói thành công `{ data }`, bắt `AppError` → `{ error, code }` |
 | `src/server/errors.ts` | Lớp `AppError`: mã lỗi + HTTP status lấy từ catalog |
-| `src/server/middleware/requireRole.ts` | Guard RBAC gọi tay ở đầu service/route |
+| `src/server/middleware/requireRole.ts`, `src/server/middleware/route-access.ts`, `src/middleware.ts` | Guard RBAC 2 lớp ở UI middleware và đầu service/route |
 | `src/server/db/client.ts` | Prisma client singleton |
-| `src/server/utils/validation.ts` | `parseInput` / `parseJsonInput` (zod → `AppError` 400) |
+| `src/server/utils/validation.ts`, `src/server/utils/claim-validation.ts` | Helper validation phía server (`parseInput` / `parseJsonInput` / `parseClaimResolution`, zod → `AppError` 400) |
 | `src/lib/api-response.ts` | Kiểu dùng chung `ApiResponse<T>` |
 | `src/lib/error-catalog.ts` | 24 mã ERR-USR + 3 mã ERR-SYS, chặn mã pending khi runtime |
-| `src/lib/validation/auth.ts`, `src/lib/validation/date-range.ts` | Schema zod dùng chung (login, khoảng ngày) |
+| `src/lib/validation/` | Schema Zod dùng chung (`auth.ts`, `date-range.ts`, `item.ts`, `item-search.ts`, `booking.ts`, `condition-report.ts`, `admin-item.ts`, `admin-user.ts`) |
+| `src/server/services/`, `src/server/repositories/` | Các domain service và repository truy vấn Prisma theo kiến trúc 3 tầng |
 | `src/db/seed.ts` | Seed demo idempotent (bỏ qua khi đã có dữ liệu nghiệp vụ) |
 
-Nền kèm theo: `prisma/schema.prisma` (nguồn sự thật 16 model) + 3 migration;
+Nền kèm theo: `prisma/schema.prisma` (nguồn sự thật **20 model**; mốc `v1.0.0` có **19 model**) + **9 migration** trong `prisma/migrations/` (mốc `v1.0.0` có **7 migration**);
 `tests/` (vitest), `e2e/` (playwright); `.github/workflows/ci.yml`.
 
-### 3.2 Kế hoạch — chưa tồn tại trong repo
+### 3.2 Trạng thái đối chiếu các tầng kiến trúc
 
-| Thành phần kế hoạch | Vị trí dự kiến | Trạng thái |
+| Thành phần kiến trúc | Vị trí thực tế | Trạng thái |
 | --- | --- | --- |
-| Tầng services | `src/server/services/` | Chưa có thư mục/file nào — nghiệp vụ booking/claim chưa triển khai |
-| Tầng repositories | `src/server/repositories/` | Chưa có thư mục/file nào; các query Auth hiện nằm trong feature, chưa có query domain nào ngoài seed |
+| Tầng services | `src/server/services/` | Đã triển khai các service miền (`item`, `booking`, `condition-report`, `deposit-ledger`, `deposit-history`, `claim-review`, `admin-user`, `admin-item`, `admin-audit`, `notification`, `upload`, ...) |
+| Tầng repositories | `src/server/repositories/` | Đã triển khai các repository Prisma tương ứng theo miền |
 | Guard UI (lớp 1 của RBAC) | `src/middleware.ts` | Đã có từ #279 cho `/admin/**`, `/disputes/**`, `/api/admin/**` (xem mục 5) |
-| Đọc và kiểm tra phiên đăng nhập | Auth.js `auth()` qua `src/lib/auth.ts` | Đã có; các guard domain còn triển khai theo từng endpoint |
-| Các endpoint domain | `src/app/api/items`, `bookings`, `claims`, … | Chưa có; trạng thái từng endpoint xem [api-contract.md](./api-contract.md) |
+| Đọc và kiểm tra phiên đăng nhập | Auth.js `auth()` qua `src/lib/auth.ts` | Đã có; kết hợp `requireRole()` và kiểm tra `isActive`/revocation |
+| Các endpoint domain | `src/app/api/items/`, `src/app/api/bookings/`, `src/app/api/claims/`, `src/app/api/admin/` | Đã triển khai theo sprint; chi tiết hợp đồng và phạm vi từng endpoint xem [api-contract.md](./api-contract.md) |
 
 Việc thiếu services/repositories là đúng thứ tự triển khai: khung hạ tầng
 (envelope, AppError, guard, validation, Prisma client) đã dựng xong trước,
@@ -128,12 +129,11 @@ nghiệp vụ: [api-contract.md](./api-contract.md).
 
 - **Prisma singleton** tại `src/server/db/client.ts`: dùng lại một instance qua
   `globalThis` khi dev để tránh mở nhiều connection pool khi hot-reload.
-- **PostgreSQL 16**, 16 model trong `prisma/schema.prisma` (nguồn sự thật).
-- **3 migration** (`booking_calendar_ledger_integrity`,
-  `harden_booking_history`, `restrict_historical_user_deletion`) bổ sung CHECK,
+- **PostgreSQL 16**, **20 model** trong `prisma/schema.prisma` (nguồn sự thật; mốc `v1.0.0` có **19 model**, sau đó bổ sung `ConditionPhotoUpload`).
+- **9 migration** trong `prisma/migrations/` (mốc `v1.0.0` có **7 migration**; bắt đầu từ `booking_calendar_ledger_integrity`, `harden_booking_history`, `restrict_historical_user_deletion` và bổ sung `revoke_auth_sessions`, `add_booking_cancelled_and_notifications`, `add_cancellation_vouchers_and_rent_refund_policy`, `protect_booking_voucher_snapshots`, `add_condition_photo_uploads`, `condition_report_append_only`) bổ sung CHECK,
   partial unique index và trigger mà `db push` không tạo: chống đặt chồng ở tầng
   DB, sổ cọc append-only, `returnedAt` do trigger ghi một lần, chặn xóa user có
-  lịch sử. Chi tiết ràng buộc: [database-design.md](./database-design.md),
+  lịch sử, bảo vệ snapshot voucher và biên bản tình trạng append-only. Chi tiết ràng buộc: [database-design.md](./database-design.md),
   sổ cọc: [ADR-004](./adrs/004-deposit-ledger.md).
 - Quy tắc duy trì schema: mỗi story chạm schema tạo đúng một migration; schema
   đổi thì [database-design.md](./database-design.md) đổi cùng PR; CI/Docker chỉ
@@ -146,7 +146,7 @@ Theo mục 3 của tài liệu CI/CD trước đợt tái cấu trúc (`cicd.md`
 
 | Môi trường | Nền tảng | Dữ liệu |
 | --- | --- | --- |
-| Local | Docker Compose (app cổng 4300, PostgreSQL cổng 55432) | PostgreSQL 16 container; migration + seed tự chạy lần đầu |
+| Local | Docker Compose (app cổng `4300`, PostgreSQL cổng `55433`) | PostgreSQL 16 container; luôn chạy migration (`prisma migrate deploy`) **trước** khi nạp dữ liệu mẫu (`npm run db:seed`) |
 | Preview | Vercel Preview cho mỗi PR | Neon DB branch/copy để reviewer kiểm thử, nếu đã cấu hình |
 | Production | Vercel + Neon PostgreSQL | Triển khai từ `main` sau merge |
 

@@ -25,6 +25,7 @@ Nguồn: [../user-stories/gearloop_user_stories.md](../user-stories/gearloop_use
 | ConditionReport | Biên bản tình trạng thiết bị tại mốc `PICKUP` (nhận) hoặc `RETURN` (trả): checklist OK/NOT_OK, ghi chú, ảnh có dấu thời gian; khóa chỉ-đọc sau xác nhận |
 | DamageClaim | Khiếu nại hư hỏng mở từ biên bản RETURN có `NOT_OK`, do Admin xét; specs gọi thực thể này là `Dispute` |
 | AuditLog | Nhật ký append-only mọi thao tác quản trị nhạy cảm (phân xử, khóa user, ẩn tin): ai, khi nào, lý do, trạng thái trước→sau; không sửa/xóa |
+| RentalVoucher | Phiếu giảm 10% tiền thuê cấp cho Renter khi Owner hủy booking `APPROVED` (E-R5, ADR-010); dùng một lần, hoàn khi đơn dùng phiếu bị từ chối/hủy trước `PICKED_UP`. Đề xuất US-016: Renter xem ví và tự chọn phiếu |
 | PolicySetting | Cấu hình chính sách key–value toàn sàn: `claim_window_hours`, `deposit_cap_percent`, `suspension_threshold` |
 
 Quy ước đặt tên: **Owner/Renter** là tên nghiệp vụ và schema sau đợt đổi tên
@@ -48,15 +49,15 @@ mỗi mục, không đồng bộ tùy tiện.
 
 ## 3. Bản đồ thực thể mức khái niệm
 
-16 models chia 4 nhóm (Nguồn:
+**20 models** (mốc `v1.0.0`: 19 models; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`) chia 4 nhóm (Nguồn:
 [../architecture/database-design.md](../architecture/database-design.md) §1):
 
 | Nhóm | Thực thể | Bản chất |
 | --- | --- | --- |
-| Con người | `User` | Ai đăng nhập, vai trò nào |
+| Con người | `User`, `RevokedAuthSession` | Ai đăng nhập, vai trò nào và các phiên đã thu hồi |
 | Danh mục (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting` | Cấu hình vận hành, Admin khai |
 | Tài sản | `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, giá theo ngày, % cọc, lịch ngày |
-| Giao dịch (đổi liên tục) | `Booking`, `ConditionReport`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog` | Lượt thuê và vòng đời của nó |
+| Giao dịch (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Lượt thuê, voucher, biên bản/ảnh chứng cứ, khiếu nại, sổ cọc, nhật ký và thông báo |
 
 Tóm tắt một câu: một **Owner** đăng một **Item** thuộc một **Category** kèm
 bảng giá (**RateTier**) và % cọc (**DepositPolicy**); lịch cho thuê là các dòng
@@ -131,6 +132,7 @@ E-R9). Quy tắc chi tiết: [./business-rules.md](./business-rules.md).
 | DEDUCT / RELEASE theo phân xử | — | — | Có | — |
 | Xem khiếu nại toàn sàn, phân xử | — | — | Có | — |
 | Khóa / mở khóa tài khoản | — | — | Có | chặn đăng nhập tài khoản `LOCKED` |
+| Xem ví voucher, chọn phiếu khi đặt (đề xuất US-016) | — | Có (chỉ phiếu của mình) | — | — |
 | Đọc toàn bộ audit log | — | — | Có | ghi vết tự động |
 
 Nguyên tắc ADR-007: Owner chỉ đụng item/booking của **mình**; Renter chỉ

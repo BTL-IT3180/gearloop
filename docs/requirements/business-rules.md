@@ -168,6 +168,16 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-013-05 | Khóa tài khoản phát NTF-012 cho người bị khóa; ẩn tin phát NTF-013 cho Owner; mở khóa/bỏ ẩn không có sự kiện riêng | Đã chốt | specs §5 US-013 (dòng 1374) |
 | BR-013-06 | Chỉ ADMIN được khóa/mở khóa tài khoản và ẩn/bỏ ẩn tin; vai khác thao tác bị từ chối với ERR-USR-008 | Đã chốt | specs §5 US-013 (dòng 1375) |
 
+### US-016 — Ví voucher và quyền chọn dùng phiếu (5) — `[ĐỀ XUẤT — CHỜ DUYỆT #314]`
+
+| Mã | Tóm tắt | Trạng thái | Nguồn |
+| --- | --- | --- | --- |
+| BR-016-01 | Ví chỉ hiện phiếu của Renter đang đăng nhập; trạng thái suy ra `AVAILABLE`/`IN_USE`/`USED`, không có `EXPIRED` | Đề xuất | specs §5 US-016 |
+| BR-016-02 | Mỗi yêu cầu thuê dùng tối đa một phiếu do Renter chọn; không chọn thì không áp dụng (thay tự áp dụng của ADR-010) | Đề xuất | specs §5 US-016 |
+| BR-016-03 | Giữ ADR-010: giảm `floor(tiền thuê × 10%)`, không giảm cọc, giảm 0 đ không tiêu thụ, dùng một lần, không hết hạn, hoàn đúng một lần khi bị từ chối/hủy trước `PICKED_UP` | Đề xuất | specs §5 US-016; ADR-010 |
+| BR-016-04 | Máy chủ kiểm tra chủ sở hữu và trạng thái phiếu trong transaction tạo đơn; sai → `ERR-USR-025` và không ghi gì | Đề xuất | specs §5 US-016; [hợp đồng](../planning/e4-f10-t1-voucher-wallet-contract.md) §5 |
+| BR-016-05 | Không chuyển nhượng, không quy đổi tiền mặt (Q6); Owner/Admin không xem, không sửa ví | Đề xuất | specs §5 US-016 |
+
 ## 3. Quy tắc nghiệp vụ sống còn
 
 Tám quy tắc deterministic, không AI, ở tầng sản phẩm (Nguồn: `prod.md` cũ §2,
@@ -227,6 +237,7 @@ Phụ lục D. Theo dõi trạng thái chốt tại
 | Q12 | Thời hạn sống của phiên đăng nhập — **đã chốt 13/11/2026: 8 giờ** ([ADR-008](../architecture/adrs/008-session-thoi-luong.md)); còn mở: cách xử lý khi tài khoản bị khóa trong phiên đang mở |
 | Q13 | US-012 (phân xử) Should → Must? |
 | Q14 | Chat/thương lượng giá có làm trong 6 tuần (đề xuất giữ Won't)? |
+| Q15 | US-016: đổi tự áp dụng voucher (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng? (chờ duyệt ở #314) |
 
 ## 6. Liên kết liên quan
 

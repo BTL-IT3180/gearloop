@@ -94,8 +94,11 @@ Từ kế hoạch §7.2 (Q1–Q12 lấy từ Phụ lục D của specs; Q13–Q1
 | Q12 | Thời lượng phiên đăng nhập | E1-F1-T1, E1-F1-T4 | 04/11 | Cấu hình timeout (đề xuất 8h); khóa user → huỷ hiệu lực phiên — **đã chốt 13/11/2026: phiên 8 giờ (ADR-008); chốt 30/11/2026: tài khoản bị khóa trả `ERR-USR-011` khi đăng nhập đúng mật khẩu (PR #213) và mất hiệu lực phiên do Auth.js kiểm tra lại `isActive` từ DB; thu hồi JWT khi đăng xuất theo PR #212** |
 | Q13 | US-012 Should → Must? | — (ưu tiên E3-F3) | 01/11 | Đề xuất nâng Must (đường găng) — **đã chốt 30/11/2026: giữ ưu tiên đường găng cho demo phân xử (`ERR-USR-019` khi award vượt cọc)** |
 | Q14 | Chat/thương lượng giá có làm không? | — | 01/11 | Giữ Won't cho 6 tuần — **đã chốt 30/11/2026: giữ Won't cho 6 tuần** |
+| Q15 | US-016: Renter chọn 0 hoặc 1 voucher thay cho tự áp dụng (ADR-010); giữ không hết hạn | E4-F10-T2, E4-F10-T3 (#315, #316) | 19/12 | Giữ tự áp dụng như ADR-010 — **đề xuất ở #314, chờ duyệt** ([hợp đồng](./e4-f10-t1-voucher-wallet-contract.md)) |
 
 Các quyết định này cũng được trỏ tới từ registry ở `docs/requirements/business-rules.md` (mục tham số chính sách + con trỏ quyết định mở).
+
+**Liên kết E4-F10 (US-016, đề xuất):** feature #266 · Contract #314 → API #315 → giao diện #316. Chỉ chuyển #315 sang In progress khi PR Contract của #314 được duyệt đủ các dòng ở §10 của [hợp đồng](./e4-f10-t1-voucher-wallet-contract.md).
 
 ## 6. Bằng chứng triển khai trong repo
 
@@ -103,7 +106,7 @@ Chỉ liệt kê bằng chứng **quan sát được** (git log rút gọn, tệ
 
 | Hạng mục | Commit (git log) | Ghi chú (quan sát được) |
 | --- | --- | --- |
-| Schema + migrations | `ec69e7a` (scaffold Next.js + TS app, CI, Docker) · `0eda0ca` (16-model Prisma schema + seed + smoke tests, GL-104/107/109) · `470696f` (#185 enforce booking and deposit integrity, E0-F1-T3) · `6350a14` (#196 owner/renter naming) | `prisma/migrations/` hiện có 3 migration: `20261101000000_booking_calendar_ledger_integrity`, `20261101010000_harden_booking_history`, `20261101020000_restrict_historical_user_deletion` |
+| Schema + migrations | `ec69e7a` (scaffold Next.js + TS app, CI, Docker) · `0eda0ca` (schema nền 16-model + seed + smoke tests, GL-104/107/109) · `470696f` (#185 enforce booking and deposit integrity, E0-F1-T3) · `6350a14` (#196 owner/renter naming) | `prisma/schema.prisma` hiện có **20 models** (mốc `v1.0.0`: **19 models**); `prisma/migrations/` hiện có **9 migration** (mốc `v1.0.0`: **7 migration**; gồm 3 migration nền `20261101...` và 6 migration bổ sung tới `20261218000000_condition_report_append_only`) |
 | Script seed | `0eda0ca` · `04f3aa3` (#184 reproducible local development setup) | `package.json` có `db:seed` → `tsx src/db/seed.ts`; tệp `src/db/seed.ts` tồn tại |
 | CI | `ec69e7a` · `07e90bc` (#186 permissions/concurrency/timeout cho workflow verify) | `.github/workflows/ci.yml`: 3 job `unit` (PostgreSQL 16, migrate deploy + seed + test), `e2e` (Playwright Chromium), `verify` (gate khi cả hai pass) |
 | Error catalog / validation / envelope | `ae599d0` (#193 standardize error catalog, validation and API responses, #64) | `src/lib/error-catalog.ts`, `src/lib/validation/`, `src/server/errors.ts`, `src/server/api/withApi.ts`, `src/server/middleware/requireRole.ts` |

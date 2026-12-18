@@ -18,6 +18,7 @@ import {
 } from "../repositories/admin-user.repository";
 import { bookingRepository } from "../repositories/booking.repository";
 import { rowLockRepository } from "../repositories/row-lock.repository";
+import { toRbacSession, type ServiceActor } from "../utils/actor";
 import { getClaimWindowHours } from "../utils/claim-window";
 import { runTransactionWithRetry } from "../utils/transaction";
 import {
@@ -29,10 +30,7 @@ import {
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
-export type AdminActor = {
-  id: number;
-  role: Role;
-};
+export type AdminActor = ServiceActor;
 
 export type AdminActiveBookingSummary = {
   id: number;
@@ -67,10 +65,6 @@ export type AdminUserView = {
 type AuditRecord = Awaited<
   ReturnType<typeof adminUserRepository.listLatestUserModerationAudits>
 >[number];
-
-function toRbacSession(actor: AdminActor | null | undefined) {
-  return actor ? { user: { id: String(actor.id), role: actor.role } } : null;
-}
 
 function extractAuditReason(detail: Prisma.JsonValue | null): string | null {
   if (!detail || typeof detail !== "object" || Array.isArray(detail)) {

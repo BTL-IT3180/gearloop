@@ -24,7 +24,8 @@ Sizing: S ≈ 2–3h · M ≈ 1 ngày · L ≈ 2 ngày (đã gồm review).
 - [ ] Deactivate → chặn đăng nhập
 - [ ] Mọi thao tác ghi `audit_logs`
 
-### GL-104 · Prisma schema v1 — 16 models (B · L · DB OWNER)
+### GL-104 · Prisma schema nền tảng (B · L · DB OWNER)
+- Ghi chú đối chiếu hiện trạng: schema nền S1 khởi đầu 16 models; `prisma/schema.prisma` hiện tại có **20 models** (mốc `v1.0.0`: **19 models**) và **9 migrations** (mốc `v1.0.0`: **7 migrations**).
 - [ ] Full schema commit; ERD (`docs/architecture/database-design.md`) khớp 1:1
 - [ ] Migration đầu tiên tạo bằng `migrate dev` với tên rõ ràng
 - [ ] CI chuyển từ `db push` sang `migrate deploy`

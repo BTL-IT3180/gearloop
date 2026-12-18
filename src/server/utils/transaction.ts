@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { AppError } from "../errors";
 
 export const DEFAULT_CONCURRENCY_MAX_RETRIES = 2;
@@ -90,4 +90,66 @@ export async function runTransactionWithRetry<T>(
       await sleep(baseDelayMs * (attempt + 1) + jitterMs);
     }
   }
+}
+
+/**
+ * Nhận diện lỗi xung đột tương tranh hoặc trùng khóa duy nhất (Prisma P2002),
+ * dùng cho các luồng ghi một lần như bàn giao (pickup/return condition report).
+ */
+export function isUniqueOrConcurrencyConflict(error: unknown): boolean {
+  if (isConcurrencyConflict(error)) {
+    return true;
+  }
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  );
+}
+
+/**
+ * Quy ước chạy transaction ở mức cô lập Serializable kèm retry tương tranh.
+ */
+export function runSerializableTransaction<T>(
+  db: PrismaClient,
+  work: (tx: Prisma.TransactionClient) => Promise<T>,
+  options: Omit<TransactionRetryOptions, "isolationLevel"> = {},
+): Promise<T> {
+  return runTransactionWithRetry(db, work, {
+    ...options,
+    isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+  });
+}
+
+/**
+ * Quy ước chạy transaction quyết định trạng thái booking (approve / cancel):
+ * - Chỉ retry xung đột tương tranh xảy ra TRƯỚC khi đọc snapshot quyết định
+ *   (ví dụ khóa kiểm duyệt hoặc P2028 chờ lock).
+ * - Nếu xung đột xảy ra sau khi đã đọc snapshot (hai thao tác quyết định cùng đua
+ *   trên 1 booking, AC-007-06) → dừng retry và trả 409 ERR-SYS-002.
+ */
+export function runBookingDecisionTransaction<T>(
+  db: PrismaClient,
+  work: (
+    tx: Prisma.TransactionClient,
+    markDecisionSnapshotRead: () => void,
+  ) => Promise<T>,
+  options: Omit<
+    TransactionRetryOptions,
+    "isolationLevel" | "shouldRetry"
+  > = {},
+): Promise<T> {
+  let decisionSnapshotRead = false;
+  return runSerializableTransaction(
+    db,
+    async (tx) => {
+      decisionSnapshotRead = false;
+      return work(tx, () => {
+        decisionSnapshotRead = true;
+      });
+    },
+    {
+      ...options,
+      shouldRetry: () => !decisionSnapshotRead,
+    },
+  );
 }
