@@ -24,3 +24,13 @@ test-results/
 
 # local condition report uploads
 .uploads/
+
+# build & generated artifacts
+dist/
+target/
+*.class
+
+# local database backups — giữ nguyên SQL migration trong prisma/migrations/
+gearloop-backup.sql
+*.sql
+!prisma/migrations/**/*.sql

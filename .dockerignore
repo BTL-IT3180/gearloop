@@ -1,5 +1,10 @@
 node_modules
 .next
+out
+dist
+target
+*.class
+*.tsbuildinfo
 .git
 .env
 .env.*
@@ -11,6 +16,9 @@ e2e
 playwright-report
 test-results
 .uploads
+gearloop-backup.sql
+*.sql
+!prisma/migrations/**/*.sql
 scripts/prepare-test-db.ts
 vitest.config.ts
 playwright.config.ts
