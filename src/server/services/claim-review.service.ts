@@ -24,30 +24,90 @@ export function requireClaimAdmin(actor: ServiceActor | null | undefined) {
   return actor.id;
 }
 
+function extractDetailString(
+  detail: Prisma.JsonValue | null | undefined,
+  key: string,
+): string | null {
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) {
+    return null;
+  }
+  const value = (detail as Record<string, unknown>)[key];
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+async function assertActiveAdmin(
+  actor: ServiceActor | null | undefined,
+  db: Prisma.TransactionClient | PrismaClient,
+): Promise<number> {
+  const actorId = requireClaimAdmin(actor);
+  const actorRecord = await bookingRepository.findUserById(actorId, db);
+  if (!actorRecord) throw new AppError("ERR-SYS-003");
+  if (!actorRecord.isActive) throw new AppError("ERR-USR-011");
+  if (actorRecord.role !== "ADMIN") throw new AppError("ERR-USR-008");
+  return actorRecord.id;
+}
+
 export function listPendingClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
   requireClaimAdmin(actor);
   return claimRepository.listPending(tx);
 }
 
-export async function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
-  const actorId = requireClaimAdmin(actor);
+export async function listResolvedClaims(actor: ServiceActor | null, tx?: Prisma.TransactionClient) {
   const db = tx ?? prisma;
-  const actorRecord = await bookingRepository.findUserById(actorId, db);
-  if (!actorRecord) throw new AppError("ERR-SYS-003");
-  if (!actorRecord.isActive) throw new AppError("ERR-USR-011");
-  if (actorRecord.role !== "ADMIN") throw new AppError("ERR-USR-008");
+  await assertActiveAdmin(actor, db);
+  const claims = await claimRepository.listResolved(tx);
+  const audits = await claimRepository.findResolutionAudits(
+    claims.map(({ id }) => id),
+    tx,
+  );
+  const reasonByClaimId = new Map<string, string>();
+  for (const audit of audits) {
+    if (!audit.entityId || reasonByClaimId.has(audit.entityId)) continue;
+    const reason = extractDetailString(audit.detail, "reason");
+    if (reason) reasonByClaimId.set(audit.entityId, reason);
+  }
+  return claims.map((claim) => {
+    const ledgerReason = claim.booking.ledgerEntries.find(
+      (entry) => entry.eventKey === `claim:${claim.id}:resolve` && entry.reason.trim().length > 0,
+    )?.reason.trim() ?? null;
+    return {
+      id: claim.id,
+      status: claim.status,
+      reason: claim.reason,
+      resolutionReason: reasonByClaimId.get(String(claim.id)) ?? ledgerReason,
+      amountRequestedVnd: claim.amountRequestedVnd,
+      amountAwardedVnd: claim.amountAwardedVnd,
+      resolvedAt: claim.resolvedAt,
+      booking: {
+        id: claim.booking.id,
+        depositVnd: claim.booking.depositVnd,
+        item: claim.booking.item,
+      },
+    };
+  });
+}
+
+export async function getClaimDetail(actor: ServiceActor | null, rawId: string, tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma;
+  await assertActiveAdmin(actor, db);
   const id = claimIdSchema.safeParse(rawId);
   if (!id.success) return null;
   const claim = await claimRepository.findDetail(id.data, tx);
   if (!claim) return null;
-  const [logs, opening] = await Promise.all([
+  const [logs, opening, resolution] = await Promise.all([
     conditionReportRepository.findHandoverAuditLogs(tx, claim.booking.id),
     claimRepository.findOpeningAudit(claim.id, tx),
+    claimRepository.findResolutionAudit(claim.id, tx),
   ]);
-  const detail = opening?.detail;
-  const reportedEntryLabel = detail && typeof detail === "object" && !Array.isArray(detail)
-    && typeof detail.label === "string" ? detail.label : null;
-  return { ...claim, capturedAtByPhase: extractCapturedAtByPhase(logs), reportedEntryLabel };
+  const reportedEntryLabel = extractDetailString(opening?.detail, "label");
+  const ledgerResolutionReason = claim.booking.ledgerEntries[0]?.reason.trim() || null;
+  const resolutionReason = extractDetailString(resolution?.detail, "reason") ?? ledgerResolutionReason;
+  return {
+    ...claim,
+    capturedAtByPhase: extractCapturedAtByPhase(logs),
+    reportedEntryLabel,
+    resolutionReason,
+  };
 }
 
 export async function startClaimReview(
@@ -227,21 +287,34 @@ export async function resolveClaim(
   tx?: Prisma.TransactionClient,
   dbClient: PrismaClient = prisma,
 ) {
-  const actorId = requireClaimAdmin(actor);
+  requireClaimAdmin(actor);
   const id = parseInput(claimIdSchema, rawId, "ERR-USR-005", ["Mã khiếu nại"]);
   const { amountAwardedVnd, deductPercent, reason } = parseValidatedInput(claimDecisionSchema, input, {
     defaultCode: "ERR-USR-019",
     codeByPath: { reason: "ERR-USR-023" },
   });
+  const trimmedReason = reason.trim();
+  if (trimmedReason.length < 10) {
+    throw new AppError("ERR-USR-023");
+  }
+  if (!Number.isInteger(amountAwardedVnd) || amountAwardedVnd < 0) {
+    throw new AppError("ERR-USR-019");
+  }
 
   async function settle(db: Prisma.TransactionClient) {
+    // Luôn kiểm tra tài khoản còn hoạt động và vai trò ADMIN thật từ DB, không tin phiên/client.
+    const actorId = await assertActiveAdmin(actor, db);
+
     const scope = await rowLockRepository.findClaimLockScope(db, id);
     if (!scope) throw new AppError("ERR-USR-018");
     const { bookingId } = scope;
-    // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking -> Rank 4 DamageClaim
+    // Khóa theo thứ tự chuẩn: Rank 1 User -> Rank 2 Item -> Rank 3 Booking (khóa sổ cọc) -> Rank 4 DamageClaim
     const { booking } = await rowLockRepository.lockBookingHierarchy(db, scope, "NO_KEY_UPDATE");
-    await rowLockRepository.lockClaimsByIds(db, [id], "NO_KEY_UPDATE");
+    const [lockedClaim] = await rowLockRepository.lockClaimsByIds(db, [id], "NO_KEY_UPDATE");
     if (!booking || (booking.status !== "RETURNED" && booking.status !== "DISPUTED")) {
+      throw new AppError("ERR-USR-018");
+    }
+    if (!lockedClaim || (lockedClaim.status !== "OPEN" && lockedClaim.status !== "UNDER_REVIEW")) {
       throw new AppError("ERR-USR-018");
     }
     const claim = await claimRepository.findSettlementTarget(db, id);
@@ -251,8 +324,12 @@ export async function resolveClaim(
 
     const { heldVnd, balanceVnd } = summarizeDeposit(await listLedgerAmounts(db, bookingId));
     if (heldVnd !== booking.depositVnd || balanceVnd !== heldVnd) throw new AppError("ERR-USR-018");
-    if (amountAwardedVnd > heldVnd || (deductPercent !== undefined
-      && amountAwardedVnd !== calculateDeductionVnd(heldVnd, deductPercent))) {
+    if (
+      !Number.isInteger(amountAwardedVnd) ||
+      amountAwardedVnd < 0 ||
+      amountAwardedVnd > heldVnd ||
+      (deductPercent !== undefined && amountAwardedVnd !== calculateDeductionVnd(heldVnd, deductPercent))
+    ) {
       throw new AppError("ERR-USR-019");
     }
 
@@ -263,7 +340,7 @@ export async function resolveClaim(
     if (claimUpdate.count !== 1) throw new AppError("ERR-USR-018");
 
     const amountReleasedVnd = heldVnd - amountAwardedVnd;
-    const entry = { bookingId, eventKey: `claim:${id}:resolve`, reason, createdById: actorId };
+    const entry = { bookingId, eventKey: `claim:${id}:resolve`, reason: trimmedReason, createdById: actorId };
     if (amountAwardedVnd > 0) {
       await appendDepositEntry(db, { ...entry, type: "DEDUCT", amountVnd: amountAwardedVnd });
     }
@@ -276,12 +353,20 @@ export async function resolveClaim(
     });
     if (transitioned !== 1) throw new AppError("ERR-SYS-002");
     await bookingRepository.createAuditLog(db, {
-      actorId, action: "claim.resolve", entity: "DamageClaim", entityId: String(id),
+      actorId,
+      action: "claim.resolve",
+      entity: "DamageClaim",
+      entityId: String(id),
       detail: {
-        bookingId, fromStatus: claim.status, toStatus: "RESOLVED", reason,
+        bookingId,
+        fromStatus: claim.status,
+        toStatus: "RESOLVED",
+        reason: trimmedReason,
         outcome: amountAwardedVnd > 0 ? "RESOLVED_DEDUCT" : "RESOLVED_RELEASE",
-        deductPercent: deductPercent ?? (heldVnd > 0 ? amountAwardedVnd / heldVnd * 100 : 0),
-        amountAwardedVnd, amountReleasedVnd, resolvedAt: resolvedAt.toISOString(),
+        ...(deductPercent !== undefined ? { deductPercent } : {}),
+        amountAwardedVnd,
+        amountReleasedVnd,
+        resolvedAt: resolvedAt.toISOString(),
       },
     });
     await emitNotifications(db, [item.ownerId, renterId].map((userId) => ({

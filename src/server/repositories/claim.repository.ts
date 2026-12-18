@@ -21,6 +21,33 @@ export const claimRepository = {
     });
   },
 
+  listResolved(db: Prisma.TransactionClient = prisma) {
+    return db.damageClaim.findMany({
+      where: { status: "RESOLVED" },
+      orderBy: [{ resolvedAt: "desc" }, { id: "desc" }],
+      select: {
+        ...claimSummary,
+        amountRequestedVnd: true,
+        amountAwardedVnd: true,
+        resolvedAt: true,
+        booking: {
+          select: {
+            ...claimSummary.booking.select,
+            depositVnd: true,
+            ledgerEntries: {
+              where: {
+                eventKey: { startsWith: "claim:" },
+                type: { in: ["DEDUCT", "RELEASE"] },
+              },
+              orderBy: { id: "desc" },
+              select: { eventKey: true, reason: true },
+            },
+          },
+        },
+      },
+    });
+  },
+
   findDetail(id: number, db: Prisma.TransactionClient = prisma) {
     return db.damageClaim.findUnique({
       where: { id },
@@ -28,10 +55,20 @@ export const claimRepository = {
         ...claimSummary,
         amountRequestedVnd: true,
         amountAwardedVnd: true,
+        resolvedAt: true,
         booking: {
           select: {
             ...claimSummary.booking.select,
             depositVnd: true,
+            ledgerEntries: {
+              where: {
+                eventKey: `claim:${id}:resolve`,
+                type: { in: ["DEDUCT", "RELEASE"] },
+              },
+              orderBy: { id: "desc" },
+              take: 1,
+              select: { reason: true },
+            },
             conditionReports: {
               orderBy: { phase: "asc" },
               select: {
@@ -54,6 +91,27 @@ export const claimRepository = {
     return db.auditLog.findFirst({
       where: { entity: "DamageClaim", entityId: String(id), action: "claim.open" },
       select: { detail: true },
+    });
+  },
+
+  findResolutionAudit(id: number, db: Prisma.TransactionClient = prisma) {
+    return db.auditLog.findFirst({
+      where: { entity: "DamageClaim", entityId: String(id), action: "claim.resolve" },
+      orderBy: { id: "desc" },
+      select: { detail: true },
+    });
+  },
+
+  findResolutionAudits(ids: readonly number[], db: Prisma.TransactionClient = prisma) {
+    if (ids.length === 0) return Promise.resolve([]);
+    return db.auditLog.findMany({
+      where: {
+        entity: "DamageClaim",
+        action: "claim.resolve",
+        entityId: { in: ids.map(String) },
+      },
+      orderBy: { id: "desc" },
+      select: { entityId: true, detail: true },
     });
   },
 

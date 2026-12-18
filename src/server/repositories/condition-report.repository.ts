@@ -48,12 +48,21 @@ export const bookingHandoverSelect = {
     select: {
       type: true,
       amountVnd: true,
+      eventKey: true,
+      reason: true,
     },
   },
   claims: {
     take: 1,
     orderBy: [{ resolvedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
-    select: { id: true, status: true, reason: true, amountRequestedVnd: true, amountAwardedVnd: true },
+    select: {
+      id: true,
+      status: true,
+      reason: true,
+      amountRequestedVnd: true,
+      amountAwardedVnd: true,
+      resolvedAt: true,
+    },
   },
   conditionReports: {
     orderBy: { createdAt: "asc" as const },
