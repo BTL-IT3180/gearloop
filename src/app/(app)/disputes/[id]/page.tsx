@@ -8,6 +8,7 @@ import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
 import { formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
 import { getClaimDetail } from "@/server/services/claim-review.service";
+import { isValidConditionPhotoUrl } from "@/lib/validation/condition-report";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +18,9 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
 });
 
-function photoSource(value: string | null) {
-  if (value && (/^\/(?![\\/])[^\\]*$/.test(value)
-    || (/^https?:\/\//i.test(value) && URL.canParse(value)))) return value;
-  return null;
+/** Chỉ hiển thị ảnh do hệ thống lưu (#281); URL ngoài của biên bản cũ không được tải vào trình duyệt. */
+function photoSource(value: string | null): string | null {
+  return value && isValidConditionPhotoUrl(value) ? value : null;
 }
 
 function ReportCard({ title, report, capturedAt }: { title: string; report?: Report; capturedAt?: string | null }) {
@@ -50,6 +50,11 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
                   </Badge>
                 </div>
                 {entry.note && <p className="whitespace-pre-wrap break-words">{entry.note}</p>}
+                {entry.photoUrl && !src && (
+                  <p className="break-all text-xs text-slate-500">
+                    Ảnh liên kết ngoài (biên bản cũ, không do hệ thống lưu): {entry.photoUrl}
+                  </p>
+                )}
                 {src && (
                   <Image src={src} alt={`Ảnh ${entry.labelSnapshot}`} width={480} height={320}
                     className="h-auto max-h-72 w-full rounded-lg object-contain" referrerPolicy="no-referrer" />

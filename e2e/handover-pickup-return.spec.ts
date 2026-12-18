@@ -121,9 +121,8 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     if (uploadJson.data?.filename) {
       uploadedFilenames.push(uploadJson.data.filename);
     }
-    await expect(firstFieldset.getByLabel("Hoặc URL ảnh minh chứng")).toHaveValue(
-      uploadJson.data!.url,
-    );
+    expect(uploadJson.data?.url).toMatch(/^\/api\/uploads\/condition-photos\//);
+    await expect(firstFieldset.getByText("Tệp đã tải lên (pickup-proof.png)")).toBeVisible();
 
     await pickupSubmit.click();
     await expect(
@@ -207,20 +206,16 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
   } finally {
     if (bookingId !== undefined) {
       await prisma.notification.deleteMany({ where: { bookingId } });
-      const reports = await prisma.conditionReport.findMany({
-        where: { bookingId },
-        select: { id: true },
-      });
-      const reportIds = reports.map((r) => r.id);
-      if (reportIds.length > 0) {
-        await prisma.conditionReportEntry.deleteMany({
-          where: { reportId: { in: reportIds } },
-        });
-        await prisma.conditionReport.deleteMany({
-          where: { id: { in: reportIds } },
-        });
+      // #283: biên bản tình trạng và ảnh đã gắn là append-only (trigger PostgreSQL chặn DELETE),
+      // nên chỉ dọn ảnh chờ chưa gắn. Lượt thuê đã có biên bản được đóng lại để dữ liệu còn lại
+      // không kích hoạt tự hoàn cọc hay khiếu nại ở các lần chạy sau.
+      await prisma.conditionPhotoUpload.deleteMany({ where: { bookingId, attachedReportId: null } });
+      const reportCount = await prisma.conditionReport.count({ where: { bookingId } });
+      if (reportCount === 0) {
+        await prisma.booking.deleteMany({ where: { id: bookingId } });
+      } else {
+        await prisma.booking.update({ where: { id: bookingId }, data: { status: "CLOSED" } });
       }
-      await prisma.booking.deleteMany({ where: { id: bookingId } });
     }
     for (const filename of uploadedFilenames) {
       try {
