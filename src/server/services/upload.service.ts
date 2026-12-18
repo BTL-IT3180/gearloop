@@ -315,3 +315,113 @@ export async function readConditionPhoto(
     throw error;
   }
 }
+
+export type CleanupConditionPhotosResult = {
+  scannedCount: number;
+  deletedCount: number;
+  skippedCount: number;
+  deletedFilenames: string[];
+  /** Ảnh đã xóa bản ghi nhưng không xóa được tệp (tệp mồ côi cần xử lý tay). */
+  failed: CleanupConditionPhotoFailure[];
+};
+
+export type CleanupConditionPhotoFailure = {
+  id: number;
+  filename: string;
+  code: string;
+};
+
+const DEFAULT_CLEANUP_BATCH_SIZE = 100;
+
+/**
+ * E4-F3-T2 (#282): Dọn các ảnh bàn giao đang chờ đã quá hạn mà chưa gắn vào biên bản.
+ * Kiểm tra lại điều kiện `attachedReportId IS NULL AND expiresAt <= now` trong transaction
+ * trước khi xóa bản ghi và tệp vật lý, tránh race condition với luồng gắn ảnh đồng thời.
+ */
+export async function cleanupExpiredConditionPhotoUploads(options?: {
+  db?: PrismaClient;
+  now?: Date;
+  uploadDir?: string;
+  batchSize?: number;
+}): Promise<CleanupConditionPhotosResult> {
+  const db = options?.db ?? prisma;
+  const now = options?.now ?? new Date();
+  const batchSize = options?.batchSize ?? DEFAULT_CLEANUP_BATCH_SIZE;
+  const uploadDir = resolveConditionPhotoUploadDir(options?.uploadDir);
+  const rootWithSep = uploadDir.endsWith(path.sep)
+    ? uploadDir
+    : `${uploadDir}${path.sep}`;
+
+  const candidates = await uploadRepository.findExpiredPendingUploads(db, {
+    now,
+    limit: batchSize,
+  });
+
+  let deletedCount = 0;
+  let skippedCount = 0;
+  const deletedFilenames: string[] = [];
+  const failed: CleanupConditionPhotoFailure[] = [];
+
+  for (const candidate of candidates) {
+    const deleted = await db.$transaction(async (tx) =>
+      uploadRepository.deleteExpiredPendingUploadInTx(tx, {
+        id: candidate.id,
+        now,
+      }),
+    );
+
+    if (deleted !== 1) {
+      skippedCount += 1;
+      continue;
+    }
+
+    // Bản ghi DB đã xóa (commit) nên không rollback được: lỗi xóa tệp chỉ ghi nhận và log theo
+    // từng ảnh để truy vết tệp mồ côi, rồi tiếp tục dọn các ảnh còn lại trong lô.
+    const unlinkError = await removeUploadFile(uploadDir, rootWithSep, candidate.filename);
+    if (unlinkError) {
+      failed.push({ id: candidate.id, filename: candidate.filename, code: unlinkError });
+      console.error(
+        JSON.stringify({
+          action: "uploads.cleanup.unlink_failed",
+          uploadId: candidate.id,
+          filename: candidate.filename,
+          code: unlinkError,
+        }),
+      );
+      continue;
+    }
+
+    deletedCount += 1;
+    deletedFilenames.push(candidate.filename);
+  }
+
+  return {
+    scannedCount: candidates.length,
+    deletedCount,
+    skippedCount,
+    deletedFilenames,
+    failed,
+  };
+}
+
+/** Xóa tệp ảnh; trả về mã lỗi nếu thất bại, `null` nếu đã xóa hoặc tệp vốn không còn (ENOENT). */
+async function removeUploadFile(
+  uploadDir: string,
+  rootWithSep: string,
+  filename: string,
+): Promise<string | null> {
+  const targetPath = path.resolve(uploadDir, filename);
+  if (!targetPath.startsWith(rootWithSep)) {
+    return "OUTSIDE_UPLOAD_DIR";
+  }
+  try {
+    await fs.unlink(targetPath);
+    return null;
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error && typeof error.code === "string"
+        ? error.code
+        : "UNKNOWN";
+    return code === "ENOENT" ? null : code;
+  }
+}

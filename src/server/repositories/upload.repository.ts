@@ -149,4 +149,37 @@ export const uploadRepository = {
 
     return result.count;
   },
+
+  findExpiredPendingUploads(
+    db: UploadDbClient = prisma,
+    params: { now: Date; limit: number },
+  ) {
+    return db.conditionPhotoUpload.findMany({
+      where: {
+        attachedReportId: null,
+        expiresAt: { lte: params.now },
+      },
+      orderBy: { expiresAt: "asc" },
+      take: params.limit,
+      select: {
+        id: true,
+        filename: true,
+      },
+    });
+  },
+
+  async deleteExpiredPendingUploadInTx(
+    tx: Prisma.TransactionClient,
+    params: { id: number; now: Date },
+  ): Promise<number> {
+    const result = await tx.conditionPhotoUpload.deleteMany({
+      where: {
+        id: params.id,
+        attachedReportId: null,
+        expiresAt: { lte: params.now },
+      },
+    });
+
+    return result.count;
+  },
 };
