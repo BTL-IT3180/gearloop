@@ -191,22 +191,6 @@ export default async function BookingHandoverPage({
             </div>
           </div>
 
-          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-4 py-3 text-xs leading-5">
-            <span className="font-semibold text-[var(--color-navy)]">
-              Điểm nhận / trả đồ đã chốt (bản sao lúc đặt thuê):
-            </span>{" "}
-            {booking.pickupPoint ? (
-              <span className="text-[var(--color-text-main)]">
-                <strong>{booking.pickupPoint.name}</strong> —{" "}
-                {booking.pickupPoint.address} ({booking.pickupPoint.area})
-              </span>
-            ) : (
-              <span className="text-[var(--color-text-muted)]">
-                Lượt thuê chưa gắn điểm nhận cố định.
-              </span>
-            )}
-          </div>
-
           {handoverOtc.pickup.counterpartyCode && (
             <div
               role="region"

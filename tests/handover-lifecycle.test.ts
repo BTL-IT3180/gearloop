@@ -77,7 +77,7 @@ async function seedFreeDays(targetItemId: number, dates: readonly string[]) {
 async function createApprovedBooking(startDate: string, endDate: string) {
   const created = await createBookingRequest(
     { id: renterId, role: "RENTER" },
-    { itemId, startDate, endDate },
+    { itemId, startDate, endDate, pickupPointId },
     { db, todayUtc: TODAY },
   );
   return approveBookingRequest(
@@ -313,7 +313,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
   it("AC-010-01 & AC-011-01 & AC-011-05: Renter nhận đồ -> PICKED_UP -> Owner trả đồ -> RETURNED (DB returnedAt + 48h auto-release)", async () => {
     const created = await createBookingRequest(
       { id: renterId, role: "RENTER" },
-      { itemId, startDate: "2030-07-01", endDate: "2030-07-02" },
+      { itemId, startDate: "2030-07-01", endDate: "2030-07-02", pickupPointId },
       { db, todayUtc: TODAY },
     );
     await expectLedgerSnapshot(created.id, [
@@ -505,7 +505,7 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
     // Booking mới ở trạng thái DEPOSIT_HELD (chưa APPROVED)
     const pending = await createBookingRequest(
       { id: renterId, role: "RENTER" },
-      { itemId, startDate: "2030-07-10", endDate: "2030-07-11" },
+      { itemId, startDate: "2030-07-10", endDate: "2030-07-11", pickupPointId },
       { db, todayUtc: TODAY },
     );
 
@@ -705,24 +705,12 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
   });
 
   it("E4-F4-T4 (#290): trả bản sao điểm nhận đồ lúc đặt thuê, phân tách hiển thị OTC theo phiên đăng nhập và chặn người ngoài", async () => {
-    // Tạo booking APPROVED có sẵn snapshot điểm nhận đồ (đúng schema T3 #289)
-    // vì createBookingRequest trên main chưa nhận pickupPointId từ luồng đặt thuê T3.
-    const created = await db.booking.create({
-      data: {
-        itemId,
-        renterId,
-        startDate: utcDate("2030-08-01"),
-        endDate: utcDate("2030-08-02"),
-        status: "APPROVED",
-        totalVnd: 1_200_000,
-        depositVnd: 10_000_000,
-        pickupPointId,
-        pickupPointName: "Cổng Parabol Bách Khoa",
-        pickupPointAddress: "Số 1 Đại Cồ Việt",
-        pickupPointArea: "Hai Bà Trưng, Hà Nội",
-      },
-      select: { id: true },
-    });
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-08-01", endDate: "2030-08-02", pickupPointId },
+      { db, todayUtc: TODAY },
+    );
+    await approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db });
 
     // Sửa tên PickupPoint gốc sau khi đặt thuê -> handover vẫn giữ nguyên bản sao lúc đặt thuê
     await db.pickupPoint.update({
@@ -736,7 +724,6 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       { db },
     );
     expect(ownerView.booking.pickupPoint).toEqual({
-      id: pickupPointId,
       name: "Cổng Parabol Bách Khoa",
       address: "Số 1 Đại Cồ Việt",
       area: "Hai Bà Trưng, Hà Nội",

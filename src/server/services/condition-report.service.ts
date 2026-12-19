@@ -58,7 +58,6 @@ export type ChecklistTemplateItemView = {
 };
 
 export type BookingPickupPointSnapshotView = {
-  id: number;
   name: string;
   address: string;
   area: string;
@@ -128,11 +127,6 @@ export type BookingHandoverDetailView = {
     returnedAt: string | null;
     claimWindowHours: number;
     autoReleaseDeadlineAt: string | null;
-    pickupPoint: {
-      name: string;
-      address: string;
-      area: string;
-    } | null;
     createdAt: string;
   };
   checklistTemplate: ChecklistTemplateItemView[];
@@ -479,12 +473,10 @@ function formatHandoverDetailView(
     : null;
 
   const pickupPoint: BookingPickupPointSnapshotView | null =
-    record.pickupPointId !== null &&
     record.pickupPointName !== null &&
     record.pickupPointAddress !== null &&
     record.pickupPointArea !== null
       ? {
-          id: record.pickupPointId,
           name: record.pickupPointName,
           address: record.pickupPointAddress,
           area: record.pickupPointArea,
@@ -513,16 +505,6 @@ function formatHandoverDetailView(
       returnedAt: record.returnedAt ? record.returnedAt.toISOString() : null,
       claimWindowHours,
       autoReleaseDeadlineAt,
-      pickupPoint:
-        record.pickupPointName !== null &&
-        record.pickupPointAddress !== null &&
-        record.pickupPointArea !== null
-          ? {
-              name: record.pickupPointName,
-              address: record.pickupPointAddress,
-              area: record.pickupPointArea,
-            }
-          : null,
       createdAt: record.createdAt.toISOString(),
     },
     checklistTemplate: record.item.category.checklistItems.map((item) => ({
