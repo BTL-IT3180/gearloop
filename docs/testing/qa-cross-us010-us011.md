@@ -37,3 +37,22 @@
 ## 3. Ghi nhận lỗi & hạn chế thực tế
 
 Xem bảng theo dõi chi tiết tại [bug-log-sprint-3.md](./bug-log-sprint-3.md) (`BUG-S3-01`, `BUG-S3-02` đã xác minh pass trên CI; ghi nhận giới hạn `capturedAt` lưu ở `AuditLog.detail` không đọc EXIF và nhả cọc 48h chạy on-read khi truy vấn).
+
+---
+
+## 4. Đính chính có ngày 19/12/2026 (`E4-F6-T4 #299`) — Bảo toàn bản lưu `#255`
+
+> **Nguyên tắc bảo toàn lịch sử:** Toàn bộ §1–§3 ở trên là bản lưu gốc của PR [#255](https://github.com/BTL-IT3180/gearloop/pull/255) (`74227ad`, đối chiếu `main` tại `15d8051`, CI Run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807)) và được giữ nguyên. Mục này bổ sung các liên kết triển khai phát sinh sau mốc `15d8051` và phân biệt rõ **đã viết mã** với **đã nghiệm thu**:
+
+1. **Liên kết `US-012` / PR [#249](https://github.com/BTL-IT3180/gearloop/pull/249) (`feat(disputes): hoàn thiện US-012 (#161–164) (#249)`, SHA `b328f68`):**
+   - Hoàn thiện nhánh nối từ `TC-011-04` (`AC-011-04`, đánh dấu `NOT_OK` ở biên bản `RETURN`) sang luồng mở khiếu nại trực tiếp trên `/bookings/[id]/handover` (`POST /api/claims`) và phân xử (`POST /api/admin/claims/[id]/resolve`), kèm kiểm thử `tests/claim-opening.test.ts`, `tests/claim-settlement.test.ts`, `e2e/claim-settlement.spec.ts` (CI Run [#49340117992](https://github.com/BTL-IT3180/gearloop/actions/runs/49340117992) PASS).
+   - Ở v2, luồng mở và phân xử tiếp tục được gia cố tại PR [#358](https://github.com/BTL-IT3180/gearloop/pull/358) (`#285`) và PR [#359](https://github.com/BTL-IT3180/gearloop/pull/359) (`#286`).
+2. **Liên kết `US-013` / PR [#253](https://github.com/BTL-IT3180/gearloop/pull/253) (`feat(E3-F4): quản trị khóa/mở user, ẩn/bỏ ẩn tin đăng và nhật ký kiểm… (#253)`, SHA `48a6254`) và đồng bộ Q9 (PR [#346](https://github.com/BTL-IT3180/gearloop/pull/346), `#280`):**
+   - Ràng buộc Admin không được khóa tài khoản khi người dùng đang có lượt thuê ở giai đoạn giao nhận (`APPROVED`, `PICKED_UP`, hoặc `RETURNED` chưa quyết toán/còn claim trong cửa sổ 48h), giúp bảo vệ luồng bàn giao `US-010`/`US-011` không bị gián đoạn giữa chừng.
+3. **Các cập nhật v2 trực tiếp trên luồng `US-010` / `US-011`:**
+   - **Bảo mật ảnh & biên bản bất biến:** PR [#337](https://github.com/BTL-IT3180/gearloop/pull/337) (`#281`, xác thực quyền đọc ảnh riêng tư, magic bytes, 5 MB), PR [#338](https://github.com/BTL-IT3180/gearloop/pull/338) (`#282`, dọn tệp bỏ dở), PR [#353](https://github.com/BTL-IT3180/gearloop/pull/353) (`#283`, ngăn sửa/xóa biên bản tình trạng và liên kết ảnh — `tests/condition-report-immutability.test.ts`).
+   - **Điểm nhận đồ `PickupPoint` & OTC một lần (`E-R8`, `E-R6`):** PR [#371](https://github.com/BTL-IT3180/gearloop/pull/371) & PR [#375](https://github.com/BTL-IT3180/gearloop/pull/375) (`#289`, khắc phục ghi chú chưa có `PickupPoint` ở đầu báo cáo); PR [#376](https://github.com/BTL-IT3180/gearloop/pull/376) (`#290`, xác thực OTC một lần theo giai đoạn & idempotent `NTF-007`/`NTF-008` — `tests/handover-otc.test.ts`).
+   - **Tất toán cọc 48h bằng job nền:** PR [#350](https://github.com/BTL-IT3180/gearloop/pull/350) (`#284`, khắc phục ghi chú on-read ở §3 — `tests/deposit-cron-route.test.ts`).
+4. **Phân biệt trạng thái triển khai vs nghiệm thu:**
+   - Phần bàn giao gốc v1 (`TC-010-01..06`, `TC-011-01..06` tại `15d8051`) đã qua QA chéo Sprint 3; toàn bộ phần bổ sung ở `#249`, `#253` và các PR v2 nêu trên **đã viết mã** và vượt qua CI tự động (`#50473408809`), nhưng **chưa nghiệm thu cuối v2** — cần kiểm tra chéo độc lập theo vai trò tại `E4-F13` (`#324`, `#325`, `#328`) & `E4-F14`.
+   - Truy vết đầy đủ: [`../planning/e4-f6-t4-traceability-reconciliation.md`](../planning/e4-f6-t4-traceability-reconciliation.md).
