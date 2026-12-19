@@ -615,7 +615,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
     // Case A: Người ngoài lượt thuê (UI + API) -> không lộ thông tin lượt thuê, 403 ERR-USR-008
     await assertAggregatesUnchanged("outsider review attempt", async () => {
       await outsider.goto(`/bookings/${settledBooking.id}/handover`);
-      await expect(outsider.getByRole("alert")).toContainText(
+      await expect(outsider.locator("main").getByRole("alert")).toContainText(
         "Bạn không có quyền thực hiện thao tác này.",
       );
       await expect(
@@ -757,7 +757,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
         await expect(
           outsider.getByRole("heading", { name: "Hồ sơ người dùng", level: 1 }),
         ).toBeVisible();
-        await expect(outsider.getByRole("alert")).toContainText(
+        await expect(outsider.locator("main").getByRole("alert")).toContainText(
           "Bạn không có quyền thực hiện thao tác này.",
         );
         await expect(outsider.getByTestId("review-summary-box")).toHaveCount(0);
