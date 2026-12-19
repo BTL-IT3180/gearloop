@@ -123,3 +123,4 @@ cho yêu cầu và `prisma/schema.prisma` cho dữ liệu; câu hỏi chưa ch�
 ## 7. Bản ghi công việc
 
 - [E0-F3 — UI primitives và AppShell](./planning/sprints/e0-f3-storefront.md): thiết kế storefront, tích hợp session và phạm vi kiểm thử.
+- [E4-F6-T4 (#299) — Truy vết yêu cầu, đối chiếu kế hoạch & đính chính QA](./planning/e4-f6-t4-traceability-reconciliation.md): đối chiếu kế hoạch 6 sprint/WBS/13 dòng Project số 2, làm rõ 95 vs 94 AC (`AC-007-04`), khôi phục `BR-012-06`/`BR-013-05`, chuỗi truy vết 95 AC v1 + 28 AC v2 và tổng hợp đính chính có ngày `19/12/2026`.

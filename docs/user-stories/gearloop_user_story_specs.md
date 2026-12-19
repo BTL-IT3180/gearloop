@@ -1893,12 +1893,14 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-012 | BR-012-03, E-R3/E-R6 | AC-012-01, AC-012-03 |
 | US-012 | BR-012-04, E-R7 | AC-012-04 |
 | US-012 | BR-012-05 | AC-012-06 |
+| US-012 | BR-012-06 | AC-012-01, AC-012-02, AC-012-03, AC-012-05, AC-012-08 *(phân quyền ADMIN toàn sàn, §6 `ERR-USR-008` & §7 US-012 — khôi phục ngày 19/12/2026, E4-F6-T4 #299)* |
 | US-012 | BR-012-07, E-R4 | AC-012-07 |
 | US-012 | BR-012-08 | AC-012-01, AC-012-02, AC-012-03, AC-012-08 |
 | US-013 | BR-013-01, E-R9 | AC-013-01, AC-013-02 |
 | US-013 | BR-013-02, E-R9 | AC-013-03, AC-013-04 |
 | US-013 | BR-013-03, E-R7 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-05 |
 | US-013 | BR-013-04 `[CẦN XÁC NHẬN]` | AC-013-06, AC-013-07 |
+| US-013 | BR-013-05 | AC-013-01, AC-013-03, AC-013-06, AC-013-07 *(thông báo quản trị `NTF-012`/`NTF-013` — khôi phục ngày 19/12/2026, E4-F6-T4 #299)* |
 | US-013 | BR-013-06 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-08 |
 | US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-01 | AC-015-01, AC-015-04 |
 | US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-02 | AC-015-01, AC-015-02, AC-015-03 |
@@ -1911,6 +1913,15 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-016 `[ĐỀ XUẤT]` | BR-016-03, E-R5 | AC-016-02, AC-016-05, AC-016-06, AC-016-07 |
 | US-016 `[ĐỀ XUẤT]` | BR-016-04 | AC-016-04, AC-016-05 |
 | US-016 `[ĐỀ XUẤT]` | BR-016-05 | AC-016-01, AC-016-08 |
+| US-017 `[ĐỀ XUẤT]` | BR-017-01 | AC-017-01, AC-017-02 |
+| US-017 `[ĐỀ XUẤT]` | BR-017-02 | AC-017-05 |
+| US-017 `[ĐỀ XUẤT]` | BR-017-03 | AC-017-04 |
+| US-017 `[ĐỀ XUẤT]` | BR-017-04 | AC-017-03 |
+| US-017 `[ĐỀ XUẤT]` | BR-017-05 | AC-017-06 |
+| US-018 `[ĐỀ XUẤT]` | BR-018-01 | AC-018-01, AC-018-06 |
+| US-018 `[ĐỀ XUẤT]` | BR-018-02 | AC-018-01, AC-018-02 |
+| US-018 `[ĐỀ XUẤT]` | BR-018-03 | AC-018-03 |
+| US-018 `[ĐỀ XUẤT]` | BR-018-04 | AC-018-04, AC-018-05 |
 
 ## C.2 Ma trận Truy vết Code & Test đầy đủ (95/95 AC — đối chiếu `main` @ `15d8051`)
 
@@ -2015,6 +2026,19 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | AC-013-06 | US-013 | BR-013-04 | `ERR-USR-024` đã mở khóa trong `error-catalog.ts`; chưa có API/UI Admin | — | **Chưa triển khai** (`GAP-S3-02`) |
 | AC-013-07 | US-013 | BR-013-04, E-R9 | `ERR-USR-020` đã có; chưa có API/UI Admin ẩn tin | — | **Chưa triển khai** (`GAP-S3-02`) |
 | AC-013-08 | US-013 | BR-013-06 | `src/lib/rbac.ts`, `requireRole.ts`, `src/app/(app)/disputes/page.tsx` | `src/lib/rbac.test.ts`, `tests/claim-review.test.ts` | Đạt tầng guard; chưa có route `/admin/*` (`GAP-S3-02`) |
+
+## C.3 Đính chính có ngày 19/12/2026 (`E4-F6-T4 #299`) — Bảo toàn bản lưu `#255`
+
+> **Lưu ý không ghi đè lịch sử:** Bảng `C.2` ở trên là bản lưu lịch sử của PR [#255](https://github.com/BTL-IT3180/gearloop/pull/255) (`74227ad`, đối chiếu `main` tại `15d8051`, CI Run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807)) và được giữ nguyên trạng. Các cập nhật sau ngày `14/12/2026` được bổ sung qua mục đính chính này và tài liệu truy vết đầy đủ [`e4-f6-t4-traceability-reconciliation.md`](../planning/e4-f6-t4-traceability-reconciliation.md):
+
+1. **Khôi phục hai quy tắc nghiệp vụ bị sót trong C.1:** Đã khôi phục `BR-012-06` (phân quyền `ADMIN` trong phân xử `US-012`) và `BR-013-05` (thông báo quản trị `NTF-012`/`NTF-013` trong `US-013`), đồng thời bổ sung các dòng C.1 cho `US-017` và `US-018`.
+2. **Làm rõ 95 AC vs 94 AC (R3) & giữ nguyên mã `AC-007-04`:**
+   - Bộ đặc tả v1 có **95 AC** đã đánh số (`US-001`–`US-013`). R3 ghi nhận **94 AC còn hiệu lực** vì quyết định `Q3` (30/11/2026) rút **`AC-007-04`** (hết hạn 24 giờ / `ERR-USR-015`, ứng với task `E2-F3-T3` `#126`).
+   - Mã `AC-007-04` được **giữ nguyên, không xóa** trong thân đặc tả và Phụ lục C. Ngoài ra, hai mã đề xuất `AC-005-09` (`BR-005-04`) và `AC-009-04` (`BR-009-04`) cũng chịu tác động trực tiếp của `Q3` (là lý do bản lưu `#255` từng dùng mẫu số 92). Xem bảng đối chiếu từng mã `95 ↔ 94` tại [`e4-f6-t4-traceability-reconciliation.md`](../planning/e4-f6-t4-traceability-reconciliation.md#2-làm-rõ-95-ac-vs-94-ac-r3-giữ-mã-ac-007-04-và-đối-chiếu-từng-mã-trước-khi-sửa-mẫu-số) trước khi chốt thay đổi mẫu số nền.
+3. **Liên kết hồ sơ triển khai sau mốc `15d8051` và phân biệt *đã viết mã* với *đã nghiệm thu*:**
+   - **`US-012`:** đã viết mã hoàn thiện ở PR [#249](https://github.com/BTL-IT3180/gearloop/pull/249) (`feat(disputes): hoàn thiện US-012 (#161–164) #249`, SHA `b328f68`, tag `v1.0.0`) và gia cố ở v2 qua PR `#349`, `#358`, `#359` — đã qua CI tự động (`#49340117992`, `#50473408809`), **chưa nghiệm thu cuối v2** (chờ kiểm tra chéo độc lập `E4-F13`/`E4-F14`).
+   - **`US-013`:** đã viết mã hoàn thiện ở PR [#253](https://github.com/BTL-IT3180/gearloop/pull/253) (`feat(E3-F4): quản trị khóa/mở user, ẩn/bỏ ẩn tin đăng và nhật ký kiểm… #253`, SHA `48a6254`) và đồng bộ Q9/guard 403 ở v2 qua PR `#346`, `#349` — đã qua CI tự động (`#49340117992`, `#50473408809`), **chưa nghiệm thu cuối v2** (chờ `E4-F13`/`E4-F14`).
+   - **Chuỗi truy vết đầy đủ 95 AC (v1) + 28 AC (v2 `US-015`–`US-018`)** theo dạng `US → BR → AC → Issue → PR → Ca kiểm thử & lần chạy` (tách riêng trạng thái triển khai và trạng thái nghiệm thu): xem [`e4-f6-t4-traceability-reconciliation.md`](../planning/e4-f6-t4-traceability-reconciliation.md#4-chuỗi-truy-vết-đầy-đủ-us--br--ac--issue--pr--ca-kiểm-thử--lần-chạy).
 
 # Phụ lục D — Câu hỏi mở và mâu thuẫn cần nhóm quyết định
 

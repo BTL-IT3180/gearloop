@@ -13,3 +13,12 @@
 | Nhận/Trả (`E3-F1/F2`) | Nhận đồ trước khi `APPROVED` (`ERR-USR-016`), trả đồ trước khi `PICKED_UP` (`ERR-USR-017`), thiếu mục/ảnh/ghi chú `NOT_OK` (`ERR-USR-013`), ảnh sai định dạng/thiếu `capturedAt` | `ERR-USR-016`, `ERR-USR-017`, `ERR-USR-013`, `ERR-USR-005` | `tests/condition-report-validation.test.ts`, `tests/upload-service.test.ts`, `tests/handover-lifecycle.test.ts`, `tests/handover-routes.test.ts`, `e2e/handover-pickup-return.spec.ts` | **Đạt (CI PASS)** |
 | Khiếu nại (`E3-F3` / `US-012`) | Admin xem hàng đợi `/disputes`, đối chiếu 2 biên bản, chuyển `OPEN -> UNDER_REVIEW`; chặn nhả cọc 48h khi đã có claim | `UNDER_REVIEW`, giữ nguyên `DepositLedger` `HOLD`, non-ADMIN bị chặn | `tests/claim-review.test.ts`, `tests/deposit-history.test.ts`, `tests/schema-integrity.test.ts` | **Đạt phần Review (`resolve` chưa triển khai)** |
 | Quản trị (`E3-F4` / `US-013`) | Khóa/mở khóa tài khoản và ẩn/bỏ ẩn tin bởi Admin qua API/UI `/admin/*` | `ERR-USR-011`, `ERR-USR-020`, `ERR-USR-024`, `AuditLog` | Chưa có route `/admin/users`, `/api/admin/users/*`, `/api/admin/items/*` trong `src/` | **Chưa triển khai (nền DB/auth đã có)** |
+
+---
+
+## Đính chính có ngày 19/12/2026 (`E4-F6-T4 #299`) — Bảo toàn bản lưu `#255`
+
+> Bảng trên là bản lưu gốc của PR [#255](https://github.com/BTL-IT3180/gearloop/pull/255) (`74227ad`, đối chiếu `main` tại `15d8051`) và được giữ nguyên. Ngay sau mốc `15d8051`, hai phân hệ cuối bảng đã được **viết mã** và chạy xanh CI (`#49340117992` ở `v1.0.0`, `#50473408809` ở v2):
+> - **Khiếu nại (`US-012`):** PR [#249](https://github.com/BTL-IT3180/gearloop/pull/249) (`feat(disputes): hoàn thiện US-012 (#161–164) (#249)`, `b328f68`) và các bản vá v2 (`#349`, `#358`, `#359`).
+> - **Quản trị (`US-013`):** PR [#253](https://github.com/BTL-IT3180/gearloop/pull/253) (`feat(E3-F4): quản trị khóa/mở user, ẩn/bỏ ẩn tin đăng và nhật ký kiểm… (#253)`, `48a6254`) và các bản vá v2 (`#346`, `#349`).
+> - **Phân biệt trạng thái:** Cả hai phân hệ **đã viết mã và qua CI tự động**, **chưa nghiệm thu cuối v2** — chờ hoàn tất vòng kiểm tra chéo 4 vai trò tại `E4-F13` (`#323–#330`) & `E4-F14`. Chi tiết truy vết: [`../planning/e4-f6-t4-traceability-reconciliation.md`](../planning/e4-f6-t4-traceability-reconciliation.md).
