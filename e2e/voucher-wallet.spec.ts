@@ -108,7 +108,7 @@ test.describe("Voucher wallet and booking selection journey", () => {
       await expect(page.getByText("Tiền thuê sau giảm (ước tính)")).toBeVisible();
       await page.getByRole("button", { name: "Gửi yêu cầu đặt thuê" }).click();
 
-      await expect(page.getByText(/Đã tạo đơn #/)).toBeVisible();
+      await expect(page.getByText(/Đã gửi yêu cầu đặt thuê #/)).toBeVisible();
 
       const createdBooking = await prisma.booking.findFirstOrThrow({
         where: {
