@@ -134,6 +134,7 @@ E-R9). Quy tắc chi tiết: [./business-rules.md](./business-rules.md).
 | DEDUCT / RELEASE theo phân xử | — | — | Có | — |
 | Xem khiếu nại toàn sàn, phân xử | — | — | Có | — |
 | Khóa / mở khóa tài khoản | — | — | Có | chặn đăng nhập tài khoản `LOCKED` |
+| Lưu/xem/hủy cảnh báo tìm kiếm đã lưu sau opt-in (đề xuất US-014, chưa phê duyệt) | — | Có (chỉ cảnh báo của chính mình) | — | khớp thiết bị mới rảnh & phát tối đa 1 `NTF-014`/cặp `(alert, item)` |
 | Xem ví voucher, chọn phiếu khi đặt (đề xuất US-016) | — | Có (chỉ phiếu của mình) | — | — |
 | Gửi đánh giá hai chiều sau quyết toán (đề xuất US-015, chưa phê duyệt) | Có (chỉ lượt thuê trên tin của mình, tối đa 1 lần) | Có (chỉ lượt thuê của mình, tối đa 1 lần) | — | xác định `targetId`, kiểm tra `CLOSED`/`RESOLVED` & quyết toán |
 | Xem điểm trung bình & số lượt tổng hợp trên hồ sơ (đề xuất US-015, chưa phê duyệt) | Có (chỉ người có quyền xem hồ sơ người nhận; không lộ người chấm/lượt thuê) | Có (chỉ người có quyền xem hồ sơ người nhận; không lộ người chấm/lượt thuê) | Có | ẩn danh tính người chấm và chi tiết lượt thuê |
