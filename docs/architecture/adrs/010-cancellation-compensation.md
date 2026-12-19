@@ -44,3 +44,13 @@ Trạng thái ADR **không đổi** ở PR này; chỉ đổi khi P3/Quốc Anh 
   hủy trước `PICKED_UP`, không chuyển nhượng, không tiền mặt (Q6).
 - Không đổi schema. Chi tiết:
   [e4-f10-t1-voucher-wallet-contract.md](../../planning/e4-f10-t1-voucher-wallet-contract.md).
+
+## Trạng thái phê duyệt (chờ xác nhận)
+
+Chưa tìm thấy biên bản phê duyệt chính thức trong repository cho các hạng mục dưới
+đây; trạng thái ADR giữ nguyên **Đề xuất** cho tới khi có xác nhận chính thức:
+
+| Hạng mục quyết định | Trạng thái hiện tại | Người phê duyệt | Ngày quyết định |
+| --- | --- | --- | --- |
+| Phê duyệt `ADR-010` (voucher 10% & hoàn tiền thuê mô phỏng khi hủy) | Chờ xác nhận (chưa có biên bản ký duyệt chính thức; tham chiếu `docs/planning/e4-f2-t1-policy-decisions.md` §9) | `[Cần xác nhận người phê duyệt]` | `[Cần xác nhận ngày quyết định]` |
+| Cách tính tiền cọc (giá trị thay thế `replacement_value_vnd` vs giá thuê — Q1) | Chờ xác nhận biên bản chính thức (hiện trạng code tính theo `% replacement_value_vnd` theo `docs/planning/backlog.md` §5) | `[Cần xác nhận người phê duyệt]` | `[Cần xác nhận ngày quyết định]` |

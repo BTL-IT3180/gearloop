@@ -69,10 +69,12 @@ Tên role trong schema/API là `OWNER`, `RENTER` và `ADMIN`.
 | --- | --- | --- |
 | Quản trị (Admin) | `admin@gearloop.local` | Quản lý user, category/checklist, xét khiếu nại, xem audit log |
 | Chủ thiết bị (Owner) | `mai@gearloop.local` | Đăng tin máy ảnh, quản lý giá/cọc, duyệt booking, ghi biên bản |
-| Chủ thiết bị (Owner) | `lan@gearloop.local` | Đăng tin đồ cắm trại, chặn ngày bảo trì |
-| Người thuê (Renter) | `an@gearloop.local` | Tìm thiết bị, đặt theo khung ngày, khiếu nại, đánh giá |
+| Chủ thiết bị (Owner) | `lan@gearloop.local` | Đăng tin đồ cắm trại, quản lý giá/cọc, duyệt booking |
+| Người thuê (Renter) | `an@gearloop.local` | Tìm thiết bị, đặt theo khung ngày, nhận đồ, khiếu nại |
 | Người thuê (Renter) | `linh@gearloop.local` | |
 | Người thuê (Renter) | `huy@gearloop.local` | |
+
+> Ghi chú phạm vi: **đánh giá (`Review`)** và **chặn ngày bảo trì (`CalendarDayKind.BLOCKED`)** mới chỉ có trong cấu trúc dữ liệu (`prisma/schema.prisma`), **chưa phải tính năng đã phát hành** trong giao diện hay API.
 
 ### Thử luồng demo nhanh
 
@@ -175,34 +177,45 @@ Lý do từng lựa chọn nằm trong [docs/architecture/adrs/](./docs/architec
 Một (thiết bị, ngày) có đúng một dòng CalendarDay nhờ `UNIQUE(itemId, date)`.
 Chống đặt chồng còn cần UPDATE có điều kiện FREE, kiểm tra đủ số ngày và rollback
 trong transaction; unique không ngăn ghi đè cùng dòng. Migration bổ sung các
-ràng buộc lịch/booking và sổ cọc ở DB.
+ràng buộc lịch/booking và sổ cọc ở DB. Riêng bảng `Review` (đánh giá) và giá trị
+`CalendarDayKind.BLOCKED` (chặn ngày bảo trì) mới chỉ tồn tại ở tầng schema,
+chưa có API/UI phát hành.
 Chi tiết: [docs/architecture/database-design.md](./docs/architecture/database-design.md).
 
 ---
 
 ## API
 
-Mọi endpoint trả JSON. Thành công → `{ "data": ... }`, thất bại →
-`{ "error": "...", "code": "ERR-USR-xxx hoặc ERR-SYS-xxx" }`. Bảng đầy đủ,
-luồng xử lý từng endpoint và catalog lỗi:
+Hầu hết endpoint nghiệp vụ trả JSON qua `withApi()`: thành công → `{ "data": ... }`,
+thất bại → `{ "error": "...", "code": "ERR-USR-xxx hoặc ERR-SYS-xxx" }`. Hai ngoại lệ:
+**Auth.js** (`/api/auth/[...nextauth]`, phản hồi/cookie/redirect theo giao thức Auth.js)
+và **tải/đọc ảnh biên bản nhị phân** (`POST /api/uploads/condition-photos` nhận
+`multipart/form-data`, `GET /api/uploads/condition-photos/:filename` trả trực tiếp dữ liệu
+ảnh `image/jpeg`/`image/png`). Bảng đầy đủ, luồng xử lý từng endpoint và catalog lỗi:
 [docs/architecture/api-contract.md](./docs/architecture/api-contract.md).
 
 | Method | Đường dẫn | Vai trò | Trạng thái | Mô tả |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | công khai | ✅ | Kiểm tra app + database |
-| `GET/POST` | `/api/auth/[...nextauth]` | công khai | ✅ | Auth.js handlers |
+| `GET/POST` | `/api/auth/[...nextauth]` | công khai | ✅ | Auth.js handlers (ngoại lệ định dạng Auth.js) |
 | `GET` | `/login` | công khai | ✅ | Đăng nhập bằng email/mật khẩu |
-| Server Action | `logoutAction` | đã đăng nhập | ✅ | Đăng xuất, xóa session |
-| `POST` | `/api/auth/register` | công khai | 🚧 | Đăng ký (ngoài task này) |
-| `GET` | `/api/me` | đã đăng nhập | 🚧 S1 | Thông tin user hiện tại |
-| `GET/POST/PATCH` | `/api/admin/users*` | admin | 🚧 S1 | Quản lý user |
-| `GET/POST/PATCH` | `/api/items*` | Owner | ✅ | CRUD thiết bị |
-| `GET` | `/api/items/search?from=&to=` | Renter | ✅ | Tìm thiết bị trống theo khung ngày |
-| `POST` | `/api/bookings` | Renter | ✅ | Đặt lịch (transaction: booking + lịch + cọc) |
-| `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt/từ chối |
-| `POST` | `/api/bookings/:id/pickup` · `/return` | Owner | ✅ | Biên bản nhận/trả |
-| `POST` | `/api/claims*` | Owner/Renter | 🚧 S3 | Khiếu nại hư hỏng |
-| `POST` | `/api/admin/claims/:id/resolve` | admin | 🚧 S3 | Xét xử + trừ cọc |
+| Server Action | `loginAction` / `logoutAction` | công khai / đã đăng nhập | ✅ | Đăng nhập Credentials và đăng xuất, thu hồi phiên |
+| `POST` | `/api/auth/register` | công khai | 🚧 | Đăng ký (chưa triển khai) |
+| `GET` | `/api/me` | đã đăng nhập | 🚧 | Thông tin user hiện tại (chưa triển khai) |
+| `GET` | `/api/items/search?from=&to=` | công khai | ✅ | Tìm thiết bị công khai theo từ khóa/danh mục/khung ngày — **ai cũng gọi được**, không dùng `/available` |
+| `GET` | `/api/items/:id` | công khai | ✅ | Chi tiết tin công khai (ảnh, bậc giá, cọc, ngày trống) |
+| `GET/POST` | `/api/items` | Owner | ✅ | Danh sách thiết bị của tôi & tạo tin mới |
+| `GET` | `/api/items/mine` · `/api/items/mine/:id` | Owner (`:id`: Owner/Admin) | ✅ | Danh sách và chi tiết tin của Owner (`/api/items/mine/:id` chỉ hỗ trợ `GET`) |
+| `PATCH` | `/api/items/:id` | Owner | ✅ | Cập nhật/lưu trữ tin thiết bị (`US-003`) |
+| `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê & đặt lịch (transaction: booking + lịch + cọc) |
+| `POST` | `/api/bookings/:id/approve` · `/reject` · `/cancel` | Owner / Renter | ✅ | Duyệt, từ chối hoặc hủy đơn trước khi nhận đồ |
+| `GET` | `/api/bookings/:id/handover` | Renter / Owner / Admin | ✅ | Xem checklist và biên bản giao nhận `PICKUP`/`RETURN` |
+| `POST` | `/api/bookings/:id/pickup` | **Renter** | ✅ | Người thuê xác nhận nhận đồ + biên bản `PICKUP` |
+| `POST` | `/api/bookings/:id/return` | **Owner** | ✅ | Chủ đồ xác nhận trả đồ + biên bản `RETURN` |
+| `POST/GET` | `/api/uploads/condition-photos*` | Renter/Owner · đã đăng nhập | ✅ | Tải lên (`multipart/form-data`) và đọc ảnh biên bản (binary) |
+| `POST` | `/api/claims` | Owner / Renter của booking | ✅ | Mở khiếu nại hư hỏng trong cửa sổ 48h |
+| `POST` | `/api/admin/claims/:id/review` · `/resolve` | Admin | ✅ | Tiếp nhận xem xét và phân xử khiếu nại + trừ/hoàn cọc |
+| `GET/POST` | `/api/admin/users*` · `/api/admin/items*` · `/api/admin/audit-logs` · `/api/admin/bookings/:id/cancel` | Admin | ✅ | Quản trị tài khoản (khóa/mở), tin đăng (ẩn/khôi phục), hủy khẩn cấp và xem nhật ký kiểm toán |
 
 ```bash
 curl http://localhost:4300/api/health
@@ -276,7 +289,7 @@ Toàn bộ tài liệu nằm trong `docs/`. Điểm vào chính là
 | Nhóm | Nội dung |
 | --- | --- |
 | [Yêu cầu sản phẩm](./docs/requirements/product-overview.md) | Phạm vi, vai trò, quy tắc nghiệp vụ, yêu cầu chức năng, mô hình nghiệp vụ |
-| [Kiến trúc](./docs/architecture/system-overview.md) | Hiện trạng hệ thống, thiết kế CSDL, hợp đồng API, [ADR](./docs/architecture/adrs/README.md) |
+| [Kiến trúc](./docs/architecture/system-overview.md) | Hiện trạng hệ thống, [thiết kế CSDL](./docs/architecture/database-design.md), [hợp đồng API](./docs/architecture/api-contract.md), [ADR](./docs/architecture/adrs/README.md) |
 | [Kế hoạch & user stories](./docs/planning/gearloop_project_plan.md) | Kế hoạch dự án, [backlog](./docs/planning/backlog.md), [lộ trình sprint](./docs/planning/sprints/ROADMAP.md), [13 user stories](./docs/user-stories/README.md) |
 | [Hướng dẫn & kiểm thử](./docs/guides/setup.md) | Cài đặt chạy máy, [quy trình phát triển](./docs/guides/development-workflow.md), [chiến lược kiểm thử](./docs/testing/test-strategy.md), [bộ test case](./docs/testing/test-cases.md) |
 
