@@ -13,8 +13,8 @@ const request = (body: string) => new Request("http://localhost/api/auth/login",
 });
 
 describe("catalog B4", () => {
-  it("giữ 25 mã USR và 3 mã SYS; mã pending không thể phát ở runtime", () => {
-    expect(Object.keys(errorCatalog)).toHaveLength(28);
+  it("giữ 27 mã USR và 3 mã SYS; mã pending không thể phát ở runtime", () => {
+    expect(Object.keys(errorCatalog)).toHaveLength(30);
     const pendingCodes: string[] = [];
     for (const [code, entry] of Object.entries(errorCatalog)) {
       expect(code).toMatch(/^ERR-(USR|SYS)-\d{3}$/);
@@ -78,11 +78,19 @@ describe("response API", () => {
     expect(await response.json()).toEqual({ data: { id: "12" } });
   });
 
+  it("hỗ trợ mã HTTP thành công tùy chọn (ví dụ 201 Created)", async () => {
+    const route = withApi(async () => ({ id: 42 }), { status: 201 });
+    const response = await route(request("{}"), context());
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ data: { id: 42 } });
+  });
+
   it.each([
     ["ERR-USR-001", 409], ["ERR-USR-004", 404], ["ERR-USR-006", 400],
     ["ERR-USR-008", 403], ["ERR-USR-010", 401], ["ERR-USR-011", 403],
     ["ERR-USR-012", 409], ["ERR-USR-014", 400], ["ERR-USR-022", 400],
     ["ERR-USR-023", 400], ["ERR-USR-024", 409], ["ERR-USR-025", 409],
+    ["ERR-USR-026", 409], ["ERR-USR-027", 409],
     ["ERR-SYS-002", 409],
   ] as const)("trả %s với HTTP %s", async (code, status) => {
     const route = withApi(async () => { throw new AppError(code); });
