@@ -147,14 +147,35 @@ export async function createBookingRequest(
       throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
     }
 
-    const voucher = await bookingRepository.findNextAvailableVoucher(
-      tx,
-      renter.id,
-    );
-    const voucherDiscountVnd = calculateVoucherDiscountVnd(
-      pricing.totalVnd,
-      voucher,
-    );
+    let voucher: {
+      id: number;
+      code: string;
+      recipientId: number;
+      discountPercent: number;
+      redeemedBookingId: number | null;
+    } | null = null;
+    let voucherDiscountVnd = 0;
+
+    if (input.voucherId !== undefined && input.voucherId !== null) {
+      const candidate = await bookingRepository.findVoucherByIdForRecipient(
+        tx,
+        {
+          voucherId: input.voucherId,
+          recipientId: renter.id,
+        },
+      );
+      if (!candidate || candidate.redeemedBookingId !== null) {
+        throw new AppError("ERR-USR-025");
+      }
+      voucher = candidate;
+      voucherDiscountVnd = calculateVoucherDiscountVnd(
+        pricing.totalVnd,
+        voucher,
+      );
+    }
+
+    const appliedVoucherId =
+      voucher && voucherDiscountVnd > 0 ? voucher.id : null;
     const totalVnd = pricing.totalVnd - voucherDiscountVnd;
 
     const created = await bookingRepository.createBooking(tx, {
@@ -165,7 +186,7 @@ export async function createBookingRequest(
       totalVnd,
       depositVnd: pricing.depositVnd,
       voucherDiscountVnd,
-      appliedVoucherId: voucherDiscountVnd > 0 ? voucher?.id ?? null : null,
+      appliedVoucherId,
       ...pickupPointSnapshot,
     });
 
@@ -197,7 +218,7 @@ export async function createBookingRequest(
         redeemedAt: new Date(),
       });
       if (redeemed !== 1) {
-        throw new AppError("ERR-SYS-002");
+        throw new AppError("ERR-USR-025");
       }
     }
 
@@ -233,6 +254,7 @@ export async function createBookingRequest(
       depositPercent: pricing.depositPercent,
       totalVndBeforeVoucher: pricing.totalVnd,
       voucherDiscountVnd,
+      appliedVoucherId,
       totalVnd,
       depositVnd: pricing.depositVnd,
     });

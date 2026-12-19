@@ -70,7 +70,18 @@ async function buildReportPayload(
       expiresAt: new Date(CAPTURE_NOW.getTime() + 24 * HOUR_MS),
     },
   });
+  const counterparty =
+    phase === "PICKUP"
+      ? { id: ownerId, role: "OWNER" as const }
+      : { id: renterId, role: "RENTER" as const };
+  const handover = await getBookingHandoverDetail(counterparty, bookingId, { db });
+  const otcCode =
+    phase === "PICKUP"
+      ? handover.handoverOtc.pickup.counterpartyCode
+      : handover.handoverOtc.return.counterpartyCode;
+
   return {
+    otcCode,
     capturedAt: "2030-10-05T09:50:00.000Z",
     note: state === "NOT_OK" ? "Phát hiện vết trầy xước thân máy khi trả" : "Nguyên vẹn",
     entries: [

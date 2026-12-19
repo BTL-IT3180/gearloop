@@ -91,6 +91,22 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
       "Vui lòng hoàn thành biên bản tình trạng thiết bị trước khi tiếp tục.",
     );
 
+    // Đọc cặp mã OTC được cấp tự động cho lượt thuê để nhập ở 2 giai đoạn
+    const otcIssueLog = await prisma.auditLog.findFirstOrThrow({
+      where: {
+        entity: "Booking",
+        entityId: String(bookingId),
+        action: "booking.handover_otc.issue",
+      },
+    });
+    const otcPair = otcIssueLog.detail as {
+      pickup: { code: string };
+      return: { code: string };
+    };
+    await pickupForm
+      .getByLabel("Mã xác thực nhận đồ (OTC)")
+      .fill(otcPair.pickup.code);
+
     // Chọn OK cho tất cả mục checklist và upload ảnh PNG cho mục đầu tiên
     const checklistItems = item.category.checklistItems;
     for (const checklistItem of checklistItems) {
@@ -156,6 +172,10 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     await expect(
       returnForm.getByLabel("Thời điểm chụp ảnh thực tế"),
     ).not.toHaveValue("");
+
+    await returnForm
+      .getByLabel("Mã xác thực trả đồ (OTC)")
+      .fill(otcPair.return.code);
 
     // Owner điền RETURN: mục đầu NOT_OK + ghi chú + upload PNG mới
     for (let i = 0; i < checklistItems.length; i++) {

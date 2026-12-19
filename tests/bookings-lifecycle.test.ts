@@ -385,7 +385,7 @@ describe("E2-F3 (US-007): Owner duyệt / từ chối yêu cầu thuê", () => {
     });
     const created = await createBookingRequest(
       { id: raceRenter.id, role: "RENTER" },
-      { itemId, startDate: "2030-08-01", endDate: "2030-08-01" },
+      { itemId, startDate: "2030-08-01", endDate: "2030-08-01", voucherId: voucher.id },
       { db, todayUtc: TODAY },
     );
     expect(created.appliedVoucherCode).toBe(voucher.code);
@@ -668,7 +668,7 @@ describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6
 
     const nextBooking = await createBookingRequest(
       { id: renterId, role: "RENTER" },
-      { itemId, startDate: "2030-07-27", endDate: "2030-07-28" },
+      { itemId, startDate: "2030-07-27", endDate: "2030-07-28", voucherId: issuedVoucher.id },
       { db, todayUtc: TODAY },
     );
     expect(nextBooking.totalVnd).toBe(900_000);

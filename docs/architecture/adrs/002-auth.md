@@ -42,3 +42,17 @@ user đang hoạt động và role từ PostgreSQL khi đọc session. Helper se
   thông điệp `ERR-USR-010`; không tiết lộ tài khoản có tồn tại hay không.
 - Mọi thao tác cần identity dùng `auth()`/`getCurrentUser()` phía server; không
   tin role từ client.
+
+## Chú thích đồng bộ (giữ nguyên quyết định gốc của ADR)
+
+- **Cấu trúc module auth:** `src/lib/auth.ts` là lớp bọc của
+  `src/features/auth/auth.ts` (`getCurrentUser()` trong `src/lib/auth.ts` gọi
+  `auth()` từ `src/features/auth/auth.ts` để chuẩn hóa thông tin người dùng hiện
+  tại phía server).
+- **Tài khoản bị khóa:** ưu tiên **mục 3 của hợp đồng API**
+  ([api-contract.md](../api-contract.md#3-xác-thực-s1--đã-triển-khai), AC-001-04
+  / issue #82) thay cho câu gộp chung tài khoản không hoạt động ở mục Hệ quả lịch
+  sử phía trên — **nếu thông tin đăng nhập đúng thì trả `ERR-USR-011`, nếu sai
+  thì trả `ERR-USR-010`**.
+- **Thời lượng phiên:** con số 7 ngày ở phần Quyết định lịch sử đã được cập nhật
+  thành **8 giờ** theo [ADR-008](./008-session-thoi-luong.md).
