@@ -135,6 +135,12 @@ test("submits a real booking through the UI and persists booking, calendar, and 
     const day3 = utcDateAfter(38);
     const day4 = utcDateAfter(39);
 
+    const activePickupPoint = await prisma.pickupPoint.findFirstOrThrow({
+      where: { status: "ACTIVE" },
+      orderBy: { id: "asc" },
+      select: { id: true, name: true },
+    });
+
     const item = await prisma.item.create({
       data: {
         ownerId: owner.id,
@@ -152,6 +158,9 @@ test("submits a real booking through the UI and persists booking, calendar, and 
         },
         depositPolicy: {
           create: { percent: 30 },
+        },
+        pickupPoints: {
+          create: [{ pickupPointId: activePickupPoint.id }],
         },
         calendarDays: {
           create: [day0, day1, day2, day3, day4].map((date) => ({

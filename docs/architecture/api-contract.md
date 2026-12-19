@@ -45,6 +45,19 @@ là mapping tích hợp sẵn của catalog.
 - Ngoại lệ health: `GET /api/health` giữ
   `{ data: { ok: true, db: "up" | "down" } }`; `db: "down"` vẫn là trạng thái
   chẩn đoán hiện có.
+- Ngoại lệ Auth.js: `GET/POST /api/auth/[...nextauth]` dùng trực tiếp handlers của
+  Auth.js (`src/features/auth/auth.ts`), không bọc `withApi()`; định dạng phản hồi,
+  redirect và cookie tuân theo giao thức Auth.js. Riêng trường hợp ghi thu hồi phiên
+  ở `POST /api/auth/signout` gặp lỗi hệ thống sẽ trả JSON
+  `{ error, code: "ERR-SYS-001" }` (HTTP 500).
+- Ngoại lệ dữ liệu nhị phân / tải tệp (`/api/uploads/condition-photos`):
+  - `POST /api/uploads/condition-photos` nhận `multipart/form-data` (`file` nhị phân
+    + `capturedAt`, không nhận JSON body) và trả JSON chuẩn `{ data }` qua `withApi()`.
+  - `GET /api/uploads/condition-photos/:filename` không bọc `withApi()`: khi thành
+    công trả trực tiếp luồng dữ liệu nhị phân của ảnh (`Content-Type: image/jpeg`
+    hoặc `image/png`, `X-Content-Type-Options: nosniff`,
+    `Cache-Control: private, max-age=31536000, immutable`); chỉ khi lỗi mới trả
+    JSON `{ error, code }`.
 
 ## 2. Bảng mã lỗi → HTTP
 
@@ -115,6 +128,10 @@ POST /api/bookings { itemId, startDate, endDate }
 
 Ràng buộc DB tương ứng: [database-design.md](./database-design.md).
 
+> **Trạng thái phê duyệt cách tính tiền cọc và ADR-010:**
+> - **Cách tính tiền cọc (giá trị thay thế `replacement_value_vnd` vs giá thuê):** mã nguồn hiện tại tính theo `% replacement_value_vnd` (theo Q1 trong `docs/planning/backlog.md`), tuy nhiên chưa có biên bản phê duyệt chính thức trong repository — **Trạng thái:** Chờ xác nhận · **Người phê duyệt:** `[Cần xác nhận người phê duyệt]` · **Ngày quyết định:** `[Cần xác nhận ngày quyết định]`.
+> - **Chính sách voucher và hoàn tiền thuê mô phỏng ([ADR-010](./adrs/010-cancellation-compensation.md)):** **Trạng thái:** Đề xuất, chờ phê duyệt · **Người phê duyệt:** `[Cần xác nhận người phê duyệt]` · **Ngày quyết định:** `[Cần xác nhận ngày quyết định]`.
+
 Owner hủy booking đã duyệt sẽ phát voucher 10% cho lượt đặt kế tiếp của Renter;
 voucher được hiển thị trong danh sách đơn thuê và tự áp dụng cho yêu cầu kế tiếp.
 Nếu yêu cầu đó bị từ chối/hủy trước khi nhận thiết bị, voucher trở lại trạng thái
@@ -150,10 +167,10 @@ gian được ghi UTC.
 - **Nhận đồ (`POST /api/bookings/:id/pickup`, `RENTER`):** trong transaction `Serializable`, kiểm tra quyền sở hữu `booking.renterId`, kiểm tra trạng thái nguồn `APPROVED` (sai trạng thái → `ERR-USR-016`), kiểm tra đủ toàn bộ mục checklist theo danh mục, ghi chú bắt buộc khi chọn `NOT_OK`, `1..10` ảnh hợp lệ và `capturedAt` (thiếu/sai → `ERR-USR-013`). Ảnh hợp lệ chỉ là URL `/api/uploads/condition-photos/<uuid>.jpg|png` do chính người gửi tải lên cho đúng lượt thuê và giai đoạn; URL ngoài (`http(s)://`) hay đường dẫn khác bị từ chối. Chuyển `APPROVED → PICKED_UP`, lưu `ConditionReport(PICKUP)` bất biến (trigger DB snapshot `labelSnapshot`/`requiredSnapshot`), ghi `AuditLog("booking.pickup")` và phát `NTF-007` cho Owner.
 - **Trả đồ (`POST /api/bookings/:id/return`, `OWNER`):** trong transaction `Serializable`, kiểm tra quyền sở hữu `item.ownerId`, kiểm tra trạng thái nguồn `PICKED_UP` (sai trạng thái → `ERR-USR-017`), kiểm tra đầy đủ `ConditionReport(RETURN)` tương tự (`ERR-USR-013`). Chuyển `PICKED_UP → RETURNED` (trigger `Booking_check_links` tự ghi `returnedAt` UTC một lần để làm mốc `claim_window_hours`), lưu `ConditionReport(RETURN)` bất biến, ghi `AuditLog("booking.return")` và phát `NTF-008` cho Renter.
 
-## 6. Xét khiếu nại (S3)
+## 6. Xét khiếu nại và quản trị (S3 — đã triển khai)
 
-Owner sở hữu thiết bị hoặc Renter của lượt thuê mở khiếu nại từ trang giao
-nhận. `conditionReportEntryId` phải trỏ đến một hạng mục `NOT_OK` của biên bản
+Owner sở hữu thiết bị hoặc Renter của lượt thuê mở khiếu nại qua `POST /api/claims`
+từ trang giao nhận. `conditionReportEntryId` phải trỏ đến một hạng mục `NOT_OK` của biên bản
 `RETURN` thuộc cùng booking. Cần có đủ hai biên bản và số dư bằng khoản cọc
 ban đầu. Booking phải ở `RETURNED` và chưa có khiếu nại. Đến mốc
 `returnedAt + claim_window_hours`, yêu cầu mở trả `409 ERR-USR-012`.
@@ -191,6 +208,16 @@ hiệu lực cho mỗi booking. Yêu cầu phân xử trùng trả
 `claim.resolve` theo số tiền thực tế bị trừ. Schema dùng `DamageClaim.RESOLVED`
 cho cả hai kết quả. Quy tắc sổ cọc nằm ở mục 7, [ADR-004](./adrs/004-deposit-ledger.md) và
 [ADR-009](./adrs/009-cancellation-deposit-release.md).
+
+### 6.1. Quản trị người dùng, tin đăng, hủy khẩn cấp và nhật ký kiểm toán (Admin — đã triển khai)
+
+Các thao tác quản trị yêu cầu vai trò `ADMIN` đang hoạt động (`isActive = true`),
+được bảo vệ 2 lớp bởi `src/middleware.ts` (`/api/admin/**`) và guard ở tầng service:
+
+- **Quản lý tài khoản:** `GET /api/admin/users` xem danh sách tài khoản, số lượt thuê đang diễn ra và vết kiểm toán gần nhất; `POST /api/admin/users/:id/lock` khóa tài khoản (`ACTIVE → LOCKED`, bắt buộc lý do ≥ 10 ký tự `ERR-USR-023`, chặn khi còn lượt thuê đang hoạt động `ERR-USR-024`, ghi `AuditLog`, phát `NTF-012`); `POST /api/admin/users/:id/unlock` mở khóa (`LOCKED → ACTIVE`, bắt buộc lý do `ERR-USR-023`, ghi `AuditLog`).
+- **Quản lý tin đăng:** `GET /api/admin/items` xem danh sách tin đăng kèm lượt thuê đang diễn ra; `POST /api/admin/items/:id/suspend` tạm ẩn tin vi phạm (`ACTIVE → SUSPENDED`, bắt buộc lý do `ERR-USR-023`, chặn khi còn lượt thuê đang hoạt động `ERR-USR-020`, ghi `AuditLog`, phát `NTF-013`); `POST /api/admin/items/:id/restore` khôi phục tin (`SUSPENDED → ACTIVE`, bắt buộc lý do `ERR-USR-023`, ghi `AuditLog`).
+- **Hủy khẩn cấp bởi Admin:** `POST /api/admin/bookings/:id/cancel` hủy booking trước `PICKED_UP` vì lý do an toàn sàn (bắt buộc lý do ≥ 10 ký tự `ERR-USR-023`, hoàn cọc `RELEASE`, nhả lịch `FREE`, ghi `AuditLog`).
+- **Nhật ký kiểm toán:** `GET /api/admin/audit-logs` đọc `AuditLog` append-only (hỗ trợ lọc `scope`, `entity`, `limit`).
 
 ## 7. Quy tắc sổ cọc (DepositLedger)
 
@@ -241,19 +268,21 @@ sprint, chưa tồn tại.
 | `POST` | `/api/admin/items/:id/suspend` | Admin | ✅ | Tạm ẩn tin đăng vi phạm (`ACTIVE → SUSPENDED`), kiểm tra Q9/Q10 (`ERR-USR-020`/`ERR-USR-023`), ghi `AuditLog`, phát `NTF-013` |
 | `POST` | `/api/admin/items/:id/restore` | Admin | ✅ | Bỏ ẩn tin đăng (`SUSPENDED → ACTIVE`), kiểm tra Q10 (`ERR-USR-023`), ghi `AuditLog` (không phát thông báo) |
 | `GET` | `/api/admin/audit-logs` | Admin | ✅ | Nhật ký kiểm toán chỉ đọc (`AuditLog` append-only), hỗ trợ lọc `scope`, `entity`, `limit` (E3-F4-T3) |
+| `POST` | `/api/admin/bookings/:id/cancel` | Admin | ✅ | Hủy khẩn cấp booking trước `PICKED_UP` vì lý do an toàn sàn (`ERR-USR-023`, hoàn cọc `RELEASE`, ghi `AuditLog`) |
 | `GET/POST` | `/api/items` | Owner | ✅ | Danh sách thiết bị của tôi & tạo tin mới (US-002) |
 | `GET` | `/api/notifications` | đã đăng nhập | ✅ | Danh sách thông báo in-app & số chưa đọc (US-006 / B3) |
 | `POST` | `/api/notifications/:id/read` | đã đăng nhập (chính chủ) | ✅ | Đánh dấu đã đọc một thông báo |
 | `POST` | `/api/notifications/read-all` | đã đăng nhập | ✅ | Đánh dấu đã đọc toàn bộ thông báo của user hiện tại |
 | `GET` | `/api/items/mine` | Owner | ✅ | Danh sách tin của chính Owner đang đăng nhập (US-003) |
-| `GET` | `/api/items/mine/:id` | Owner/Admin | ✅ | Chi tiết tin thuộc sở hữu Owner hoặc Admin (gồm `ARCHIVED`/`SUSPENDED`, US-003) |
+| `GET` | `/api/items/mine/:id` | Owner/Admin | ✅ | Chi tiết tin thuộc sở hữu Owner hoặc Admin (gồm `ARCHIVED`/`SUSPENDED`, **chỉ hỗ trợ `GET`**; cập nhật/lưu trữ dùng `PATCH /api/items/:id` — US-003) |
 | `PATCH` | `/api/items/:id` | Owner | ✅ | Cập nhật/lưu trữ thiết bị (US-003) |
-| `GET` | `/api/items/search` | công khai | ✅ | Tìm kiếm/lọc tin công khai (US-004): `q`, `categoryId`, `from`, `to`, `sort=newest\|price_asc\|price_desc`, `page`, `pageSize` (1..48). Trả `{ data: { items, total, page, pageSize } }` |
+| `GET` | `/api/items/search` | công khai | ✅ | Tìm kiếm/lọc tin công khai — **ai cũng có thể gọi, không cần đăng nhập**, **không dùng `/available`** (US-004): `q`, `categoryId`, `from`, `to`, `sort=newest\|price_asc\|price_desc`, `page`, `pageSize` (1..48). Trả `{ data: { items, total, page, pageSize } }` |
 | `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
 | `DELETE` | `/api/items/:id` | Owner | 🚧 S1 | Xóa mềm/lưu trữ nâng cao ngoài phạm vi `PATCH` (US-003 dùng `PATCH` status `ARCHIVED`) |
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
 | `GET` | `/api/vouchers` | Renter | 🚧 | Đề xuất — ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016, chờ duyệt #314) |
 | `GET` | `/api/bookings/owner` | Owner | ✅ | Danh sách đơn thuê thuộc thiết bị của Owner (US-007) |
+| `GET` | `/api/owner/analytics/utilization` | Owner | 🚧 | Đề xuất — thống kê tỷ lệ sử dụng đồ theo `CalendarDay` (`from`/`to` ≤ 90 ngày, `limit` ≤ 50, không lộ dữ liệu Renter; US-017, chờ duyệt #317) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
 | `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `RELEASE` 100% cọc + `NTF-003`, US-007) |
 | `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy trước `PICKED_UP` (`RELEASE` 100% cọc; ghi hoàn tiền thuê mô phỏng theo Q5/E-R5; Owner hủy cấp voucher 10% + strike; `NTF-005`/`NTF-006`) |
@@ -265,12 +294,24 @@ sprint, chưa tồn tại.
 | `POST` | `/api/claims` | Owner/Renter của booking | ✅ | Nhận `{ bookingId, conditionReportEntryId, amountRequestedVnd, reason }`. Trả `{ data: { id, status: "OPEN" } }` |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
 | `POST` | `/api/admin/claims/:id/resolve` | Admin | ✅ | Trả `{ data: { id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd } }` |
+| `POST` | `/api/bookings/:id/reviews` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — gửi đánh giá hai chiều (1–5 sao) khi booking `CLOSED`/`RESOLVED` đã quyết toán; máy chủ tự xác định người nhận (US-015, chờ duyệt #311) |
+| `GET` | `/api/bookings/:id/review-status` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — kiểm tra người gọi đã đánh giá hoặc đủ điều kiện đánh giá lượt thuê chưa (US-015, chờ duyệt #311) |
+| `GET` | `/api/users/:id/review-summary` | Người có quyền xem hồ sơ | 🚧 | Đề xuất (chưa phê duyệt) — trả điểm trung bình và số lượt tổng hợp; không lộ danh tính người chấm hay chi tiết lượt thuê (US-015, chờ duyệt #311) |
 
-Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
-`GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002/US-003
-(danh sách thiết bị của tôi + tạo tin), và `GET /api/items/mine` + `PATCH /api/items/:id`
-đã hoàn thành cho US-003. Dòng `/api/items/available?from=&to=` cũ được gộp vào
-`/api/items/search` với tham số `from`/`to`.
+Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` — **ai cũng có thể gọi
+(công khai, không cần đăng nhập)**, không phải `GET /api/items` và **không dùng `/available`**
+(endpoint `/api/items/available` không tồn tại; lọc ngày trống dùng tham số `from`/`to` trên
+`GET /api/items/search`). Collection `/api/items` là CRUD của Owner theo US-002/US-003
+(danh sách thiết bị của tôi + tạo tin); cho US-003, `/api/items/mine` và `/api/items/mine/:id`
+chỉ hỗ trợ `GET`, còn cập nhật/lưu trữ tin dùng `PATCH /api/items/:id`.
+
+### 8.1. Hạng mục chỉ có trong cấu trúc dữ liệu (schema) — chưa phát hành
+
+Các hạng mục sau mới chỉ tồn tại trong `prisma/schema.prisma`, **chưa có API hay giao diện
+đã phát hành** và không được mô tả như tính năng đã hoàn thành:
+
+- **Đánh giá (`Review`):** mới có model `Review` trong schema để dự phòng lưu điểm đánh giá (1–5) và nhận xét theo `bookingId`; chưa phát hành endpoint hay luồng UI.
+- **Chặn ngày bảo trì (`CalendarDayKind.BLOCKED`):** enum `CalendarDayKind` đã có giá trị `BLOCKED` trong schema/migration, nhưng chưa phát hành API hay giao diện cho Owner tự chặn/mở ngày bảo trì.
 
 Quy tắc lọc và phân trang của `/api/items/search` (#292): tin chỉ vào kết quả khi tin
 `ACTIVE`, chủ đang hoạt động và, nếu có `from`/`to`, **mọi** ngày trong khoảng có dòng

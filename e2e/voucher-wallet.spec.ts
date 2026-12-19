@@ -27,10 +27,15 @@ test.describe("Voucher wallet and booking selection journey", () => {
     const itemTitle = `E2E Voucher Gear ${suffix}`;
     const voucherCode = `GL-E2E-${suffix}`;
 
-    const [seedRenter, owner, category] = await Promise.all([
+    const [seedRenter, owner, category, activePickupPoint] = await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { email: "an@gearloop.local" } }),
       prisma.user.findUniqueOrThrow({ where: { email: "mai@gearloop.local" } }),
       prisma.category.findFirstOrThrow({ orderBy: { id: "asc" } }),
+      prisma.pickupPoint.findFirstOrThrow({
+        where: { status: "ACTIVE" },
+        orderBy: { id: "asc" },
+        select: { id: true },
+      }),
     ]);
 
     const renter = await prisma.user.create({
@@ -60,6 +65,9 @@ test.describe("Voucher wallet and booking selection journey", () => {
         },
         depositPolicy: {
           create: { percent: 20 },
+        },
+        pickupPoints: {
+          create: [{ pickupPointId: activePickupPoint.id }],
         },
         calendarDays: {
           create: [

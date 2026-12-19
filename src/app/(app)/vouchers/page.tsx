@@ -11,6 +11,7 @@ import {
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
+import { AppError } from "@/server/errors";
 import {
   listMyVouchers,
   type VoucherWalletItem,
@@ -50,7 +51,16 @@ export default async function VouchersPage() {
     return <ForbiddenState />;
   }
 
-  const vouchers = await listMyVouchers({ id: user.id, role: user.role });
+  let vouchers: VoucherWalletItem[];
+  try {
+    vouchers = await listMyVouchers({ id: user.id, role: user.role });
+  } catch (err) {
+    if (err instanceof AppError) {
+      if (err.status === 401) redirect("/login");
+      if (err.status === 403) return <ForbiddenState />;
+    }
+    throw err;
+  }
 
   return (
     <div className="page-width flex flex-col gap-6 py-8">

@@ -96,6 +96,41 @@ export const bookingRepository = {
     });
   },
 
+  async findActiveItemPickupPoint(
+    tx: Prisma.TransactionClient,
+    itemId: number,
+    pickupPointId: number,
+  ) {
+    const link = await tx.itemPickupPoint.findFirst({
+      where: {
+        itemId,
+        pickupPointId,
+        pickupPoint: { status: "ACTIVE" },
+      },
+      select: {
+        pickupPoint: {
+          select: {
+            id: true,
+            name: true,
+            publicAddress: true,
+            district: true,
+            city: true,
+          },
+        },
+      },
+    });
+    return link?.pickupPoint ?? null;
+  },
+
+  async countActiveItemPickupPoints(
+    tx: Prisma.TransactionClient,
+    itemId: number,
+  ): Promise<number> {
+    return tx.itemPickupPoint.count({
+      where: { itemId, pickupPoint: { status: "ACTIVE" } },
+    });
+  },
+
   async createBooking(
     tx: Prisma.TransactionClient,
     data: {
@@ -107,6 +142,10 @@ export const bookingRepository = {
       depositVnd: number;
       voucherDiscountVnd: number;
       appliedVoucherId: number | null;
+      pickupPointId?: number | null;
+      pickupPointName?: string | null;
+      pickupPointAddress?: string | null;
+      pickupPointArea?: string | null;
     },
   ) {
     return tx.booking.create({
@@ -120,6 +159,10 @@ export const bookingRepository = {
         depositVnd: data.depositVnd,
         voucherDiscountVnd: data.voucherDiscountVnd,
         appliedVoucherId: data.appliedVoucherId,
+        pickupPointId: data.pickupPointId ?? null,
+        pickupPointName: data.pickupPointName ?? null,
+        pickupPointAddress: data.pickupPointAddress ?? null,
+        pickupPointArea: data.pickupPointArea ?? null,
       },
       select: { id: true },
     });

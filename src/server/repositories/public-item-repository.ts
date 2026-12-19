@@ -1,5 +1,5 @@
 import { prisma } from "../db/client";
-import { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import type { ItemSort } from "../../lib/validation/item-search";
 
 // Chặn trên payload của cửa sổ FREE: cửa sổ này chỉ phục vụ phần availability của trang chi tiết.
@@ -140,6 +140,23 @@ const itemDetailSelect = {
     orderBy: { minDays: "asc" },
   },
   depositPolicy: { select: { percent: true } },
+  // Chỉ lấy điểm nhận đồ công khai đã kiểm duyệt (ACTIVE) gắn với chính tin này; không chọn createdById.
+  pickupPoints: {
+    where: { pickupPoint: { status: "ACTIVE" } },
+    orderBy: [{ pickupPoint: { name: "asc" } }, { pickupPointId: "asc" }],
+    select: {
+      pickupPoint: {
+        select: {
+          id: true,
+          name: true,
+          publicAddress: true,
+          district: true,
+          city: true,
+          note: true,
+        },
+      },
+    },
+  },
   // Cửa sổ FREE từ hôm nay trở đi, chặn trên 366 ngày; service gộp thành khung availability.
   calendarDays: {
     where: { kind: "FREE", date: { gte: utcDay(todayUtc()) } },
@@ -151,9 +168,12 @@ const itemDetailSelect = {
 
 export type PublicItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
 
-export async function findPublicItemById(id: number): Promise<PublicItemDetailRow | null> {
+export async function findPublicItemById(
+  id: number,
+  db: PrismaClient = prisma,
+): Promise<PublicItemDetailRow | null> {
   // Không lọc owner.isActive ở đây: service chịu trách nhiệm kiểm tra chủ bị khóa và chọn mã lỗi.
-  return prisma.item.findFirst({
+  return db.item.findFirst({
     where: { id, status: "ACTIVE" },
     select: itemDetailSelect,
   });

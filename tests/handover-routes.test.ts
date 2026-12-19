@@ -51,6 +51,11 @@ const sampleHandover: BookingHandoverDetailView = {
     totalVnd: 600_000,
     depositVnd: 19_250_000,
     heldDepositVnd: 19_250_000,
+    pickupPoint: {
+      name: "Cổng Parabol Bách Khoa",
+      address: "Số 1 Đại Cồ Việt",
+      area: "Hai Bà Trưng, Hà Nội",
+    },
     returnedAt: null,
     claimWindowHours: 48,
     autoReleaseDeadlineAt: null,
@@ -59,6 +64,18 @@ const sampleHandover: BookingHandoverDetailView = {
   checklistTemplate: [{ id: 1, label: "Cảm biến", required: true }],
   pickupReport: null,
   returnReport: null,
+  handoverOtc: {
+    pickup: {
+      issuedAt: "2030-07-01T01:00:00.000Z",
+      usedAt: "2030-07-10T09:00:00.000Z",
+      counterpartyCode: null,
+    },
+    return: {
+      issuedAt: "2030-07-01T01:00:00.000Z",
+      usedAt: null,
+      counterpartyCode: null,
+    },
+  },
   canSubmitPickup: false,
   canSubmitReturn: true,
   claim: null,
@@ -104,14 +121,27 @@ describe("handover & upload API routes", () => {
     const validRes = await postPickup(
       new Request("http://localhost/api/bookings/101/pickup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ capturedAt: "2030-07-10T09:00:00.000Z", entries: [] }),
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": "pickup-retry-1",
+        },
+        body: JSON.stringify({
+          otcCode: "AB2K9M",
+          capturedAt: "2030-07-10T09:00:00.000Z",
+          entries: [],
+        }),
       }),
       { params: Promise.resolve({ id: "101" }) },
     );
 
     expect(validRes.status).toBe(200);
     expect(await validRes.json()).toEqual({ data: sampleHandover });
+    expect(mocks.confirmBookingPickup).toHaveBeenCalledWith(
+      { id: 4, role: "RENTER" },
+      "101",
+      expect.objectContaining({ otcCode: "AB2K9M" }),
+      { idempotencyKey: "pickup-retry-1" },
+    );
   });
 
   it("POST /api/bookings/[id]/return ánh xạ lỗi AppError từ service", async () => {

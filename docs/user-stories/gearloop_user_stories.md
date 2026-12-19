@@ -29,9 +29,15 @@ Các story dưới đây là **đề xuất** của Epic 4; không tính vào 13
 
 | Mã | Tên story | Mô tả ngắn | Vai trò | Tôi muốn | Để đạt được | Mức ưu tiên | Trạng thái | Sprint dự kiến |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| US-015 | Đánh giá hai chiều sau quyết toán | Sau khi lượt thuê đã đóng (`CLOSED`) hoặc giải quyết tranh chấp (`RESOLVED`) và hoàn tất quyết toán, cả Owner và Renter đều có thể chấm điểm đối phương (1–5 sao) tối đa một lần; hồ sơ chỉ hiện điểm trung bình và số lượt tổng hợp cho người có quyền xem | Owner / Renter | đánh giá đối phương sau khi lượt thuê đã hoàn tất quyết toán và xem điểm tổng hợp của đối tác trên hồ sơ được phép truy cập | xây dựng uy tín hai chiều minh bạch mà vẫn bảo vệ quyền riêng tư người chấm và chi tiết giao dịch | Đề xuất P1 (chưa phê duyệt) | Chờ duyệt Contract #311 | Sprint 4 |
 | US-016 | Ví voucher và quyền chọn dùng phiếu | Xem phiếu giảm giá được cấp khi chủ đồ hủy; chọn dùng một phiếu hoặc giữ lại khi đặt thuê | Renter | xem các voucher mình có và tự chọn dùng hay giữ lại khi đặt thuê | dùng phiếu cho lượt thuê mình thấy có lợi nhất thay vì bị tự áp dụng | Đề xuất P1 (Could) | Chờ duyệt Contract #314 | Sprint 4 |
+| US-017 | Thống kê mức độ sử dụng đồ của chủ sở hữu | Xem tỷ lệ ngày đã đặt trên tổng ngày mở cho thuê theo từng món đồ trong tối đa 90 ngày gần nhất | Owner | xem mức độ sử dụng từng thiết bị của mình theo khoảng ngày | biết thiết bị nào đang hoạt động hiệu quả để điều chỉnh giá hoặc lịch bảo trì mà không xem dữ liệu người thuê | Đề xuất P2 (Could) | Chờ duyệt Contract #317 | Sprint 4 |
+
+**Mục tiêu US-015 (`Đề xuất — chưa phê duyệt`):** Mở lại tính năng đánh giá hai chiều ở phạm vi đề xuất P1 (không phải bản sửa `US-001–013`), phụ thuộc `US-011` (trả đồ) và `US-012` (giải quyết tranh chấp). Đặc tả: `gearloop_user_story_specs.md` mục US-015; hợp đồng chi tiết: `../planning/e4-f9-t1-mutual-review-contract.md`.
 
 **Mục tiêu US-016:** Renter chủ động với quyền lợi đền bù của mình (E-R5, ADR-010). Đặc tả: `gearloop_user_story_specs.md` mục US-016; hợp đồng chi tiết: `../planning/e4-f10-t1-voucher-wallet-contract.md`.
+
+**Mục tiêu US-017:** Owner theo dõi tỷ lệ sử dụng từng thiết bị từ `CalendarDay` (bỏ qua ngày bảo trì và ngày chưa mở), tối đa 90 ngày quá khứ và 50 món/trang, không lộ dữ liệu người thuê. Đặc tả: `gearloop_user_story_specs.md` mục US-017; hợp đồng chi tiết: `../planning/e4-f11-t1-usage-analytics-contract.md`.
 
 ## Báo cáo xây dựng lại (thêm / sửa / gộp)
 
@@ -47,7 +53,7 @@ Các story dưới đây là **đề xuất** của Epic 4; không tính vào 13
 
 **Bổ sung 7 story cùng độ cao để phủ trọn vòng đời:** quản lý tin (US-003), duyệt/từ chối (US-007), hủy chưa bắt đầu (US-008), xác nhận nhận đồ (US-010), xác nhận trả đồ (US-011), phân xử tranh chấp (US-012), quản trị nền tảng (US-013).
 
-**Cố ý KHÔNG thành story:** checklist nhận–trả (chi tiết của US-010/US-011) · hoàn tự động 48h (tham số quy tắc của US-009) · chống trùng lịch (quy tắc của US-005) · review 2 chiều sau phiên (Should trong spec — chốt khi bàn phạm vi). Tất cả thuộc BusinessRules / Acceptance Criteria.
+**Cố ý KHÔNG thành story (trong 13 story nền MVP):** checklist nhận–trả (chi tiết của US-010/US-011) · hoàn tự động 48h (tham số quy tắc của US-009) · chống trùng lịch (quy tắc của US-005) · review 2 chiều sau phiên (ban đầu không thuộc 13 story nền; nay được mở đề xuất P1 ở **US-015 — chưa phê duyệt**, chờ duyệt Contract #311). Tất cả quy tắc nền còn lại thuộc BusinessRules / Acceptance Criteria.
 
 **Vai:** đúng 4 vai Owner/Renter/Admin/System; cọc do **System** tự động giữ/hoàn, **Admin** quyết trừ qua phân xử (US-012) — không có vai "Trung gian" thứ tư.
 

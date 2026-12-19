@@ -168,6 +168,17 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-013-05 | Khóa tài khoản phát NTF-012 cho người bị khóa; ẩn tin phát NTF-013 cho Owner; mở khóa/bỏ ẩn không có sự kiện riêng | Đã chốt | specs §5 US-013 (dòng 1374) |
 | BR-013-06 | Chỉ ADMIN được khóa/mở khóa tài khoản và ẩn/bỏ ẩn tin; vai khác thao tác bị từ chối với ERR-USR-008 | Đã chốt | specs §5 US-013 (dòng 1375) |
 
+### US-015 — Đánh giá hai chiều sau quyết toán (6) — `[ĐỀ XUẤT — CHỜ DUYỆT #311]`
+
+| Mã | Tóm tắt | Trạng thái | Nguồn |
+| --- | --- | --- | --- |
+| BR-015-01 | Mỗi người tham gia lượt thuê (`OWNER` hoặc `RENTER`) chỉ được gửi tối đa một đánh giá cho lượt đó (`UNIQUE(bookingId, authorId)`), cho phép tối đa 2 bản ghi/lượt thuê (hai chiều) | Đề xuất (chưa phê duyệt) | specs §5 US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
+| BR-015-02 | Chỉ cho phép chấm khi booking ở `CLOSED` hoặc `RESOLVED` **và** đã hoàn tất quyết toán (không còn claim `OPEN`/`UNDER_REVIEW`, số dư cọc trên `DepositLedger` bằng 0); sai điều kiện → `ERR-USR-026` | Đề xuất (chưa phê duyệt) | specs §5 US-015; US-011; US-012 |
+| BR-015-03 | Máy chủ tự xác định `authorId` từ phiên đăng nhập và `targetId` (người nhận) từ `booking` (`renterId` ↔ `item.ownerId`); không tin giá trị do client gửi lên | Đề xuất (chưa phê duyệt) | specs §5 US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
+| BR-015-04 | Điểm `rating` bắt buộc là số nguyên trong đoạn `[1, 5]` (kiểm tra ở Zod/service và ràng buộc DB `CHECK (rating BETWEEN 1 AND 5)`); nhận xét (`comment`) tùy chọn, tối đa 500 ký tự | Đề xuất (chưa phê duyệt) | specs §5 US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
+| BR-015-05 | Quyền riêng tư tổng hợp: chỉ người có quyền xem hồ sơ người nhận mới thấy điểm trung bình và số lượt tổng hợp; **không** trả về danh tính người chấm (`authorId`/tên) hay chi tiết lượt thuê (`bookingId`/thiết bị) | Đề xuất (chưa phê duyệt) | specs §5 US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
+| BR-015-06 | Chỉ `OWNER` sở hữu thiết bị hoặc `RENTER` của chính booking đó (tài khoản đang hoạt động) được gửi đánh giá; `ADMIN` và người ngoài không được chấm; gửi trùng trả `ERR-USR-027` | Đề xuất (chưa phê duyệt) | specs §5 US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
+
 ### US-016 — Ví voucher và quyền chọn dùng phiếu (5) — `[ĐỀ XUẤT — CHỜ DUYỆT #314]`
 
 | Mã | Tóm tắt | Trạng thái | Nguồn |
@@ -177,6 +188,16 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-016-03 | Giữ ADR-010: giảm `floor(tiền thuê × 10%)`, không giảm cọc, giảm 0 đ không tiêu thụ, dùng một lần, không hết hạn, hoàn đúng một lần khi bị từ chối/hủy trước `PICKED_UP` | Đề xuất | specs §5 US-016; ADR-010 |
 | BR-016-04 | Máy chủ kiểm tra chủ sở hữu và trạng thái phiếu trong transaction tạo đơn; sai → `ERR-USR-025` và không ghi gì | Đề xuất | specs §5 US-016; [hợp đồng](../planning/e4-f10-t1-voucher-wallet-contract.md) §5 |
 | BR-016-05 | Không chuyển nhượng, không quy đổi tiền mặt (Q6); Owner/Admin không xem, không sửa ví | Đề xuất | specs §5 US-016 |
+
+### US-017 — Thống kê mức độ sử dụng đồ của chủ sở hữu (5) — `[ĐỀ XUẤT — CHỜ DUYỆT #317]`
+
+| Mã | Tóm tắt | Trạng thái | Nguồn |
+| --- | --- | --- | --- |
+| BR-017-01 | Công thức `BOOKED / (BOOKED + FREE)` trên `CalendarDay` trong `[from, to]`; bỏ qua `BLOCKED` và ngày chưa mở; mẫu số `0` trả `null` (`N/A`) | Đề xuất | specs §5 US-017; [hợp đồng](../planning/e4-f11-t1-usage-analytics-contract.md) §1 |
+| BR-017-02 | Chỉ `OWNER` đang hoạt động được xem thống kê đồ của chính mình; sai role trả `ERR-USR-008`, `itemId` của chủ khác trả `ERR-USR-004` | Đề xuất | specs §5 US-017 |
+| BR-017-03 | Khoảng ngày `from <= to`, giới hạn tối đa 90 ngày trong quá khứ; `from > to` trả `ERR-USR-003`, vượt giới hạn trả `ERR-USR-005` | Đề xuất | specs §5 US-017 |
+| BR-017-04 | Phân trang tối đa 50 món mỗi trang (`limit <= 50`), thứ tự ổn định theo `id` | Đề xuất | specs §5 US-017 |
+| BR-017-05 | Phản hồi và giao diện không được trả bất kỳ dữ liệu người thuê nào (`renterId`, tên, email, `bookingId`) | Đề xuất | specs §5 US-017 |
 
 ## 3. Quy tắc nghiệp vụ sống còn
 
@@ -238,6 +259,8 @@ Phụ lục D. Theo dõi trạng thái chốt tại
 | Q13 | US-012 (phân xử) Should → Must? |
 | Q14 | Chat/thương lượng giá có làm trong 6 tuần (đề xuất giữ Won't)? |
 | Q15 | US-016: đổi tự áp dụng voucher (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng? (chờ duyệt ở #314) |
+| Q16 | US-017: chốt công thức & giới hạn thống kê sử dụng đồ cho Owner? (chờ duyệt ở #317) |
+| Q17 | US-015: mở lại đánh giá hai chiều (Owner ↔ Renter) sau quyết toán (`CLOSED`/`RESOLVED`), đổi unique `Review` sang `(bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)` và hiển thị điểm trung bình/số lượt ẩn danh trên hồ sơ? (Đề xuất — chờ duyệt ở #311) |
 
 ## 6. Liên kết liên quan
 
