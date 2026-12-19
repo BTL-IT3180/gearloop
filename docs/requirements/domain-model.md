@@ -26,6 +26,7 @@ Nguồn: [../user-stories/gearloop_user_stories.md](../user-stories/gearloop_use
 | DamageClaim | Khiếu nại hư hỏng mở từ biên bản RETURN có `NOT_OK`, do Admin xét; specs gọi thực thể này là `Dispute` |
 | AuditLog | Nhật ký append-only mọi thao tác quản trị nhạy cảm (phân xử, khóa user, ẩn tin): ai, khi nào, lý do, trạng thái trước→sau; không sửa/xóa |
 | RentalVoucher | Phiếu giảm 10% tiền thuê cấp cho Renter khi Owner hủy booking `APPROVED` (E-R5, ADR-010); dùng một lần, hoàn khi đơn dùng phiếu bị từ chối/hủy trước `PICKED_UP`. Đề xuất US-016: Renter xem ví và tự chọn phiếu |
+| Review | `[Đề xuất US-015 — chưa phê duyệt]` Đánh giá hai chiều sau khi lượt thuê đã đóng (`CLOSED`) hoặc giải quyết tranh chấp (`RESOLVED`) và hoàn tất quyết toán; mỗi bên (`OWNER`/`RENTER`) chấm tối đa một lần cho lượt đó (`UNIQUE(bookingId, authorId)`), điểm nguyên `1..5`, người nhận (`targetId`) do máy chủ tự xác định |
 | PolicySetting | Cấu hình chính sách key–value toàn sàn: `claim_window_hours`, `deposit_cap_percent`, `suspension_threshold` |
 
 Quy ước đặt tên: **Owner/Renter** là tên nghiệp vụ và schema sau đợt đổi tên
@@ -45,6 +46,7 @@ mỗi mục, không đồng bộ tùy tiện.
 | Bàn giao | Biên bản nhận (PICKUP) và trả (RETURN) làm cổng chuyển trạng thái, bằng chứng ảnh + checklist kép | US-010, US-011 |
 | Khiếu nại | Mở claim từ biên bản RETURN có NOT_OK, Admin đối chiếu hai biên bản và phân xử | US-012 |
 | Quản trị | Khóa/mở tài khoản, ẩn/bỏ ẩn tin, mọi thao tác ghi audit log; policy settings | US-013, US-012 |
+| Đánh giá `[Đề xuất — chưa phê duyệt]` | Đánh giá hai chiều (Owner ↔ Renter) sau khi lượt thuê `CLOSED`/`RESOLVED` và hoàn tất quyết toán; hiển thị điểm trung bình và số lượt tổng hợp trên hồ sơ theo quyền riêng tư | US-015 (đề xuất P1) |
 | Thông báo | Sự kiện in-app NTF-001…NTF-013 gắn với từng chuyển trạng thái (specs Phụ lục B3) | xuyên suốt |
 
 ## 3. Bản đồ thực thể mức khái niệm
@@ -133,6 +135,8 @@ E-R9). Quy tắc chi tiết: [./business-rules.md](./business-rules.md).
 | Xem khiếu nại toàn sàn, phân xử | — | — | Có | — |
 | Khóa / mở khóa tài khoản | — | — | Có | chặn đăng nhập tài khoản `LOCKED` |
 | Xem ví voucher, chọn phiếu khi đặt (đề xuất US-016) | — | Có (chỉ phiếu của mình) | — | — |
+| Gửi đánh giá hai chiều sau quyết toán (đề xuất US-015, chưa phê duyệt) | Có (chỉ lượt thuê trên tin của mình, tối đa 1 lần) | Có (chỉ lượt thuê của mình, tối đa 1 lần) | — | xác định `targetId`, kiểm tra `CLOSED`/`RESOLVED` & quyết toán |
+| Xem điểm trung bình & số lượt tổng hợp trên hồ sơ (đề xuất US-015, chưa phê duyệt) | Có (chỉ người có quyền xem hồ sơ người nhận; không lộ người chấm/lượt thuê) | Có (chỉ người có quyền xem hồ sơ người nhận; không lộ người chấm/lượt thuê) | Có | ẩn danh tính người chấm và chi tiết lượt thuê |
 | Xem thống kê sử dụng đồ từ `CalendarDay` (đề xuất US-017) | Có (chỉ đồ của mình, không lộ dữ liệu Renter) | — | — | — |
 | Đọc toàn bộ audit log | — | — | Có | ghi vết tự động |
 
