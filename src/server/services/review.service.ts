@@ -3,6 +3,7 @@ import {
   type BookingStatus,
   type ClaimStatus,
   type PrismaClient,
+  type Role,
 } from "@prisma/client";
 import { summarizeDeposit, type DepositAmount } from "../../features/deposits/rules";
 import { parseBookingId } from "../../lib/validation/booking";
@@ -41,6 +42,15 @@ export type UserReviewSummaryView = {
   targetUserId: number;
   averageRating: number | null;
   reviewCount: number;
+};
+
+export type UserProfileReviewSummaryView = {
+  user: {
+    id: number;
+    fullName: string;
+    role: Role;
+  };
+  summary: UserReviewSummaryView;
 };
 
 const ELIGIBLE_BOOKING_STATUSES: ReadonlySet<BookingStatus> = new Set([
@@ -263,17 +273,11 @@ export async function getBookingReviewStatus(
   };
 }
 
-/**
- * E4-F9-T2 (#312 / US-015): Trả điểm trung bình và số lượt đánh giá tổng hợp cho hồ sơ người dùng.
- * - Kiểm tra quyền xem hồ sơ nghiêm ngặt phía máy chủ theo hợp đồng #311 §5.
- * - Tuyệt đối không trả danh tính người chấm, nội dung nhận xét hay chi tiết lượt thuê.
- */
-export async function getUserReviewSummary(
+async function resolveAuthorizedTargetUser(
   actor: ServiceActor | null | undefined,
   rawTargetUserId: unknown,
-  options?: { db?: PrismaClient },
-): Promise<UserReviewSummaryView> {
-  const db = options?.db ?? prisma;
+  db: PrismaClient,
+) {
   const viewer = await assertActiveAccount(
     actor,
     db,
@@ -309,6 +313,26 @@ export async function getUserReviewSummary(
     throw new AppError("ERR-USR-008");
   }
 
+  return targetUser;
+}
+
+/**
+ * E4-F9-T2 (#312 / US-015): Trả điểm trung bình và số lượt đánh giá tổng hợp cho hồ sơ người dùng.
+ * - Kiểm tra quyền xem hồ sơ nghiêm ngặt phía máy chủ theo hợp đồng #311 §5.
+ * - Tuyệt đối không trả danh tính người chấm, nội dung nhận xét hay chi tiết lượt thuê.
+ */
+export async function getUserReviewSummary(
+  actor: ServiceActor | null | undefined,
+  rawTargetUserId: unknown,
+  options?: { db?: PrismaClient },
+): Promise<UserReviewSummaryView> {
+  const db = options?.db ?? prisma;
+  const targetUser = await resolveAuthorizedTargetUser(
+    actor,
+    rawTargetUserId,
+    db,
+  );
+
   const aggregate = await reviewRepository.aggregateReviewsByTarget(
     db,
     targetUser.id,
@@ -319,4 +343,56 @@ export async function getUserReviewSummary(
     averageRating: aggregate.averageRating,
     reviewCount: aggregate.reviewCount,
   };
+}
+
+/**
+ * E4-F9-T3 (#313 / US-015): Trả thông tin hồ sơ tối thiểu (tên, vai trò) cùng điểm đánh giá tổng hợp
+ * cho trang hồ sơ `/users/[id]`, dùng cùng kiểm tra quyền với `getUserReviewSummary`.
+ * Tuyệt đối không trả email, danh tính người chấm, nhận xét hay chi tiết lượt thuê.
+ */
+export async function getUserProfileReviewSummary(
+  actor: ServiceActor | null | undefined,
+  rawTargetUserId: unknown,
+  options?: { db?: PrismaClient },
+): Promise<UserProfileReviewSummaryView> {
+  const db = options?.db ?? prisma;
+  const targetUser = await resolveAuthorizedTargetUser(
+    actor,
+    rawTargetUserId,
+    db,
+  );
+  const aggregate = await reviewRepository.aggregateReviewsByTarget(
+    db,
+    targetUser.id,
+  );
+
+  return {
+    user: {
+      id: targetUser.id,
+      fullName: targetUser.fullName,
+      role: targetUser.role,
+    },
+    summary: {
+      targetUserId: targetUser.id,
+      averageRating: aggregate.averageRating,
+      reviewCount: aggregate.reviewCount,
+    },
+  };
+}
+
+/**
+ * E4-F9-T3 (#313 / US-015): Lấy điểm tổng hợp của chủ thiết bị trên trang `/items/[id]`
+ * cho người dùng đã đăng nhập có quyền xem hồ sơ chủ tin, không thay đổi hợp đồng `PublicItemDetail`.
+ */
+export async function getItemOwnerReviewSummary(
+  actor: ServiceActor | null | undefined,
+  itemId: number,
+  options?: { db?: PrismaClient },
+): Promise<UserReviewSummaryView | null> {
+  const db = options?.db ?? prisma;
+  const ownerId = await reviewRepository.findActiveItemOwnerId(db, itemId);
+  if (ownerId === null) {
+    return null;
+  }
+  return getUserReviewSummary(actor, ownerId, { db });
 }

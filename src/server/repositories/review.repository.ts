@@ -31,6 +31,7 @@ export type CreatedReviewRecord = {
 
 export type TargetUserProfileRecord = {
   id: number;
+  fullName: string;
   role: Role;
   isActive: boolean;
 };
@@ -138,6 +139,7 @@ export const reviewRepository = {
       where: { id: userId },
       select: {
         id: true,
+        fullName: true,
         role: true,
         isActive: true,
       },
@@ -153,6 +155,17 @@ export const reviewRepository = {
       select: { id: true },
     });
     return activeItem !== null;
+  },
+
+  async findActiveItemOwnerId(
+    db: DbClient,
+    itemId: number,
+  ): Promise<number | null> {
+    const item = await db.item.findFirst({
+      where: { id: itemId, status: "ACTIVE" },
+      select: { ownerId: true },
+    });
+    return item?.ownerId ?? null;
   },
 
   async hasSharedBookingRelationship(

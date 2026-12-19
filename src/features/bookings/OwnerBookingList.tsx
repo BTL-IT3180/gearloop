@@ -296,13 +296,22 @@ export function OwnerBookingList({
                 )}
 
                 {canViewHandover && (
-                  <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                  <div className="flex flex-col gap-2 border-t border-[var(--color-border-subtle)] pt-4 sm:flex-row sm:flex-wrap">
                     <Link
                       href={`/bookings/${booking.id}/handover`}
                       className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-bg-base)] sm:w-auto"
                     >
                       Xem biên bản giao nhận
                     </Link>
+                    {(booking.status === "CLOSED" ||
+                      booking.status === "RESOLVED") && (
+                      <Link
+                        href={`/bookings/${booking.id}/handover#danh-gia`}
+                        className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                      >
+                        Đánh giá lượt thuê
+                      </Link>
+                    )}
                   </div>
                 )}
               </CardContent>
