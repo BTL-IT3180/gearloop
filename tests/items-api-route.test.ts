@@ -63,6 +63,7 @@ const detailResult: PublicItemDetail = {
     { from: "2026-12-01", to: "2026-12-05" },
     { from: "2026-12-10", to: "2026-12-12" },
   ],
+  pickupPoints: [],
 };
 
 // Mốc ngày theo UTC, cùng quy tắc toISOString().slice(0,10) mà schema dùng để so "hôm nay".

@@ -294,6 +294,9 @@ sprint, chưa tồn tại.
 | `POST` | `/api/claims` | Owner/Renter của booking | ✅ | Nhận `{ bookingId, conditionReportEntryId, amountRequestedVnd, reason }`. Trả `{ data: { id, status: "OPEN" } }` |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
 | `POST` | `/api/admin/claims/:id/resolve` | Admin | ✅ | Trả `{ data: { id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd } }` |
+| `POST` | `/api/bookings/:id/reviews` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — gửi đánh giá hai chiều (1–5 sao) khi booking `CLOSED`/`RESOLVED` đã quyết toán; máy chủ tự xác định người nhận (US-015, chờ duyệt #311) |
+| `GET` | `/api/bookings/:id/review-status` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — kiểm tra người gọi đã đánh giá hoặc đủ điều kiện đánh giá lượt thuê chưa (US-015, chờ duyệt #311) |
+| `GET` | `/api/users/:id/review-summary` | Người có quyền xem hồ sơ | 🚧 | Đề xuất (chưa phê duyệt) — trả điểm trung bình và số lượt tổng hợp; không lộ danh tính người chấm hay chi tiết lượt thuê (US-015, chờ duyệt #311) |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` — **ai cũng có thể gọi
 (công khai, không cần đăng nhập)**, không phải `GET /api/items` và **không dùng `/available`**

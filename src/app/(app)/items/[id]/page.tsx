@@ -32,8 +32,7 @@ import {
 // Tin công khai thay đổi liên tục (ẩn/khoá chủ, booking chiếm lịch) nên luôn dựng trang theo yêu cầu.
 export const dynamic = "force-dynamic";
 
-// Ghi chú hiện trạng: schema chưa có bảng PickupPoint (E-R8),
-// trang hiển thị đầy đủ ảnh thực tế, tình trạng thiết bị và mô tả chi tiết theo `getPublicItemDetail`.
+// Điểm nhận đồ công khai (E-R8 / #289): chỉ hiển thị các PickupPoint ACTIVE gắn với tin.
 
 function PhotoGallery({ photos, title }: { photos: PublicItemDetail["photos"]; title: string }) {
   return (
@@ -316,10 +315,43 @@ export default async function ItemDetailPage({
               replacementValueVnd={detail.replacementValueVnd}
               depositPercent={detail.deposit?.percent ?? null}
               availabilityWindows={detail.availabilityWindows}
+              pickupPoints={detail.pickupPoints}
               viewerState={viewerState}
             />
           </div>
           <aside className="order-3 flex min-w-0 flex-col gap-4 md:gap-6 lg:order-none">
+            <Card>
+              <CardHeader>
+                <CardTitle>Điểm nhận đồ công khai</CardTitle>
+                <CardDescription>
+                  Các điểm bàn giao đã kiểm duyệt thuộc tin đăng này (không hiển thị địa chỉ riêng tư).
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {detail.pickupPoints.length === 0 ? (
+                  <p className="text-sm text-[var(--color-text-muted)]">
+                    Chủ thiết bị chưa chọn điểm nhận đồ công khai.
+                  </p>
+                ) : (
+                  <ul className="space-y-3 text-sm">
+                    {detail.pickupPoints.map((point) => (
+                      <li
+                        key={point.id}
+                        className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3"
+                      >
+                        <p className="font-semibold text-[var(--color-text-main)]">{point.name}</p>
+                        <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+                          {point.publicAddress} · {point.area}
+                        </p>
+                        {point.note && (
+                          <p className="mt-1 text-xs text-[var(--color-text-muted)]">{point.note}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
             <PriceCard rateTiers={detail.rateTiers} dailyPriceVnd={detail.dailyPriceVnd} />
             <DepositCard
               deposit={detail.deposit}

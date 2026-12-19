@@ -88,8 +88,12 @@ Theo `prod.md` cũ §3 (đã hợp nhất) và plan §7.1 A9:
 - Không giao hàng/vận chuyển — nhận trả trực tiếp.
 - Không nhiều chi nhánh/kho — mỗi item một chủ, một vị trí.
 - US-W1…US-W9 (watchlist) ngoài phạm vi kế hoạch (plan §1.1).
-- Review 2 chiều sau phiên: Should trong spec, chốt khi bàn phạm vi
-  (user_stories, phần "Cố ý KHÔNG thành story").
+- **Đánh giá hai chiều sau phiên (`US-015`) — Đề xuất P1 (chưa phê duyệt):**
+  mở lại ở phạm vi đề xuất Sprint 4 (không phải bản sửa `US-001–013`), phụ
+  thuộc `US-011` (trả đồ) và `US-012` (giải quyết tranh chấp), **chờ các bên
+  phê duyệt** tại PR Contract `#311` (`E4-F9-T1`, parent `#265`); chỉ triển
+  khai `#312`/`#313` sau khi hợp đồng được ký duyệt
+  ([e4-f9-t1-mutual-review-contract.md](../planning/e4-f9-t1-mutual-review-contract.md)).
 
 ## 7. Trạng thái tài liệu — yêu cầu, chưa phải hiện trạng
 
