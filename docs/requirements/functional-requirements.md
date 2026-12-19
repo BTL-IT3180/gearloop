@@ -87,6 +87,7 @@ Nguồn chính:
 | US-015 | Đánh giá hai chiều (Owner ↔ Renter) sau khi lượt thuê `CLOSED`/`RESOLVED` và hoàn tất quyết toán: mỗi bên chấm tối đa một lần (`UNIQUE(bookingId, authorId)`), điểm nguyên `1..5`, máy chủ tự xác định người nhận; hồ sơ chỉ hiện điểm trung bình và số lượt tổng hợp cho người có quyền xem | Owner / Renter | Đề xuất P1 (chưa phê duyệt) | 4 | 8 | specs US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
 | US-016 | Renter xem ví voucher của mình (`AVAILABLE`/`IN_USE`/`USED`) và chọn dùng 0 hoặc 1 phiếu khi đặt thuê; máy chủ kiểm tra lại phiếu trong cùng transaction tạo đơn | Renter | Could (đề xuất P1) | 4 | 8 | specs US-016; [hợp đồng #314](../planning/e4-f10-t1-voucher-wallet-contract.md) |
 | US-017 | Owner xem thống kê tỷ lệ sử dụng từng thiết bị của mình từ `CalendarDay` (`BOOKED / (BOOKED + FREE)`, bỏ qua `BLOCKED`/chưa mở, hiển thị `N/A` nếu mẫu số 0), tối đa 90 ngày quá khứ và 50 món/trang, không trả dữ liệu người thuê | Owner | Could (đề xuất P2) | 4 | 6 | specs US-017; [hợp đồng #317](../planning/e4-f11-t1-usage-analytics-contract.md) |
+| US-018 | Admin xuất nhật ký kiểm toán (`AuditLog`) khớp bộ lọc ngày/hành động/đối tượng ra tệp CSV từng đợt theo mốc chốt, chỉ xuất cột whitelist (loại PII/`detail` thô) và vô hiệu hóa công thức bảng tính | Admin | Could (đề xuất P2) | 4 | 6 | specs US-018; [hợp đồng #320](../planning/e4-f12-t1-audit-csv-export-contract.md) |
 
 ## 3. Yêu cầu xuyên suốt
 

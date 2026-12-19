@@ -24,6 +24,7 @@ export const errorCatalog = {
   "ERR-USR-022": { status: 400, message: "Bạn không thể đặt thuê thiết bị của chính mình." },
   "ERR-USR-023": { status: 400, message: "Vui lòng nhập lý do xử lý." },
   "ERR-USR-024": { status: 409, message: "Không thể khóa tài khoản khi còn lượt thuê đang diễn ra." },
+  "ERR-USR-025": { status: 409, message: "Phiếu giảm giá không còn dùng được cho lượt thuê này." },
   "ERR-SYS-001": { status: 500, message: "Hệ thống gặp sự cố. Vui lòng thử lại sau. Mã lỗi: ERR-SYS-001." },
   "ERR-SYS-002": { status: 409, message: "Thao tác không thể hoàn thành do xung đột dữ liệu. Vui lòng thử lại. Mã lỗi: ERR-SYS-002." },
   "ERR-SYS-003": { status: 401, message: "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại. Mã lỗi: ERR-SYS-003." },

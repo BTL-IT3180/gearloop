@@ -97,6 +97,7 @@ Từ kế hoạch §7.2 (Q1–Q12 lấy từ Phụ lục D của specs; Q13–Q1
 | Q15 | US-016: Renter chọn 0 hoặc 1 voucher thay cho tự áp dụng (ADR-010); giữ không hết hạn | E4-F10-T2, E4-F10-T3 (#315, #316) | 19/12 | Giữ tự áp dụng như ADR-010 — **đề xuất ở #314, chờ duyệt** ([hợp đồng](./e4-f10-t1-voucher-wallet-contract.md)) |
 | Q16 | US-017: Thống kê mức độ sử dụng đồ cho Owner (`BOOKED / (BOOKED + FREE)`, ≤ 90 ngày quá khứ, ≤ 50 món/trang, không migration) | E4-F11-T2, E4-F11-T3 (#318, #319) | 19/12 | Giữ US-017 là đề xuất ngoài v2 — **đề xuất ở #317, chờ duyệt** ([hợp đồng](./e4-f11-t1-usage-analytics-contract.md)) |
 | Q17 | US-015: Mở lại đánh giá hai chiều sau quyết toán (`CLOSED`/`RESOLVED`), đổi `Review` sang `UNIQUE (bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)`, hiển thị điểm trung bình/số lượt ẩn danh trên hồ sơ | E4-F9-T2, E4-F9-T3 (#312, #313) | 19/12 | Giữ đánh giá hai chiều ngoài phạm vi MVP — **đề xuất ở #311, chưa phê duyệt** ([hợp đồng](./e4-f9-t1-mutual-review-contract.md)) |
+| Q18 | US-018: Xuất `AuditLog` đã lọc ra tệp CSV từng đợt theo mốc chốt, chỉ 7 cột whitelist (loại PII/`detail` thô), chống CSV formula injection, không migration | E4-F12-T2, E4-F12-T3 (#321, #322) | 20/12 | Giữ US-018 là đề xuất ngoài v2 — **đề xuất ở #320, chờ duyệt** ([hợp đồng](./e4-f12-t1-audit-csv-export-contract.md)) |
 | Q19 | US-014: Ngoại lệ hẹp đối với quyết định loại watchlist (tuân thủ E-R6 opt-in, không giữ ngày/ưu đãi), thêm `SavedSearchAlert` + `SavedSearchAlertDelivery` và mã `NTF-014` vào `Notification_code_valid_check` | E4-F8-T2, E4-F8-T3 (#309, #310) | 19/12 | Giữ US-014 ngoài phạm vi v2; không thêm bảng cảnh báo và không sửa `Notification_code_valid_check` — **đề xuất ở #308, chưa phê duyệt** ([hợp đồng](./e4-f8-t1-saved-search-alert-contract.md)) |
 
 Các quyết định này cũng được trỏ tới từ registry ở `docs/requirements/business-rules.md` (mục tham số chính sách + con trỏ quyết định mở).
@@ -108,6 +109,8 @@ Các quyết định này cũng được trỏ tới từ registry ở `docs/req
 **Liên kết E4-F10 (US-016, đề xuất):** feature #266 · Contract #314 → API #315 → giao diện #316. Chỉ chuyển #315 sang In progress khi PR Contract của #314 được duyệt đủ các dòng ở §10 của [hợp đồng](./e4-f10-t1-voucher-wallet-contract.md).
 
 **Liên kết E4-F11 (US-017, đề xuất):** feature #267 · Contract #317 → API #318 → giao diện #319. Chỉ bắt đầu lập trình #318 khi PR Contract của #317 được duyệt đủ các dòng ở §6 của [hợp đồng](./e4-f11-t1-usage-analytics-contract.md).
+
+**Liên kết E4-F12 (US-018, đề xuất — chưa phê duyệt):** feature #268 · Contract #320 → streaming API #321 → nút Export & E2E #322. Chỉ bắt đầu lập trình #321 khi PR Contract của #320 được duyệt đủ các dòng ở §6 của [hợp đồng](./e4-f12-t1-audit-csv-export-contract.md).
 
 ## 6. Bằng chứng triển khai trong repo
 

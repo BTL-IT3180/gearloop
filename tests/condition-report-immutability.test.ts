@@ -33,8 +33,25 @@ let itemId: number;
 const owner = () => ({ id: ownerId, role: "OWNER" as const });
 const renter = () => ({ id: renterId, role: "RENTER" as const });
 
-function reportPayload(note: string, photoUrl: string, state: "OK" | "NOT_OK" = "OK") {
+async function phaseOtc(bookingId: number, phase: "PICKUP" | "RETURN") {
+  const detail = await getBookingHandoverDetail(
+    phase === "PICKUP" ? owner() : renter(),
+    bookingId,
+    { db },
+  );
+  return phase === "PICKUP"
+    ? detail.handoverOtc.pickup.counterpartyCode
+    : detail.handoverOtc.return.counterpartyCode;
+}
+
+function reportPayload(
+  note: string,
+  photoUrl: string,
+  state: "OK" | "NOT_OK" = "OK",
+  otcCode?: string | null,
+) {
   return {
+    otcCode,
     capturedAt: "2030-10-05T09:50:00.000Z",
     note,
     entries: [{ checklistItemId, state, note: state === "NOT_OK" ? "Trầy vỏ máy" : null, photoUrl }],
@@ -64,7 +81,8 @@ async function pickedUpBooking(startDate: string, endDate: string) {
   const created = await createBookingRequest(renter(), { itemId, startDate, endDate }, { db, todayUtc: TODAY });
   await approveBookingRequest(owner(), created.id, { db });
   const pickupPhoto = await pendingPhoto(renterId, created.id, "PICKUP");
-  await confirmBookingPickup(renter(), created.id, reportPayload("Nhận đồ nguyên vẹn", pickupPhoto), {
+  const pickupOtc = await phaseOtc(created.id, "PICKUP");
+  await confirmBookingPickup(renter(), created.id, reportPayload("Nhận đồ nguyên vẹn", pickupPhoto, "OK", pickupOtc), {
     db,
     now: CAPTURE_NOW,
   });
@@ -239,8 +257,9 @@ describe("E4-F3-T3 (#283): biên bản tình trạng chỉ được thêm mới 
       await pendingPhoto(ownerId, other.id, "RETURN"),
       await pendingPhoto(renterId, bookingId, "RETURN"),
     ];
+    const returnOtc = await phaseOtc(bookingId, "RETURN");
     for (const photoUrl of invalidPhotos) {
-      const returnError = await confirmBookingReturn(owner(), bookingId, reportPayload("Trả đồ", photoUrl), {
+      const returnError = await confirmBookingReturn(owner(), bookingId, reportPayload("Trả đồ", photoUrl, "OK", returnOtc), {
         db,
         now: CAPTURE_NOW,
       }).catch((e: unknown) => e);
@@ -266,9 +285,10 @@ describe("E4-F3-T3 (#283): biên bản tình trạng chỉ được thêm mới 
       upload: await rowText("ConditionPhotoUpload", uploadId),
     };
     const returnPhoto = await pendingPhoto(ownerId, bookingId, "RETURN");
+    const returnOtc = await phaseOtc(bookingId, "RETURN");
 
     const [insertResult, ...tamperResults] = await Promise.allSettled([
-      confirmBookingReturn(owner(), bookingId, reportPayload("Trả đồ có vết trầy", returnPhoto, "NOT_OK"), {
+      confirmBookingReturn(owner(), bookingId, reportPayload("Trả đồ có vết trầy", returnPhoto, "NOT_OK", returnOtc), {
         db,
         now: CAPTURE_NOW,
       }),

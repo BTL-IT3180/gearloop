@@ -4,6 +4,10 @@ import type {
   AdminCancelSafetyCategory,
 } from "../../../lib/validation/booking";
 import { bookingRepository } from "../../repositories/booking.repository";
+import {
+  buildHandoverOtcIssueDetail,
+  HANDOVER_OTC_ISSUE_ACTION,
+} from "../../utils/handover-otc";
 import { emitNotification } from "../notification.service";
 import {
   OWNER_STRIKE_WINDOW_DAYS,
@@ -25,6 +29,7 @@ export async function recordBookingCreatedEffects(
     depositPercent: number;
     totalVndBeforeVoucher: number;
     voucherDiscountVnd: number;
+    appliedVoucherId: number | null;
     totalVnd: number;
     depositVnd: number;
   },
@@ -43,6 +48,7 @@ export async function recordBookingCreatedEffects(
       depositPercent: params.depositPercent,
       totalVndBeforeVoucher: params.totalVndBeforeVoucher,
       voucherDiscountVnd: params.voucherDiscountVnd,
+      appliedVoucherId: params.appliedVoucherId,
       totalVnd: params.totalVnd,
       depositVnd: params.depositVnd,
       status: "DEPOSIT_HELD",
@@ -77,6 +83,19 @@ export async function recordBookingApprovedEffects(
       previousStatus: params.previousStatus,
       status: "APPROVED",
     },
+  });
+
+  // E4-F4-T4 (#290): Cấp cặp mã OTC dùng một lần (nhận / trả) gắn với lượt thuê ngay khi duyệt.
+  await bookingRepository.createAuditLog(tx, {
+    actorId: params.ownerId,
+    action: HANDOVER_OTC_ISSUE_ACTION,
+    entity: "Booking",
+    entityId: String(params.bookingId),
+    detail: buildHandoverOtcIssueDetail({
+      bookingId: params.bookingId,
+      itemId: params.itemId,
+      issuedAt: new Date(),
+    }),
   });
 
   await emitNotification(tx, {

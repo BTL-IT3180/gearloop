@@ -179,6 +179,25 @@ export const bookingRepository = {
     });
   },
 
+  async findVoucherByIdForRecipient(
+    tx: Prisma.TransactionClient,
+    params: { voucherId: number; recipientId: number },
+  ) {
+    return tx.rentalVoucher.findFirst({
+      where: {
+        id: params.voucherId,
+        recipientId: params.recipientId,
+      },
+      select: {
+        id: true,
+        code: true,
+        recipientId: true,
+        discountPercent: true,
+        redeemedBookingId: true,
+      },
+    });
+  },
+
   async redeemVoucher(
     tx: Prisma.TransactionClient,
     params: { voucherId: number; bookingId: number; redeemedAt: Date },
