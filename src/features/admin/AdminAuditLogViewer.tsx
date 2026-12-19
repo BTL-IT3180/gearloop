@@ -57,6 +57,11 @@ export function AdminAuditLogViewer({
   const [scope, setScope] = useState<ScopeFilter>("ALL");
   const [entityFilter, setEntityFilter] = useState<EntityFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [actionFilter, setActionFilter] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -78,6 +83,46 @@ export function AdminAuditLogViewer({
       );
     });
   }, [initialLogs, scope, entityFilter, searchQuery]);
+
+  async function handleExport() {
+    setExportError(null);
+
+    if (fromDate && toDate && toDate < fromDate) {
+      setExportError("Từ ngày không được sau đến ngày.");
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from", fromDate);
+    if (toDate) params.set("to", toDate);
+    if (actionFilter) params.set("action", actionFilter);
+    if (entityFilter !== "ALL") params.set("entityType", entityFilter);
+
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/admin/audit-logs/export?${params.toString()}`);
+      if (!res.ok) {
+        const body = (await res.json()) as { error?: string; code?: string };
+        setExportError(body.error || `Lỗi ${res.status}.`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      a.download = match ? match[1] : "audit-logs.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError("Không thể kết nối đến máy chủ.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -138,6 +183,49 @@ export function AdminAuditLogViewer({
             )}
           </div>
         </div>
+      </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-light)] px-3 py-2 text-sm text-[var(--color-status-error)]"
+        >
+          {exportError}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          id="audit-log-export-from"
+          label="Từ ngày"
+          type="date"
+          value={fromDate}
+          onChange={(event) => setFromDate(event.target.value)}
+        />
+        <Input
+          id="audit-log-export-to"
+          label="Đến ngày"
+          type="date"
+          value={toDate}
+          onChange={(event) => setToDate(event.target.value)}
+        />
+        <Input
+          id="audit-log-export-action"
+          label="Hành động"
+          value={actionFilter}
+          onChange={(event) => setActionFilter(event.target.value)}
+          placeholder="Mã hành động (ví dụ booking.approve)"
+        />
+        <Button
+          data-testid="audit-export-button"
+          variant="primary"
+          size="sm"
+          isLoading={exporting}
+          disabled={exporting}
+          onClick={handleExport}
+        >
+          {exporting ? "Đang xuất..." : "Xuất CSV"}
+        </Button>
       </div>
 
       {filteredLogs.length === 0 ? (
