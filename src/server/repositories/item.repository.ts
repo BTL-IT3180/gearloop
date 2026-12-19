@@ -1,5 +1,6 @@
 import type { ItemStatus, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../db/client";
+import { AppError } from "../errors";
 import { rowLockRepository } from "./row-lock.repository";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
@@ -32,6 +33,7 @@ export interface UpdateItemRepoInput {
   description?: string;
   condition?: string;
   replacementValueVnd?: number;
+  depositPercent?: number;
   status?: ItemStatus;
   rateTiers?: Array<{
     minDays: number;
@@ -42,6 +44,8 @@ export interface UpdateItemRepoInput {
     url: string;
     isBaseline?: boolean;
   }>;
+  availabilityDates?: readonly Date[];
+  blockedDates?: readonly Date[];
 }
 
 const itemSummaryInclude = {
@@ -55,6 +59,10 @@ const itemSummaryInclude = {
     orderBy: { minDays: "asc" as const },
   },
   depositPolicy: { select: { id: true, percent: true } },
+  calendarDays: {
+    select: { date: true, kind: true },
+    orderBy: { date: "asc" as const },
+  },
   _count: { select: { calendarDays: true } },
 };
 
@@ -251,6 +259,79 @@ export class ItemRepository {
             isBaseline: p.isBaseline ?? index === 0,
           })),
         });
+      }
+    }
+
+    // Nếu có cập nhật mức cọc (%)
+    if (data.depositPercent !== undefined) {
+      await client.depositPolicy.upsert({
+        where: { itemId: id },
+        create: { itemId: id, percent: data.depositPercent },
+        update: { percent: data.depositPercent },
+      });
+    }
+
+    // Nếu có cập nhật lịch cho thuê (FREE) hoặc lịch bảo trì (BLOCKED):
+    // Tuyệt đối không được ghi đè ngày BOOKED; ngày chưa mở không bị tự động gắn BLOCKED.
+    const availDates = data.availabilityDates ?? [];
+    const blockDates = data.blockedDates ?? [];
+    if (availDates.length > 0 || blockDates.length > 0) {
+      const allTargetDates = [...availDates, ...blockDates];
+      const existingDays = await client.calendarDay.findMany({
+        where: { itemId: id, date: { in: allTargetDates } },
+        select: { date: true, kind: true },
+      });
+      const existingByIso = new Map(
+        existingDays.map((day) => [day.date.toISOString().slice(0, 10), day.kind]),
+      );
+
+      for (const target of allTargetDates) {
+        const iso = target.toISOString().slice(0, 10);
+        if (existingByIso.get(iso) === "BOOKED") {
+          throw new AppError("ERR-USR-001");
+        }
+      }
+
+      if (availDates.length > 0) {
+        const toUnblock = availDates.filter(
+          (d) => existingByIso.get(d.toISOString().slice(0, 10)) === "BLOCKED",
+        );
+        const toCreateFree = availDates.filter(
+          (d) => !existingByIso.has(d.toISOString().slice(0, 10)),
+        );
+        if (toUnblock.length > 0) {
+          await client.calendarDay.updateMany({
+            where: { itemId: id, date: { in: toUnblock }, kind: "BLOCKED" },
+            data: { kind: "FREE", bookingId: null },
+          });
+        }
+        if (toCreateFree.length > 0) {
+          await client.calendarDay.createMany({
+            data: toCreateFree.map((date) => ({ itemId: id, date, kind: "FREE" })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      if (blockDates.length > 0) {
+        const toBlockExisting = blockDates.filter(
+          (d) => existingByIso.get(d.toISOString().slice(0, 10)) === "FREE",
+        );
+        const toCreateBlocked = blockDates.filter(
+          (d) => !existingByIso.has(d.toISOString().slice(0, 10)),
+        );
+        if (toBlockExisting.length > 0) {
+          await client.calendarDay.updateMany({
+            where: { itemId: id, date: { in: toBlockExisting }, kind: "FREE" },
+            data: { kind: "BLOCKED", bookingId: null },
+          });
+        }
+        if (toCreateBlocked.length > 0) {
+          await client.calendarDay.createMany({
+            data: toCreateBlocked.map((date) => ({ itemId: id, date, kind: "BLOCKED" })),
+            skipDuplicates: true,
+          });
+        }
       }
     }
 
