@@ -1,5 +1,5 @@
 @startuml
-
+!pragma layout smetana
 skinparam monochrome true
 skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
@@ -17,16 +17,25 @@ skinparam note {
 }
 skinparam ArrowColor #555555
 hide circle
-left to right direction
+top to bottom direction
 
-title Rental Transaction - Entity-Relationship View
+title Rental Transaction - Entity-Relationship View (v1 & v2)
 
+note as ScopeNote
+Shaded tables (User, Item, PickupPoint) show reference keys only.
+Includes RentalVoucher, Booking refund/discount/voucher FKs,
+and v2 PickupPoint snapshot columns (#289).
+end note
 
 entity "User" as User #F2F2F2 {
   * id : Int [PK]
 }
 
 entity "Item" as Item #F2F2F2 {
+  * id : Int [PK]
+}
+
+entity "PickupPoint" as PickupPoint #F2F2F2 {
   * id : Int [PK]
 }
 
@@ -39,9 +48,27 @@ entity "Booking" as Booking {
   * status : BookingStatus = REQUESTED
   * totalVnd : Int
   * depositVnd : Int
+  * rentalRefundPolicyVnd : Int = 0
+  * voucherDiscountVnd : Int = 0
+  o appliedVoucherId : Int? [FK]
+  o pickupPointId : Int? [FK]
+  o pickupPointName : String?
+  o pickupPointAddress : String?
+  o pickupPointArea : String?
   * createdAt : DateTime
   * updatedAt : DateTime
   o returnedAt : DateTime?
+}
+
+entity "RentalVoucher" as RentalVoucher {
+  * id : Int [PK]
+  * code : String [UK]
+  * recipientId : Int [FK]
+  * sourceBookingId : Int [FK; UK]
+  * discountPercent : Int = 10
+  o redeemedBookingId : Int? [FK; UK]
+  o redeemedAt : DateTime?
+  * createdAt : DateTime
 }
 
 entity "CalendarDay" as CalendarDay {
@@ -82,45 +109,61 @@ entity "Notification" as Notification {
   * createdAt : DateTime
 }
 
-User ||--o{ Booking
-Item ||--o{ Booking
-Item ||--o{ CalendarDay
-Booking |o--o{ CalendarDay
-Booking ||--o{ DepositLedger
-User |o--o{ DepositLedger
-Booking ||--o| Review
-User ||--o{ Review
-User ||--o{ Notification
-Booking |o--o{ Notification
-Item |o--o{ Notification
+User ||--o{ Booking : "rents (renterId)"
+Item ||--o{ Booking : "rented via (itemId)"
+PickupPoint |o--o{ Booking : "snapshot (pickupPointId)"
+User ||--o{ RentalVoucher : "receives (recipientId)"
+Booking ||--o| RentalVoucher : "issues (sourceBookingId)"
+Booking |o--o| RentalVoucher : "redeems (redeemedBookingId)"
+RentalVoucher |o--o{ Booking : "applied history (appliedVoucherId)"
+Item ||--o{ CalendarDay : "calendar (itemId)"
+Booking |o--o{ CalendarDay : "occupies (bookingId,itemId)"
+Booking ||--o{ DepositLedger : "records (bookingId)"
+User |o--o{ DepositLedger : "creates (createdById)"
+Booking ||--o| Review : "1 review / booking (bookingId)"
+User ||--o{ Review : "authors (authorId)"
+User ||--o{ Notification : "receives (userId)"
+Booking |o--o{ Notification : "booking context (bookingId)"
+Item |o--o{ Notification : "item context (itemId)"
 
 note bottom of Booking
-BookingStatus: REQUESTED | DEPOSIT_HELD | APPROVED | PICKED_UP |
-RETURN_PENDING | RETURNED | CLOSED | DISPUTED | RESOLVED | CANCELLED.
-Immutable money snapshots; inclusive endDate >= startDate.
-returnedAt is database-managed and write-once.
+Active statuses: REQUESTED | DEPOSIT_HELD | APPROVED |
+PICKED_UP | RETURNED | CLOSED | DISPUTED | RESOLVED | CANCELLED.
+Immutable snapshots: totalVnd, depositVnd, voucherDiscountVnd,
+appliedVoucherId, and pickupPoint* (v2 #289).
+rentalRefundPolicyVnd records simulated rent refund eligibility.
+returnedAt is DB-managed and write-once (UTC).
+end note
+
+note bottom of RentalVoucher
+Issued (10% one-time, no expiry) when Owner cancels APPROVED
+booking (ADR-010). Restored if applied booking is rejected or
+cancelled before pickup (appliedVoucherId preserves history).
+v1: auto-applied oldest unused; v2 (#315): Renter chooses voucherId.
 end note
 
 note bottom of CalendarDay
 CalendarDayKind: FREE | BOOKED | BLOCKED.
 Composite FK (bookingId, itemId) -> Booking(id, itemId).
-BOOKED exactly when bookingId is non-NULL; dates stay within the booking.
+BOOKED iff bookingId IS NOT NULL; dates stay within booking.
 end note
 
 note bottom of DepositLedger
-LedgerEntryType: DEPOSIT_HELD | RELEASE | DEDUCT | VOID.
-Append-only; amountVnd > 0; eventKey non-blank.
-At most one DEPOSIT_HELD entry per booking.
-Balance = DEPOSIT_HELD - RELEASE - DEDUCT - VOID.
+Active types: DEPOSIT_HELD | RELEASE | DEDUCT (ADR-009 uses
+RELEASE for rejection/cancellation). Append-only; amountVnd > 0.
+At most one DEPOSIT_HELD per booking; Balance = HELD - RELEASE - DEDUCT.
 end note
 
 note bottom of Review
-One review per booking; intended rating range: 1..5.
+Schema table present (1 review per booking, rating Int 1..5),
+unused in v1 (no active API/UI routes). Mutual 2-way review
+(US-015 / Q17) is an open proposal tracked in
+docs/planning/e4-f9-t1-mutual-review-contract.md and backlog.md.
 end note
 
 note bottom of Notification
 bookingId and itemId are independently optional.
-Codes: NTF-001..003 and NTF-005..013 (NTF-004 excluded).
+Codes: NTF-001..003 and NTF-005..013 (NTF-004 excluded by Q3).
 All FKs use ON DELETE RESTRICT.
 end note
 

@@ -5,15 +5,15 @@ skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
 skinparam activityFontSize 14
 skinparam activityDiamondFontSize 13
-title GearLoop — Booking approval or rejection (US-007)
+title GearLoop — Booking approval or rejection (US-007, v1 & v2)
 
 start
-:Submit a decision on a booking request;
-if (Active Owner session?) then (no)
-  :Deny access;
+:Owner submits approve or reject decision\n(optional reason on reject);
+if (Active Owner session verified in DB?) then (no)
+  :Deny access (401/403);
   stop
 endif
-:Begin a serializable transaction\nand load the booking and item;
+:Begin Serializable transaction,\nacquire ordered row locks (User -> Item -> Booking)\nand load booking and item;
 if (Booking found?) then (no)
   :Return ERR-USR-004;
   stop
@@ -22,8 +22,8 @@ if (Owner matches Item.ownerId?) then (no)
   :Deny access (ERR-USR-008);
   stop
 endif
-if (DEPOSIT_HELD or REQUESTED?) then (no)
-  :Reject the stale decision (ERR-USR-009);
+if (Status is DEPOSIT_HELD or REQUESTED?) then (no)
+  :Reject stale decision (ERR-USR-009);
   stop
 endif
 note right
@@ -40,25 +40,22 @@ if (Owner decision?) then (approve)
 else (reject)
   :Choose CANCELLED;
 endif
-:Update only if still pending;
+:Conditionally update Booking only if still pending;
 if (Lost update or serialization conflict?) then (yes)
   :Roll back this decision (ERR-SYS-002)\nand retain the winning state;
   stop
 endif
 if (New status?) then (APPROVED)
   :Keep dates BOOKED and\nthe existing deposit hold unchanged;
-  :Audit booking.approve and\nnotify Renter (NTF-002);
+  :Audit booking.approve;
+  :v2 (#290): Issue one-time handover OTC pair\nin AuditLog (booking.handover_otc.issue);
+  :Notify Renter (NTF-002);
 else (CANCELLED)
   :Set reserved days to FREE\nand clear bookingId;
-  :Release the full remaining deposit\nby appending RELEASE if positive;
-  note right
-    Per ADR-009, rejection appends
-    RELEASE (not VOID) and restores
-    any applied RentalVoucher.
-  end note
+  :Append DepositLedger RELEASE for full\nremaining deposit if balance > 0 (ADR-009);
   :Restore applied RentalVoucher\nif appliedVoucherId is present;
-  :Audit booking.reject without a strike\nand notify Renter (NTF-003);
+  :Audit booking.reject (with optional reason,\nno owner strike) and notify Renter (NTF-003);
 endif
-:Commit all changes together\nand return the booking;
+:Commit all changes atomically\nand return the updated booking;
 stop
 @enduml

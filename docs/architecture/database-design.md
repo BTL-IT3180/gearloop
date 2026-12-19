@@ -59,17 +59,24 @@ erDiagram
     Category       ||--o{ Item : "phân loại"
     Category       ||--o{ ChecklistTemplateItem : "mẫu biên bản"
     Item            ||--o{ ItemPhoto : "ảnh thiết bị"
+    User            ||--o{ PickupPoint : "tạo điểm nhận đồ (v2 #289)"
+    Item            ||--o{ ItemPickupPoint : "gắn điểm nhận đồ"
+    PickupPoint     ||--o{ ItemPickupPoint : "điểm công khai"
+    PickupPoint     |o--o{ Booking : "snapshot điểm nhận (có thể NULL)"
     Item            ||--o{ RateTier : "giá theo số ngày"
     Item            ||--o| DepositPolicy : "% cọc"
     Item            ||--o{ CalendarDay : "1 dòng / ngày"
     User            ||--o{ Booking : "thuê"
     Item            ||--o{ Booking : "được thuê"
     Booking         ||--o{ ConditionReport : "PICKUP | RETURN"
+    User            ||--o{ ConditionPhotoUpload : "tải ảnh bàn giao (v2)"
+    Booking         ||--o{ ConditionPhotoUpload : "ảnh theo lượt thuê"
+    ConditionReport |o--o{ ConditionPhotoUpload : "gắn vào biên bản"
     ChecklistTemplateItem ||--o{ ConditionReportEntry : "mục kiểm tra"
     ConditionReport ||--o{ ConditionReportEntry : "chi tiết biên bản"
     Booking         ||--o{ DamageClaim : "khiếu nại"
     Booking         ||--o{ DepositLedger : "append-only"
-    Booking         ||--o| Review : "1 review / booking"
+    Booking         ||--o| Review : "1 review / booking (chưa dùng ở v1)"
     Booking         ||--o| RentalVoucher : "voucher phát hành"
     Booking         |o--o| RentalVoucher : "voucher dùng cho booking"
     RentalVoucher   ||--o{ Booking : "áp dụng, lịch sử giữ lại"
@@ -137,13 +144,39 @@ erDiagram
         int    renterId FK
         date   startDate
         date   endDate
-        BookingStatus status "10 trạng thái — mục 5"
+        BookingStatus status "9 trạng thái hoạt động — mục 5"
         int    totalVnd "snapshot"
         int    depositVnd "snapshot"
         int    rentalRefundPolicyVnd "mô phỏng, không phải tiền đã chuyển"
         int    voucherDiscountVnd "snapshot"
         int    appliedVoucherId FK "có thể NULL"
+        int    pickupPointId FK "v2 #289, có thể NULL"
+        text   pickupPointName "snapshot bất biến"
+        text   pickupPointAddress "snapshot bất biến"
+        text   pickupPointArea "snapshot bất biến"
         timestamp returnedAt "NULL trước khi trả; DB ghi một lần, UTC"
+    }
+    PickupPoint {
+        serial id PK
+        text   name
+        text   publicAddress
+        text   district
+        text   city
+        PickupPointStatus status "ACTIVE | INACTIVE"
+        int    createdById FK
+    }
+    ItemPickupPoint {
+        int    itemId PK, FK
+        int    pickupPointId PK, FK
+    }
+    ConditionPhotoUpload {
+        serial id PK
+        text   filename UK
+        int    uploaderId FK
+        int    bookingId FK
+        ReportPhase phase "PICKUP | RETURN"
+        int    attachedReportId FK "NULL khi chờ gắn"
+        timestamp expiresAt "TTL 24h nếu chưa gắn"
     }
     RentalVoucher {
         serial id PK
@@ -172,7 +205,7 @@ erDiagram
     DepositLedger {
         serial id PK
         int    bookingId FK
-        LedgerEntryType type "DEPOSIT_HELD | RELEASE | DEDUCT | VOID"
+        LedgerEntryType type "DEPOSIT_HELD | RELEASE | DEDUCT"
         int    amountVnd
         text eventKey "khóa sự kiện ổn định; unique (bookingId, eventKey, type)"
         int    createdById FK "NULL = hệ thống"
@@ -197,7 +230,7 @@ erDiagram
         serial id PK
         int bookingId FK, UK
         int authorId FK
-        int rating
+        int rating "1..5 (chưa dùng ở v1; xem US-015)"
         text comment "có thể NULL"
     }
     PolicySetting {
@@ -323,17 +356,30 @@ kể cả hai writer đồng thời và maxDays NULL. Khoảng 1–2 và 3–6 h
 UNIQUE ("itemId", "date")
 ```
 
-### 3.5. `Booking` và `RentalVoucher`
+### 3.5. `Booking`, `RentalVoucher` và `Review`
 
 `Booking.totalVnd` là số tiền thuê sau voucher (nếu có); `voucherDiscountVnd`
 lưu khoản giảm làm snapshot và `appliedVoucherId` giữ liên kết lịch sử. Voucher
-được cấp cho Renter khi Owner hủy booking đã duyệt, giảm 10% cho yêu cầu thuê kế
-tiếp, tự áp dụng một lần và không có ngày hết hạn. Voucher được mở lại nếu booking
-được áp dụng bị từ chối/hủy trước khi nhận thiết bị.
+được cấp cho Renter khi Owner hủy booking đã duyệt (hoặc Admin hủy khẩn cấp do
+lỗi Owner ở v2 `#295`), giảm 10% một lần và không có ngày hết hạn. Ở **v1**, hệ
+thống tự áp dụng voucher chưa dùng cũ nhất (ADR-010); ở **v2 (`#315`)**, Renter
+chọn 0 hoặc 1 `voucherId` khi đặt thuê (`ERR-USR-025` nếu không hợp lệ). Voucher
+được mở lại nếu booking được áp dụng bị từ chối hoặc hủy trước khi nhận thiết bị.
 
-`rentalRefundPolicyVnd` ghi số tiền thuê đủ điều kiện hoàn theo chính sách (100%
-khi Owner hủy đã duyệt hoặc Renter hủy đã duyệt trước giờ nhận trên 48 giờ).
-Đây là số tiền mô phỏng; không xác nhận giao dịch đã chuyển vì hiện chưa có PSP.
+`rentalRefundPolicyVnd` ghi số tiền thuê đủ điều kiện hoàn theo chính sách:
+100% khi Owner hủy đã duyệt, Admin hủy khẩn cấp đơn đã duyệt (`#295`), hoặc
+Renter hủy đã duyệt trước giờ nhận trên 48 giờ; ở **v2 (`#295`)** Renter hủy
+trong khoảng `0 < startDate - now ≤ 48h` ghi nhận 50% mô phỏng kèm cảnh báo
+không chặn (`ERR-USR-021`), sau mốc bắt đầu là 0%. Đây là số tiền mô phỏng;
+không xác nhận giao dịch đã chuyển vì chưa có PSP.
+
+**`Review` (chưa dùng ở v1, đối chiếu `US-015`):** bảng `Review` tồn tại sẵn
+trong schema với `UNIQUE (bookingId)` (tối đa 1 review/booking), nhưng **chưa có
+API/UI ghi hoặc đọc ở v1/v2**. Đề xuất mở rộng đánh giá hai chiều sau quyết toán
+(`US-015` / `Q17`, đổi sang `UNIQUE (bookingId, authorId)` + `targetId` + CHECK
+rating `1..5`) hiện là quyết định mở đang theo dõi tại
+[e4-f9-t1-mutual-review-contract.md](../planning/e4-f9-t1-mutual-review-contract.md)
+và [backlog.md](../planning/backlog.md) (`Q17`).
 
 ---
 
@@ -367,7 +413,10 @@ Nguyên tắc mirror từ [ADR-004 của template](https://github.com/NgDucLoc/M
 *quy tắc nghiệp vụ sống còn thì đặt ở cả code lẫn database.* Trong
 luồng booking cần kiểm tra số ngày chiếm được để trả lỗi 409 thân thiện.
 `@@unique([itemId, date])` chỉ bảo vệ tính duy nhất của dòng lịch, không tự khóa
-truy vấn đọc hay ngăn ghi đè bookingId. Booking service hiện chưa được triển khai.
+truy vấn đọc hay ngăn ghi đè bookingId. Luồng đặt thuê thực tế tại
+`src/server/services/booking.service.ts` chạy trong PostgreSQL `Serializable`
+transaction kết hợp khóa dòng chuẩn hóa (`rowLockRepository`) và `UPDATE` có
+điều kiện `kind = FREE AND bookingId IS NULL`.
 
 Đặt booking là **một transaction**: tạo `Booking(REQUESTED)` → chiếm đủ ngày
 FREE → ghi `DepositLedger(DEPOSIT_HELD)` bằng snapshot cọc (bỏ qua nếu cọc 0)
@@ -383,10 +432,10 @@ không nhận timestamp do client cung cấp, không đổi khi sửa updatedAt 
 claim. Hạn nhả cọc tính từ returnedAt cộng số giờ trong `PolicySetting` có
 `key = 'claim_window_hours'` (seed mặc định 48 giờ), không phải cột của Booking.
 
-Các sơ đồ và bảng dưới đây mô tả luồng nghiệp vụ dự kiến trong
-[product-overview.md](../requirements/product-overview.md) và
-[api-contract.md](./api-contract.md), chưa phải state machine đã được service
-hoặc DB thực thi đầy đủ. Phạm vi bảo vệ hiện tại được phân biệt ở mục 6.
+Các sơ đồ và bảng dưới đây phản ánh **state machine đã triển khai thực tế**
+trong `booking.service.ts`, `condition-report.service.ts`,
+`deposit-history.service.ts` và `claim-review.service.ts` (đối chiếu
+[api-contract.md](./api-contract.md) và phạm vi bảo vệ DB ở mục 6).
 
 ### 5.1. Vòng đời `Booking`
 
@@ -394,13 +443,12 @@ hoặc DB thực thi đầy đủ. Phạm vi bảo vệ hiện tại được ph
 stateDiagram-v2
     [*] --> REQUESTED : Renter đặt lịch<br/>POST /api/bookings
     REQUESTED --> DEPOSIT_HELD : hoàn tất giữ cọc trong transaction tạo booking
-    DEPOSIT_HELD --> APPROVED : Owner duyệt
-    DEPOSIT_HELD --> CANCELLED : Owner từ chối hoặc Renter hủy<br/>(RELEASE toàn bộ HOLD, FREE và bookingId NULL)
-    APPROVED --> CANCELLED : Renter hoặc Owner hủy trước PICKED_UP<br/>(RELEASE toàn bộ HOLD, FREE và bookingId NULL)
-    APPROVED --> PICKED_UP : giao máy<br/>+ biên bản PICKUP
-    PICKED_UP --> RETURN_PENDING : Renter trả
-    RETURN_PENDING --> RETURNED : Owner ghi biên bản RETURN
-    RETURNED --> CLOSED : hết claim_window_hours không claim<br/>→ ledger RELEASE tự động
+    DEPOSIT_HELD --> APPROVED : Owner duyệt (+ cấp cặp OTC ở v2 #290)
+    DEPOSIT_HELD --> CANCELLED : Owner từ chối, Renter hủy hoặc Admin hủy khẩn cấp (v2 #295)<br/>(RELEASE toàn bộ HOLD, FREE và bookingId NULL)
+    APPROVED --> CANCELLED : Renter, Owner hoặc Admin hủy trước PICKED_UP<br/>(RELEASE toàn bộ HOLD, FREE và bookingId NULL)
+    APPROVED --> PICKED_UP : Renter xác nhận nhận đồ + OTC (v2)<br/>+ biên bản PICKUP
+    PICKED_UP --> RETURNED : Owner xác nhận trả đồ + OTC (v2)<br/>+ biên bản RETURN (trigger ghi returnedAt UTC)
+    RETURNED --> CLOSED : hết claim_window_hours không claim<br/>→ ledger RELEASE (v1: khi đọc /deposits; v2 #284: cron /api/cron/deposits)
     RETURNED --> RETURNED : Owner hoặc Renter mở claim từ mục RETURN NOT_OK<br/>→ giữ cọc
     RETURNED --> RESOLVED : Admin phân xử claim<br/>→ ledger DEDUCT và/hoặc RELEASE
     DISPUTED --> RESOLVED : Admin phân xử booking đã ở DISPUTED
@@ -412,22 +460,24 @@ stateDiagram-v2
 `CANCELLED` kết thúc luồng từ chối hoặc hủy trước `PICKED_UP` (tách biệt khỏi
 `CLOSED`, theo quyết định chốt ngày 30/11/2026); `CLOSED` kết thúc luồng trả máy
 không có claim; `RESOLVED` kết thúc luồng phân xử claim theo
-[api-contract.md](./api-contract.md) mục 6. Không có bước `RESOLVED → CLOSED`
-trong luồng hiện tại và không triển khai trạng thái `EXPIRED` (Q3).
+[api-contract.md](./api-contract.md) mục 6. Không có trạng thái trung gian giữa
+`PICKED_UP` và `RETURNED` trong luồng bàn giao thực tế, không có bước
+`RESOLVED → CLOSED` và không triển khai trạng thái `EXPIRED` (Q3).
 
 ### 5.2. Bảng chuyển trạng thái (trích)
 
 | Từ | Sang | Ai được làm | Điều kiện / Vi phạm |
 | --- | --- | --- | --- |
-| (mới) | `REQUESTED` | Renter | Ngày không FREE → `409` |
-| `REQUESTED` | `DEPOSIT_HELD` | Hệ thống, trong transaction tạo booking | Đã chiếm đủ lịch và ghi cọc; cọc 0 không ghi ledger |
-| `DEPOSIT_HELD` | `APPROVED` | Owner (chủ item) | Renter tự duyệt → `403`; không ghi cọc lần hai |
-| `DEPOSIT_HELD` | `CANCELLED` | Owner (từ chối) hoặc Renter (hủy) | Lịch `kind = FREE`, `bookingId = NULL`; ghi `RELEASE` toàn bộ HOLD còn nguyên khi > 0 |
-| `APPROVED` | `CANCELLED` | Renter hoặc Owner (trước `PICKED_UP`) | Lịch `kind = FREE`, `bookingId = NULL`; ghi `RELEASE` toàn bộ HOLD còn nguyên khi > 0; hủy sau `PICKED_UP` → `ERR-USR-007` |
-| `APPROVED` | `PICKED_UP` | Owner | Phải có biên bản `PICKUP` đầy đủ mục required |
-| `RETURNED` | `CLOSED` | **Hệ thống** (timer) | Không claim trong `claim_window_hours` → `RELEASE` |
-| `RETURNED` | `RETURNED` | Owner hoặc Renter của booking | Mở claim trong cửa sổ Q4, dẫn chiếu mục `NOT_OK` của biên bản `RETURN` và giữ nguyên HOLD |
-| `RETURNED` / `DISPUTED` | `RESOLVED` | Admin | Claim `OPEN` hoặc `UNDER_REVIEW`; award ≤ số cọc đang giữ (vượt → `ERR-USR-019`); ghi `DEDUCT` và phần nhả lại nếu tương ứng dương |
+| (mới) | `REQUESTED` | Renter | Ngày không FREE → `409` (`ERR-USR-001`) hoặc `400` (`ERR-USR-005`) |
+| `REQUESTED` | `DEPOSIT_HELD` | Hệ thống, trong transaction tạo booking | Đã chiếm đủ lịch, đổi voucher (nếu chọn) và ghi cọc; cọc 0 không ghi ledger |
+| `DEPOSIT_HELD` | `APPROVED` | Owner (chủ item) | Renter tự duyệt → `403`; không ghi cọc lần hai; v2 `#290` cấp cặp OTC trong `AuditLog` |
+| `DEPOSIT_HELD` | `CANCELLED` | Owner (từ chối), Renter (hủy) hoặc Admin (hủy khẩn cấp v2 `#295`) | Lịch `kind = FREE`, `bookingId = NULL`; ghi `RELEASE` toàn bộ HOLD > 0; hoàn voucher đã áp dụng |
+| `APPROVED` | `CANCELLED` | Renter, Owner hoặc Admin (v2 `#295`) trước `PICKED_UP` | Lịch `kind = FREE`, `bookingId = NULL`; ghi `RELEASE` toàn bộ HOLD > 0; hủy sau `PICKED_UP` → `ERR-USR-007` |
+| `APPROVED` | `PICKED_UP` | **Renter** (người thuê của booking) | Biên bản `PICKUP` đầy đủ mục required + 1–10 ảnh hợp lệ + mã OTC (v2 `#290`) |
+| `PICKED_UP` | `RETURNED` | **Owner** (chủ item) | Biên bản `RETURN` đầy đủ mục required + 1–10 ảnh hợp lệ + mã OTC (v2 `#290`); trigger DB ghi `returnedAt` một lần (UTC) |
+| `RETURNED` | `CLOSED` | **Hệ thống** (`v1`: khi đọc `/deposits`; `v2 #284`: cron `GET /api/cron/deposits`) | Không claim trong `claim_window_hours` → `RELEASE` (idempotent qua `eventKey`) |
+| `RETURNED` | `RETURNED` | Owner hoặc Renter của booking | Mở claim (`POST /api/claims`) trong cửa sổ Q4, dẫn chiếu mục `NOT_OK` của biên bản `RETURN` và giữ nguyên HOLD |
+| `RETURNED` / `DISPUTED` | `RESOLVED` | Admin | Claim `OPEN` hoặc `UNDER_REVIEW`; cả 2 biên bản tồn tại; `0 ≤ amountAwardedVnd ≤ heldVnd` (vượt → `ERR-USR-019`); ghi `DEDUCT` và/hoặc `RELEASE` dương |
 | `CANCELLED` / `CLOSED` | bất kỳ | **Không ai** | Trạng thái kết thúc |
 | `RESOLVED` | bất kỳ | **Không ai trong luồng hiện tại** | Kết thúc phân xử claim |
 
@@ -497,19 +547,19 @@ stateDiagram-v2
   kiểm tra dữ liệu, không tự lấy updatedAt làm thời điểm trả.
 
 - Ledger: `amountVnd > 0`, `eventKey` không rỗng, unique theo
-  `(bookingId, eventKey, type)`; chỉ một DEPOSIT_HELD mỗi booking và số tiền
-  phải bằng đúng `Booking.depositVnd`. VOID phải bằng đúng số dư còn giữ;
-  các luồng từ chối/hủy ghi RELEASE thay vì VOID; số dư 0 không ghi bút toán
-  số tiền 0.
-  Số dư = DEPOSIT_HELD − RELEASE − DEDUCT − VOID. Trigger serialize ghi cọc,
-  chặn chi vượt số dư và sửa/xóa bút toán. Trigger Booking chặn mọi thay đổi
+  `(bookingId, eventKey, type)`; chỉ một `DEPOSIT_HELD` mỗi booking và số tiền
+  phải bằng đúng `Booking.depositVnd`. Các luồng từ chối, hủy trước khi nhận đồ
+  và tự động giải tỏa cọc đều ghi bút toán `RELEASE` theo ADR-009; số dư 0 không
+  ghi bút toán số tiền 0.
+  Số dư hoạt động = `DEPOSIT_HELD − RELEASE − DEDUCT`. Trigger serialize ghi cọc,
+  chặn chi vượt số dư và chặn sửa/xóa bút toán. Trigger Booking chặn mọi thay đổi
   `totalVnd`, `depositVnd`, `voucherDiscountVnd` và `appliedVoucherId` từ lúc
   tạo booking, kể cả chưa có ledger. Voucher được gắn ngay lúc INSERT Booking;
   luồng đặt không cập nhật lại các snapshot này. Xem
   [ADR-004](./adrs/004-deposit-ledger.md) và
   [ADR-009](./adrs/009-cancellation-deposit-release.md).
   `eventKey` là khóa sự kiện ổn định do server tạo, giữ nguyên khi retry; cùng
-  sự kiện phân xử có thể ghi DEDUCT và RELEASE với cùng eventKey, khác type.
+  sự kiện phân xử có thể ghi `DEDUCT` và `RELEASE` với cùng `eventKey`, khác `type`.
 
 ### 6.2. Quy tắc cần kiểm tra ở service khi triển khai
 
@@ -520,8 +570,11 @@ stateDiagram-v2
 | `Review.rating` trong 1–5 | Chỉ lưu Int, chưa có CHECK giới hạn 1–5 | Validate rating trước khi tạo review |
 | Chuyển trạng thái booking, quyền thao tác và điều kiện đi kèm | Enum giới hạn tên trạng thái; trigger returnedAt không thay thế state machine | Kiểm tra role/quyền sở hữu, trạng thái nguồn, biên bản và cập nhật có điều kiện trong transaction |
 
-Các service nghiệp vụ này chưa được triển khai đầy đủ. Không coi các điều kiện
-trong mục 5 là ràng buộc DB chỉ vì chúng được ghi trong bảng chuyển trạng thái.
+Các quy tắc trên (trừ `Review`) đã được triển khai và kiểm thử trong
+`claim-review.service.ts`, `booking.service.ts`, `condition-report.service.ts`,
+`deposit-history.service.ts` và `moderation-policy.service.ts`. Riêng `Review`
+chưa có API/UI ở v1/v2 và đề xuất `US-015` đang theo dõi tại
+[backlog.md](../planning/backlog.md) (`Q17`).
 
 ### 6.3. Quy ước và giới hạn khác
 

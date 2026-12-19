@@ -1,5 +1,5 @@
 @startuml
-
+!pragma layout smetana
 skinparam monochrome true
 skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
@@ -20,12 +20,12 @@ skinparam ArrowColor #555555
 hide circle
 left to right direction
 
-title Identity and Catalog - Entity-Relationship View
+title Identity and Catalog - Entity-Relationship View (v1 & v2)
 
 note as ScopeNote
 Scope: accounts, revoked sessions, categories, checklist templates,
-items, photos, rate tiers, deposit policies, and operational settings.
-This is the home view for every entity shown; no cross-view references are used.
+items, photos, public pickup points (v2 #289), rate tiers, deposit policies,
+and operational settings. Home view for every entity shown.
 end note
 
 entity "User" as User {
@@ -63,6 +63,7 @@ entity "Item" as Item {
   * categoryId : Int [FK]
   * title : String
   o description : String?
+  o condition : String?
   * replacementValueVnd : Int
   * status : ItemStatus = ACTIVE
   * createdAt : DateTime
@@ -74,6 +75,25 @@ entity "ItemPhoto" as ItemPhoto {
   * itemId : Int [FK]
   * url : String
   * isBaseline : Boolean = false
+}
+
+entity "PickupPoint" as PickupPoint {
+  * id : Int [PK]
+  * name : String
+  * publicAddress : String
+  * district : String
+  * city : String
+  o note : String?
+  * status : PickupPointStatus = ACTIVE
+  * createdById : Int [FK]
+  * createdAt : DateTime
+  * updatedAt : DateTime
+}
+
+entity "ItemPickupPoint" as ItemPickupPoint {
+  * itemId : Int [PK; FK]
+  * pickupPointId : Int [PK; FK]
+  * createdAt : DateTime
 }
 
 entity "RateTier" as RateTier {
@@ -98,38 +118,47 @@ entity "PolicySetting" as PolicySetting {
 }
 
 User ||--o{ Item : "owns (ownerId)"
+User ||--o{ PickupPoint : "creates (createdById)"
 Category ||--o{ Item : "classifies (categoryId)"
 Category ||--o{ ChecklistTemplateItem : "defines (categoryId)"
 Item ||--o{ ItemPhoto : "has photos (itemId)"
+Item ||--o{ ItemPickupPoint : "offers (itemId)"
+PickupPoint ||--o{ ItemPickupPoint : "assigned to (pickupPointId)"
 Item ||--o{ RateTier : "has rates (itemId)"
 Item ||--o| DepositPolicy : "has policy (itemId)"
 
 note bottom of User
 Role: ADMIN | OWNER | RENTER.
+Persisted as a single table with a role enum.
 email is unique.
 end note
 
 note bottom of RevokedAuthSession
-Independent revocation registry; there is no foreign key to User.
+Independent revocation registry; no FK to User.
 end note
 
 note bottom of Item
 ItemStatus: ACTIVE | ARCHIVED | SUSPENDED.
+v2 (#288) added condition column separately from description.
+end note
+
+note bottom of PickupPoint
+Added in v2 (#289, migration 20261219000000_add_pickup_points).
+PickupPointStatus: ACTIVE | INACTIVE. Public location only (no GPS/phone).
 end note
 
 note bottom of RateTier
 UK (itemId, minDays); maxDays NULL means no upper bound.
-Database checks enforce valid, nonnegative, non-overlapping ranges.
+DB checks and trigger enforce valid, nonnegative, non-overlapping ranges.
 end note
 
 note bottom of DepositPolicy
-itemId is unique, so each Item has at most one DepositPolicy.
+itemId is unique; each Item has at most one DepositPolicy (20..50%).
 end note
 
 note bottom of PolicySetting
-Independent key/value settings; there is no foreign key to DepositPolicy.
-Operational keys include claim_window_hours, deposit_cap_percent,
-and suspension_threshold.
+Independent key/value settings (no FK to DepositPolicy).
+Keys: claim_window_hours, deposit_cap_percent, suspension_threshold.
 end note
 
 @enduml

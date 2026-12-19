@@ -7,29 +7,29 @@ left to right direction
 skinparam nodesep 13
 skinparam ranksep 62
 skinparam usecaseFontSize 14
-title GearLoop — Use cases by participant
+title GearLoop — Use cases by participant (v1 & v2 verified)
 
 actor Guest
 actor Renter
 actor Administrator
 
 rectangle "GearLoop" {
-  usecase "Search ACTIVE listings and view\ndetails and availability\n<size:11>US-004</size>" as Browse
-  usecase "Create a booking for\navailable dates\n<size:11>US-005</size>" as Book
-  usecase "Confirm pickup with\na condition report\n<size:11>US-010</size>" as Pickup
-  usecase "Cancel before pickup\n<size:11>US-008</size>" as Cancel
+  usecase "Search ACTIVE listings and view\ndetails, pickup points & availability\n<size:11>US-004</size>" as Browse
+  usecase "Create a booking for available\ndates, pickup point & voucher\n<size:11>US-005</size>" as Book
+  usecase "Confirm pickup with condition\nreport & handover OTC\n<size:11>US-010</size>" as Pickup
+  usecase "Cancel before pickup\n(or Admin emergency cancel)\n<size:11>US-008</size>" as Cancel
   usecase "View own deposit history\n<size:11>US-009</size>" as History
   usecase "Open a damage claim\n<size:11>US-012</size>" as Claim
   usecase "Receive and read\nin-app notifications\n<size:11>US-006</size>" as Inbox
   usecase "Log in or out and authorize\nsessions by role\n<size:11>US-001</size>" as Session
-  usecase "Review evidence and resolve\nclaims with an audited award\n<size:11>US-012</size>" as Resolve
+  usecase "Review evidence and resolve\nclaims with an audited VND award\n<size:11>US-012</size>" as Resolve
   usecase "Lock or unlock users\nwith an audit record\n<size:11>US-013</size>" as Users
   usecase "Suspend or restore items\nwith an audit record\n<size:11>US-013</size>" as Items
   usecase "Create and publish a listing\n<size:11>US-002</size>" as Publish
-  usecase "Edit, archive or reactivate\nown listings\n<size:11>US-003</size>" as Manage
+  usecase "Edit, archive or reactivate\nown listings\n<size:11>US-003 (v1: API only for edit; v2: UI verified)</size>" as Manage
   usecase "Approve or reject\nbooking requests\n<size:11>US-007</size>" as Decide
-  usecase "Confirm return with\na condition report\n<size:11>US-011</size>" as ReturnItem
-  usecase "Hold, void or release deposits\nand apply awarded deductions\n<size:11>US-009</size>" as Ledger
+  usecase "Confirm return with condition\nreport & handover OTC\n<size:11>US-011</size>" as ReturnItem
+  usecase "Hold or release (RELEASE) deposits\nand apply awarded deductions\n<size:11>US-009</size>" as Ledger
 }
 
 actor Owner
@@ -49,6 +49,7 @@ Renter -- Inbox
 Renter -- Session
 Administrator -- Session
 Administrator -- Inbox
+Administrator -- Cancel
 Administrator -- Resolve
 Administrator -- Users
 Administrator -- Items
@@ -63,4 +64,11 @@ ReturnItem -- Owner
 Claim -- Owner
 Administrator -- Ledger
 Ledger -- System
+
+legend bottom
+  v1 vs v2 notes:
+  - US-003 edit: v1 exposed PATCH /api/items/[id] without an edit UI; v2 (#291/#372) verified the Owner edit UI (pricing, deposit, BLOCKED calendar).
+  - US-009 ledger: pre-pickup cancellation, rejection, and auto-release append RELEASE (ADR-009); auto-release moved from read-time (v1) to scheduled cron (v2 #284).
+  - Open proposals (US-014..US-018) are NOT released use cases here; tracked in docs/planning/backlog.md (Q15..Q19).
+endlegend
 @enduml
