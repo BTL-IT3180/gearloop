@@ -1438,6 +1438,102 @@ Cung cấp khả năng cho Quản trị viên kiểm duyệt và can thiệp b�
 ---
 
 
+## US-015: Đánh giá hai chiều sau quyết toán `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]`
+
+### 0. Khối thông tin định danh (Metadata)
+- **Mã User Story:** US-015
+- **Tên User Story:** Đánh giá hai chiều sau quyết toán
+- **Vai trò chính:** Chủ thiết bị (Owner) và Người thuê (Renter)
+- **Mức độ ưu tiên:** Đề xuất P1 (chưa phê duyệt) — không thuộc 13 story nền (`US-001–013`)
+- **Sprint dự kiến:** Sprint 4 (`E4-F9` #265: `#311` Contract → `#312` DB/API → `#313` giao diện & E2E)
+- **Trạng thái:** Đề xuất (chưa phê duyệt) — chỉ lập trình `#312`/`#313` khi PR Contract `#311` được phê duyệt đầy đủ
+- **Quy tắc nghiệp vụ tham chiếu:** E-R2, E-R4, E-R7, BR-011-01, BR-011-04, BR-012-01, BR-012-02, BR-015-01…BR-015-06; chi tiết hợp đồng: `docs/planning/e4-f9-t1-mutual-review-contract.md`
+
+### 1. Tiêu đề (Title)
+US-015: Owner và Renter đánh giá chéo nhau sau khi lượt thuê đã đóng (`CLOSED`) hoặc giải quyết tranh chấp (`RESOLVED`) và hoàn tất quyết toán; người có quyền xem hồ sơ thấy điểm trung bình và số lượt tổng hợp ẩn danh.
+
+### 2. Đang xây dựng khả năng gì?
+Mở rộng mô hình `Review` hiện tại (đang giới hạn 1 review mỗi lượt thuê qua `bookingId @unique` và chưa có trường người nhận) sang **đánh giá hai chiều** (`UNIQUE(bookingId, authorId)`), cho phép cả Renter đánh giá Owner lẫn Owner đánh giá Renter sau khi phiên thuê đã hoàn tất quyết toán. Máy chủ tự xác định người nhận (`targetId`) từ `booking` và người gửi (`authorId`), ép điểm số nguyên `1..5` ở cả ứng dụng lẫn cơ sở dữ liệu, và chỉ trả về **điểm trung bình + số lượt tổng hợp** cho người có quyền xem hồ sơ người nhận — tuyệt đối không lộ danh tính người chấm hay chi tiết lượt thuê.
+
+### 3. User Story (Nguyên văn)
+> Là Owner hoặc Renter đã hoàn tất một lượt thuê (đã đóng hoặc đã giải quyết tranh chấp và xong quyết toán), tôi muốn gửi một đánh giá (1–5 sao) cho đối phương và xem điểm trung bình kèm số lượt đánh giá tổng hợp trên hồ sơ người dùng mà tôi có quyền xem, để xây dựng uy tín giao dịch hai chiều mà vẫn bảo vệ quyền riêng tư của người đánh giá.
+
+### 4. Tiêu chí chấp nhận (Acceptance Criteria - AC) — `[Đề xuất (chưa phê duyệt)]`
+- **AC-015-01 (Happy Path - Đánh giá hai chiều trên lượt thuê `CLOSED` đã quyết toán):**
+  - **Given:** Booking B thuộc thiết bị của Owner O và Renter R ở trạng thái `CLOSED`, không có khiếu nại mở và số dư cọc trên `DepositLedger` bằng 0; cả hai chưa gửi đánh giá cho B;
+  - **When:** R gửi `POST /api/bookings/:id/reviews` với `{ rating: 5, comment: "Thiết bị sạch, giao đúng hẹn" }`, sau đó O gửi `POST /api/bookings/:id/reviews` với `{ rating: 4 }`;
+  - **Then:** Cả hai yêu cầu trả `201`; hệ thống lưu 2 bản ghi `Review` riêng biệt cho B với `(bookingId=B, authorId=R, targetId=O, rating=5)` và `(bookingId=B, authorId=O, targetId=R, rating=4)` (BR-015-01, BR-015-02, BR-015-03, BR-015-04).
+- **AC-015-02 (Happy Path - Đánh giá sau tranh chấp `RESOLVED` đã quyết toán):**
+  - **Given:** Booking B ở trạng thái `RESOLVED` (Admin đã phân xử `DamageClaim` thành `RESOLVED` theo US-012) và số dư cọc trên `DepositLedger` bằng 0 (đã ghi đủ `DEDUCT`/`RELEASE`);
+  - **When:** O hoặc R gửi đánh giá hợp lệ (`rating` nguyên trong `1..5`);
+  - **Then:** Hệ thống chấp nhận (`201`), tự xác định `targetId` là phía đối diện và lưu bản ghi `Review` (BR-015-02, BR-015-03).
+- **AC-015-03 (Exception - Chưa đóng / chưa quyết toán):**
+  - **Given:** Booking B đang ở `REQUESTED`, `DEPOSIT_HELD`, `APPROVED`, `PICKED_UP`, `RETURN_PENDING`, `RETURNED`, `DISPUTED`, `CANCELLED`, hoặc đang ở `CLOSED`/`RESOLVED` nhưng vẫn còn khiếu nại mở hoặc số dư cọc trên `DepositLedger` khác 0;
+  - **When:** O hoặc R gửi `POST /api/bookings/:id/reviews`;
+  - **Then:** Trả `409` với `ERR-USR-026` và không tạo bản ghi `Review` nào (BR-015-02).
+- **AC-015-04 (Exception - Gửi đánh giá trùng lặp / tương tranh):**
+  - **Given:** R đã gửi đánh giá cho Booking B (hoặc R gửi đồng thời 2 yêu cầu đánh giá cho cùng B);
+  - **When:** Yêu cầu thứ hai của R đến máy chủ;
+  - **Then:** Ràng buộc `UNIQUE (bookingId, authorId)` chặn ghi trùng; máy chủ trả `409` với `ERR-USR-027` và chỉ tồn tại đúng 1 bản ghi của R cho B (BR-015-01, BR-015-06).
+- **AC-015-05 (Security - Máy chủ tự xác định người nhận, không tin client):**
+  - **Given:** R gửi đánh giá cho Booking B nhưng cố tình chèn `targetId`, `revieweeId` hoặc `authorId` giả mạo trong body (ví dụ tự chấm cho mình hoặc trỏ sang người dùng thứ ba);
+  - **When:** Máy chủ xử lý `POST /api/bookings/:id/reviews`;
+  - **Then:** Máy chủ từ chối payload sai cấu trúc (`ERR-USR-005`, `400`) hoặc bỏ qua mọi định danh do client gửi và **luôn** suy ra `authorId = session.user.id`, `targetId = O` (khi `authorId = R`) hoặc `targetId = R` (khi `authorId = O`) từ `Booking` trong DB (BR-015-03).
+- **AC-015-06 (Validation - Điểm `rating` nguyên `1..5` và nhận xét):**
+  - **Given:** Người dùng gửi `rating` không phải số nguyên (ví dụ `4.5`, `"5"`, `null`), hoặc ngoài đoạn `[1, 5]` (`0`, `6`, `-1`), hoặc `comment` vượt quá 500 ký tự;
+  - **When:** Gửi `POST /api/bookings/:id/reviews`;
+  - **Then:** Trả `400` (`ERR-USR-005`), không ghi DB; tầng DB đồng thời bảo vệ bằng `CHECK ("rating" BETWEEN 1 AND 5)` (BR-015-04).
+- **AC-015-07 (Privacy & Authorization - Xem tổng hợp điểm trên hồ sơ):**
+  - **Given:** Người dùng U có 2 đánh giá nhận được (`rating` 5 và 4);
+  - **When:** Người dùng có quyền xem hồ sơ của U (chính chủ U, `ADMIN`, hoặc đối tác có mối liên hệ hợp lệ xem hồ sơ U theo quy tắc phân quyền) gọi `GET /api/users/:id/review-summary`;
+  - **Then:** Trả `200` với **chỉ** `{ data: { targetUserId: U, averageRating: 4.5, reviewCount: 2 } }` (khi chưa có đánh giá: `averageRating: null, reviewCount: 0`); **tuyệt đối không** trả về danh tính người chấm (`authorId`, tên, email), nội dung nhận xét hay chi tiết lượt thuê (`bookingId`, thiết bị) (BR-015-05).
+- **AC-015-08 (RBAC & Scope - Chặn sai vai / người ngoài):**
+  - **Given:** Người gọi chưa đăng nhập, hoặc tài khoản bị khóa (`isActive = false`), hoặc là `ADMIN`, hoặc là `OWNER`/`RENTER` không tham gia Booking B;
+  - **When:** Gọi `POST /api/bookings/:id/reviews` (hoặc người không có quyền xem hồ sơ U gọi `GET /api/users/:id/review-summary`);
+  - **Then:** Chưa đăng nhập nhận `401` (`ERR-SYS-003`); tài khoản bị khóa nhận `403` (`ERR-USR-011`); `ADMIN` hoặc người ngoài nhận `403` (`ERR-USR-008`) (BR-015-05, BR-015-06).
+
+### 5. Quy tắc nghiệp vụ (Business Rules) — `[Đề xuất (chưa phê duyệt)]`
+- **BR-015-01 (Một đánh giá mỗi người chấm trong lượt thuê):** Ràng buộc duy nhất của `Review` chuyển từ `UNIQUE (bookingId)` sang `UNIQUE (bookingId, authorId)`. Mỗi lượt thuê đủ điều kiện có tối đa 2 bản ghi `Review` (1 của Owner, 1 của Renter); không hỗ trợ sửa hoặc xóa đánh giá sau khi gửi (append-only).
+- **BR-015-02 (Điều kiện trạng thái và quyết toán):** Chỉ cho phép gửi đánh giá khi `booking.status ∈ { CLOSED, RESOLVED }` **và** lượt thuê đã hoàn tất quyết toán: không còn `DamageClaim` ở trạng thái `OPEN`/`UNDER_REVIEW` và số dư cọc trên `DepositLedger` bằng `0` (`SUM(DEPOSIT_HELD) - SUM(RELEASE + DEDUCT + VOID) = 0`, bao gồm trường hợp `depositVnd = 0`).
+- **BR-015-03 (Máy chủ tự xác định người nhận):** `authorId` lấy duy nhất từ phiên đăng nhập đã xác thực trong DB; `targetId` (người nhận đánh giá) do máy chủ tự xác định từ `Booking` (`authorId = booking.renterId ⇒ targetId = item.ownerId`; `authorId = item.ownerId ⇒ targetId = booking.renterId`). Không tin dữ liệu client gửi lên; `targetId <> authorId` được ép ở cả tầng service và DB.
+- **BR-015-04 (Điểm số nguyên 1..5):** `rating` bắt buộc là số nguyên trong đoạn `[1, 5]`, kiểm tra bởi Zod/service và ép bằng ràng buộc `CHECK ("rating" BETWEEN 1 AND 5)` ở PostgreSQL. `comment` tùy chọn (chuỗi sau trim, rỗng → `null`, tối đa 500 ký tự).
+- **BR-015-05 (Quyền riêng tư khi xem tổng hợp):** Chỉ người có quyền xem hồ sơ người nhận mới thấy **điểm trung bình** (`averageRating`, làm tròn 1 chữ số thập phân hoặc `null` khi 0 lượt) và **số lượt tổng hợp** (`reviewCount`). Phản hồi tổng hợp **không bao giờ** trả về danh tính người chấm, danh sách từng bản ghi `Review`, nhận xét hay chi tiết lượt thuê.
+- **BR-015-06 (Phân quyền gửi đánh giá):** Chỉ `OWNER` sở hữu thiết bị hoặc `RENTER` của chính booking đó (tài khoản `isActive = true`) được gửi đánh giá. `ADMIN` và người ngoài không có quyền gửi đánh giá.
+
+### 6. Xác thực dữ liệu & Xử lý lỗi (Validation & Error Handling) — `[Đề xuất (chưa phê duyệt)]`
+- Request body `POST /api/bookings/:id/reviews`: chỉ nhận `{ rating: number, comment?: string | null }` (schema strict, từ chối trường lạ như `targetId`/`authorId`).
+- `rating`: bắt buộc số nguyên `1..5`; sai kiểu hoặc ngoài đoạn → `400 ERR-USR-005` (kèm nhãn trường `"Số sao đánh giá"`).
+- `comment`: tùy chọn, tối đa 500 ký tự sau trim; vượt độ dài hoặc sai kiểu → `400 ERR-USR-005` (kèm nhãn trường `"Nhận xét"`).
+- `ERR-USR-026` (`409`): "Lượt thuê chưa hoàn tất quyết toán nên chưa thể đánh giá." — khi booking không ở `CLOSED`/`RESOLVED`, còn khiếu nại mở hoặc số dư cọc khác 0.
+- `ERR-USR-027` (`409`): "Bạn đã gửi đánh giá cho lượt thuê này rồi." — khi người dùng gửi đánh giá lần thứ hai cho cùng `bookingId`.
+- Lỗi phân quyền/xác thực giữ nguyên catalog hiện hành: `ERR-SYS-003` (`401`), `ERR-USR-011` (`403` tài khoản bị khóa), `ERR-USR-008` (`403` sai vai/không phải bên tham gia/không có quyền xem hồ sơ), `ERR-USR-004` (`404` không tìm thấy booking/hồ sơ hợp lệ).
+
+### 7. Phân quyền & Điều kiện tiên quyết (Permissions & Preconditions) — `[Đề xuất (chưa phê duyệt)]`
+- **Phân quyền gửi đánh giá:** `OWNER` sở hữu `booking.item` hoặc `RENTER` của `booking` (`isActive = true`, kiểm tra trong PostgreSQL). `ADMIN` không gửi đánh giá.
+- **Phân quyền xem tổng hợp (`GET /api/users/:id/review-summary`):**
+  - Chính chủ hồ sơ (`session.user.id === targetUserId`), tài khoản đang hoạt động.
+  - `ADMIN` đang hoạt động (xem tổng hợp của mọi tài khoản phục vụ quản trị).
+  - Người dùng đã đăng nhập (`OWNER`/`RENTER` đang hoạt động) có quyền xem hồ sơ người nhận: (a) xem hồ sơ một `OWNER` đang hoạt động có ít nhất một tin `ACTIVE`; hoặc (b) đang/đã cùng tham gia ít nhất một `Booking` với người nhận (Owner xem uy tín Renter đã đặt thiết bị của mình; Renter xem uy tín Owner của thiết bị mình đã đặt).
+  - Mọi trường hợp khác bị từ chối bằng `403 ERR-USR-008`.
+- **Điều kiện tiên quyết:** Lượt thuê đã hoàn thành luồng trả đồ (`US-011`) và tự động nhả cọc (`US-009` → `CLOSED`), **hoặc** đã được Admin phân xử tranh chấp (`US-012` → `RESOLVED`), và số dư cọc trên `DepositLedger` bằng `0`.
+
+### 8. Phụ thuộc & Tài liệu tham chiếu (Dependencies & References)
+- **Phụ thuộc story:**
+  - `US-001` (xác thực, RBAC, kiểm tra `isActive`).
+  - `US-009` (sổ cái cọc `DepositLedger` và tự nhả cọc đóng phiên `CLOSED`).
+  - `US-011` (xác nhận trả đồ `POST /api/bookings/:id/return` tạo tiền đề chuyển `RETURNED → CLOSED`).
+  - `US-012` (giải quyết tranh chấp `POST /api/admin/claims/:id/resolve` chuyển `RETURNED → RESOLVED` và quyết toán cọc).
+- **Tài liệu tham chiếu:** `docs/planning/e4-f9-t1-mutual-review-contract.md`, `docs/architecture/api-contract.md` (§§5–6), `prisma/schema.prisma` (model `Review`, `Booking`, `DepositLedger`), `docs/requirements/product-overview.md` §6, issues `#265`, `#311`, `#312`, `#313`.
+
+### 9. Ngoài phạm vi (Out of Scope)
+- Sửa, xóa, phản hồi (reply) hoặc báo cáo (report/moderation) đánh giá sau khi đã gửi.
+- Hiển thị danh sách đánh giá chi tiết, nội dung nhận xét công khai hay danh tính người chấm trên trang hồ sơ hoặc trang chi tiết thiết bị.
+- Chấm điểm theo nhiều tiêu chí phụ (giao đúng hẹn, sạch sẽ, giao tiếp) hoặc tính điểm uy tín bằng thuật toán AI/ML.
+- Thay đổi luồng `US-001–013` hoặc tự động khóa tài khoản dựa trên điểm đánh giá thấp.
+
+---
+
+
 ## US-016: Ví voucher và quyền chọn dùng phiếu `[ĐỀ XUẤT P1 — CHỜ DUYỆT]`
 
 ### 0. Khối thông tin định danh (Metadata)
@@ -1669,6 +1765,8 @@ Mọi lỗi người dùng giữ dữ liệu nhập, không làm đổi trạng 
 | ERR-USR-023 | Thiếu lý do phân xử/quản trị bắt buộc | Vui lòng nhập lý do xử lý. `[CẦN XÁC NHẬN]` giới hạn độ dài. |
 | ERR-USR-024 | Khóa User còn booking đang chạy | Không thể khóa tài khoản khi còn lượt thuê đang diễn ra. `[CẦN XÁC NHẬN]` quy trình. |
 | ERR-USR-025 | Phiếu voucher không tồn tại, không thuộc Renter hoặc không còn dùng được (US-016) | Phiếu giảm giá không còn dùng được cho lượt thuê này. `[ĐỀ XUẤT — CHỜ DUYỆT #314]` |
+| ERR-USR-026 | Gửi đánh giá khi lượt thuê chưa `CLOSED`/`RESOLVED` hoặc chưa hoàn tất quyết toán cọc (US-015) | Lượt thuê chưa hoàn tất quyết toán nên chưa thể đánh giá. `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT #311]` |
+| ERR-USR-027 | Gửi đánh giá trùng lặp cho cùng một lượt thuê (vi phạm `UNIQUE (bookingId, authorId)`, US-015) | Bạn đã gửi đánh giá cho lượt thuê này rồi. `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT #311]` |
 | ERR-SYS-001 | Lỗi nội bộ | Hệ thống gặp sự cố. Vui lòng thử lại sau. Mã lỗi: ERR-SYS-001. |
 | ERR-SYS-002 | Xung đột đồng thời | Thao tác không thể hoàn thành do xung đột dữ liệu. Vui lòng thử lại. Mã lỗi: ERR-SYS-002. |
 | ERR-SYS-003 | Phiên đăng nhập hết hạn | Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại. Mã lỗi: ERR-SYS-003. |
@@ -1747,6 +1845,12 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-013 | BR-013-03, E-R7 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-05 |
 | US-013 | BR-013-04 `[CẦN XÁC NHẬN]` | AC-013-06, AC-013-07 |
 | US-013 | BR-013-06 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-08 |
+| US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-01 | AC-015-01, AC-015-04 |
+| US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-02 | AC-015-01, AC-015-02, AC-015-03 |
+| US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-03 | AC-015-01, AC-015-02, AC-015-05 |
+| US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-04 | AC-015-01, AC-015-06 |
+| US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-05 | AC-015-07, AC-015-08 |
+| US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-06 | AC-015-04, AC-015-08 |
 | US-016 `[ĐỀ XUẤT]` | BR-016-01 | AC-016-01, AC-016-07 |
 | US-016 `[ĐỀ XUẤT]` | BR-016-02 | AC-016-02, AC-016-03 |
 | US-016 `[ĐỀ XUẤT]` | BR-016-03, E-R5 | AC-016-02, AC-016-05, AC-016-06, AC-016-07 |
@@ -1873,6 +1977,7 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | Q12 — US-001 | Chốt thời hạn sống phiên đăng nhập và cách xử lý khi tài khoản bị khóa trong phiên đang mở? | Hiện lỗi ERR-SYS-003 được định nghĩa nhưng thời hạn phiên chưa có số; phiên cũ có thể tiếp tục quyền sau khóa. |
 | Q15 — US-016 | Đổi từ tự áp dụng phiếu cũ nhất (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng; giữ không hết hạn? Chờ duyệt ở #314. | Chưa chốt mà đổi code sẽ làm Renter mất giảm giá họ đang được tự động nhận, hoặc tiêu thụ phiếu ngoài ý muốn. |
 | Q16 — US-017 | Chốt công thức thống kê mức độ sử dụng đồ (`BOOKED / (BOOKED + FREE)`, bỏ qua `BLOCKED`/chưa mở, tối đa 90 ngày quá khứ và 50 món/trang, không migration)? Chờ duyệt ở #317. | Chưa chốt công thức hoặc giới hạn truy vấn có thể báo sai tỷ lệ sử dụng hoặc làm lộ dữ liệu người thuê. |
+| Q17 — US-015 | Có phê duyệt mở lại đánh giá hai chiều (`US-015`, đề xuất P1) với `UNIQUE (bookingId, authorId)`, thêm `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, chỉ chấm khi `CLOSED`/`RESOLVED` đã quyết toán, và chỉ hiển thị điểm trung bình + số lượt ẩn danh cho người có quyền xem hồ sơ? Đồng thời chốt có nhúng điểm tổng hợp Owner trên trang chi tiết tin công khai `/items/[id]` cho khách chưa đăng nhập hay không? Chờ duyệt ở #311. | Chưa chốt mà sửa schema/API sẽ làm sai hợp đồng `Review`, có nguy cơ làm mất bản ghi cũ khi migration hoặc rò rỉ danh tính người đánh giá/chi tiết lượt thuê. |
 
 ## Mâu thuẫn / giới hạn đã phát hiện khi hợp nhất
 
