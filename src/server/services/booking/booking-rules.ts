@@ -41,6 +41,8 @@ export type CancelBookingResult = {
   ownerStrikeRecorded: boolean;
   rentalRefundPolicyVnd: number;
   voucherIssued: boolean;
+  suspensionReviewRequired?: boolean;
+  recentOwnerStrikeCount?: number;
 };
 
 export const PENDING_OWNER_DECISION_STATUSES: readonly BookingStatus[] = [
@@ -54,8 +56,27 @@ export const PRE_PICKUP_CANCELLABLE_STATUSES: readonly BookingStatus[] = [
   "APPROVED",
 ];
 
+export const ADMIN_EMERGENCY_CANCELLABLE_STATUSES: readonly BookingStatus[] = [
+  "DEPOSIT_HELD",
+  "APPROVED",
+];
+
 export const CANCELLATION_48H_MS = 48 * 60 * 60 * 1000;
 export const CANCELLATION_VOUCHER_DISCOUNT_PERCENT = 10;
+export const OWNER_STRIKE_WINDOW_DAYS = 30;
+export const OWNER_STRIKE_WINDOW_MS =
+  OWNER_STRIKE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+export const DEFAULT_OWNER_SUSPENSION_THRESHOLD = 3;
+
+export function resolveSuspensionThreshold(
+  rawValue: string | null | undefined,
+): number {
+  const parsed =
+    rawValue != null ? Number(rawValue) : DEFAULT_OWNER_SUSPENSION_THRESHOLD;
+  return Number.isSafeInteger(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_OWNER_SUSPENSION_THRESHOLD;
+}
 
 export function formatBookingView(
   record: BookingDetailRecord,
@@ -116,24 +137,42 @@ export function evaluatePrePickupCancellationPolicy(params: {
   totalVnd: number;
   now: Date;
 }) {
+  const msUntilStart = params.startDate.getTime() - params.now.getTime();
   const within48h =
     params.actorRole === "RENTER" &&
     params.bookingStatus === "APPROVED" &&
-    params.startDate.getTime() - params.now.getTime() <= CANCELLATION_48H_MS;
+    msUntilStart <= CANCELLATION_48H_MS;
+
+  let rentalRefundPercent = 0;
+  if (params.actorRole === "OWNER") {
+    rentalRefundPercent = 100;
+  } else if (params.actorRole === "ADMIN") {
+    rentalRefundPercent = params.bookingStatus === "APPROVED" ? 100 : 0;
+  } else if (
+    params.actorRole === "RENTER" &&
+    params.bookingStatus === "APPROVED"
+  ) {
+    if (msUntilStart > CANCELLATION_48H_MS) {
+      rentalRefundPercent = 100;
+    } else if (msUntilStart > 0) {
+      rentalRefundPercent = 50;
+    }
+  }
 
   const rentalRefundPolicyVnd =
-    params.actorRole === "OWNER" ||
-    (params.actorRole === "RENTER" &&
-      params.bookingStatus === "APPROVED" &&
-      !within48h)
+    rentalRefundPercent === 100
       ? params.totalVnd
-      : 0;
+      : rentalRefundPercent === 50
+        ? Math.floor((params.totalVnd * 50) / 100)
+        : 0;
 
   const warning = within48h
-    ? "Bạn hủy trong vòng 48 giờ trước ngày nhận đồ. Theo chính sách hiện hành (Q5), cọc vẫn được hoàn 100% và thao tác hủy không bị chặn."
+    ? msUntilStart > 0
+      ? "Bạn hủy trong vòng 48 giờ trước ngày nhận đồ (ERR-USR-021). Cọc được hoàn 100% và chính sách hoàn tiền thuê mô phỏng là 50%; thao tác hủy không bị chặn."
+      : "Bạn hủy sau mốc bắt đầu ngày nhận đồ nhưng chưa nhận đồ (ERR-USR-021). Cọc được hoàn 100% và chính sách hoàn tiền thuê mô phỏng là 0%; thao tác hủy không bị chặn."
     : null;
 
-  return { within48h, rentalRefundPolicyVnd, warning };
+  return { within48h, rentalRefundPercent, rentalRefundPolicyVnd, warning };
 }
 
 export function generateCancellationVoucherCode(): string {
