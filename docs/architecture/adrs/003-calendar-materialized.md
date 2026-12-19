@@ -37,3 +37,9 @@ database-design.md mục 4).
   toàn transaction ở tầng service khi luồng booking được triển khai.
 - Owner "chặn ngày bảo trì" = CRUD `kind = BLOCKED` — không logic đặc biệt.
 - Giới hạn 60 ngày nhìn thấy trước — mở rộng là một job chạy hằng ngày (không blocking).
+
+## Chú thích hiện trạng (giữ nguyên quyết định gốc của ADR)
+
+- Giá trị `CalendarDayKind.BLOCKED` ("chặn ngày bảo trì") mới chỉ tồn tại trong
+  cấu trúc dữ liệu (`prisma/schema.prisma`), **chưa phát hành** thành API hay
+  tính năng giao diện trong phạm vi hiện tại.
