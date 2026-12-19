@@ -93,7 +93,8 @@ model User {
   reports         ConditionReport[]
   claimsOpened    DamageClaim[]     @relation("ClaimOpener")
   claimsResolved  DamageClaim[]     @relation("ClaimResolver")
-  reviews         Review[]
+  reviewsAuthored Review[]          @relation("ReviewAuthor")
+  reviewsReceived Review[]          @relation("ReviewTarget")
   ledgerEntries   DepositLedger[]
   audits          AuditLog[]
   notifications   Notification[]
@@ -232,7 +233,7 @@ model Booking {
   ledgerEntries   DepositLedger[]
   claims          DamageClaim[]
   calendarDays    CalendarDay[]
-  review          Review?
+  reviews         Review[]
   notifications   Notification[]
   voucherIssued   RentalVoucher? @relation("VoucherSource")
   voucherRedeemed RentalVoucher? @relation("VoucherRedemption")
@@ -392,14 +393,19 @@ model DepositLedger {
 
 model Review {
   id        Int      @id @default(autoincrement())
-  bookingId Int      @unique // mỗi lượt thuê chỉ một review
+  bookingId Int
   authorId  Int
-  rating    Int // 1..5 — validate ở service
+  targetId  Int
+  rating    Int // 1..5 — validate ở service & DB CHECK (rating BETWEEN 1 AND 5)
   comment   String?
   createdAt DateTime @default(now())
 
-  booking Booking @relation(fields: [bookingId], references: [id])
-  author  User    @relation(fields: [authorId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  author  User    @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  target  User    @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, authorId])
+  @@index([targetId])
 }
 
 // Cấu hình vận hành — Admin sửa giá trị mà không cần deploy lại (GL-309).

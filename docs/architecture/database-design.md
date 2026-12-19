@@ -69,7 +69,7 @@ erDiagram
     ConditionReport ||--o{ ConditionReportEntry : "chi tiết biên bản"
     Booking         ||--o{ DamageClaim : "khiếu nại"
     Booking         ||--o{ DepositLedger : "append-only"
-    Booking         ||--o| Review : "1 review / booking"
+    Booking         ||--o{ Review : "tối đa 2 review / booking (hai chiều)"
     Booking         ||--o| RentalVoucher : "voucher phát hành"
     Booking         |o--o| RentalVoucher : "voucher dùng cho booking"
     RentalVoucher   ||--o{ Booking : "áp dụng, lịch sử giữ lại"
@@ -78,7 +78,8 @@ erDiagram
     User            ||--o{ DamageClaim : "người mở claim"
     User            |o--o{ DamageClaim : "người xử lý, có thể NULL"
     User            |o--o{ DepositLedger : "người ghi, có thể NULL"
-    User            ||--o{ Review : "tác giả"
+    User            ||--o{ Review : "tác giả (authorId)"
+    User            ||--o{ Review : "người nhận (targetId)"
     User            |o--o{ AuditLog : "actor, có thể NULL"
     User            ||--o{ Notification : "người nhận"
     User            ||--o{ RentalVoucher : "người nhận"
@@ -195,9 +196,10 @@ erDiagram
     }
     Review {
         serial id PK
-        int bookingId FK, UK
+        int bookingId FK
         int authorId FK
-        int rating
+        int targetId FK
+        int rating "1..5 (CHECK)"
         text comment "có thể NULL"
     }
     PolicySetting {
@@ -335,6 +337,28 @@ tiếp, tự áp dụng một lần và không có ngày hết hạn. Voucher đ
 khi Owner hủy đã duyệt hoặc Renter hủy đã duyệt trước giờ nhận trên 48 giờ).
 Đây là số tiền mô phỏng; không xác nhận giao dịch đã chuyển vì hiện chưa có PSP.
 
+### 3.6. `Review` (Đánh giá hai chiều — US-015 / #312)
+
+| Cột | Kiểu | NULL? | Mặc định | Khóa | Ý nghĩa |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `serial` | Không | tự tăng | PK | Mã đánh giá |
+| `bookingId` | `int` | Không | - | FK → Booking (`ON DELETE RESTRICT`) | Lượt thuê được đánh giá |
+| `authorId` | `int` | Không | - | FK → User (`ON DELETE RESTRICT`) | Người chấm (lấy từ phiên đăng nhập) |
+| `targetId` | `int` | Không | - | FK → User (`ON DELETE RESTRICT`), INDEX | Người nhận đánh giá (bên đối diện của booking) |
+| `rating` | `int` | Không | - | `CHECK ("rating" BETWEEN 1 AND 5)` | Điểm số nguyên từ 1 đến 5 |
+| `comment` | `text` | Có | `NULL` | | Nhận xét tùy chọn (≤ 500 ký tự ở ứng dụng) |
+| `createdAt` | `timestamp` | Không | `now()` | | Thời điểm tạo (UTC) |
+
+**Ràng buộc:**
+
+```sql
+UNIQUE ("bookingId", "authorId")
+CHECK ("rating" BETWEEN 1 AND 5)
+CHECK ("authorId" <> "targetId")
+```
+
+Migration `20261219010000_mutual_review_contract` chuyển đổi an toàn từ `UNIQUE ("bookingId")` sang `UNIQUE ("bookingId", "authorId")`, thêm và backfill 100% `targetId` cho các bản ghi cũ trước khi siết `NOT NULL`, không xóa dữ liệu lịch sử. Trigger `Review_check_integrity` kiểm tra `(authorId, targetId)` là đúng cặp `(Booking.renterId, Item.ownerId)` khi `INSERT` và chặn `UPDATE`/`DELETE` (append-only).
+
 ---
 
 ## 4. Ràng buộc quan trọng nhất: chống đặt chồng
@@ -457,6 +481,7 @@ stateDiagram-v2
 
 ### 6.1. Quy tắc DB đã bảo vệ
 
+- `Review` (#312, migration `20261219010000_mutual_review_contract`): đổi duy nhất sang `UNIQUE ("bookingId", "authorId")`, bổ sung và backfill `targetId` (`NOT NULL`, `ON DELETE RESTRICT`, `INDEX "Review_targetId_idx"`), bảo toàn 100% bản ghi cũ. Bổ sung `CHECK ("rating" BETWEEN 1 AND 5)` (`Review_rating_range_check`), `CHECK ("authorId" <> "targetId")` (`Review_author_target_diff_check`) và trigger `Review_check_integrity` ép `(authorId, targetId)` là đúng cặp đối diện của booking và chặn mọi `UPDATE`/`DELETE` (lỗi `23514`, append-only).
 - `PickupPoint` và `ItemPickupPoint` (#289, migration
   `20261219000000_add_pickup_points`): chỉ lưu trường công khai (`name`,
   `publicAddress`, `district`, `city`, `note`), có CHECK độ dài và không chứa
@@ -517,7 +542,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | `DamageClaim.amountAwardedVnd <= Booking.depositVnd` | Chưa có CHECK/trigger trực tiếp trên field award; ledger chỉ chặn gián tiếp qua số dư. CHECK một dòng trên chính bảng `DamageClaim` (lưới an toàn) chưa có, sẽ bổ sung cùng migration khi pod C xác nhận | Service validate là chính: vượt cọc → HTTP 400 + mã USR theo catalog (`src/lib/error-catalog.ts`); phần liên bảng chặn gián tiếp bởi trigger sổ cọc và service (chốt 13/11/2026 — pod C xác nhận trước E2-F5-T3) |
 | Mở claim cần biên bản RETURN có `NOT_OK` | FK bảo vệ liên kết booking, chưa kiểm tra điều kiện NOT_OK khi tạo claim | Kiểm tra biên bản, quyền mở claim và cửa sổ claim |
-| `Review.rating` trong 1–5 | Chỉ lưu Int, chưa có CHECK giới hạn 1–5 | Validate rating trước khi tạo review |
+| `Review.rating` trong 1–5 và đánh giá hai chiều | Đã có `UNIQUE ("bookingId", "authorId")`, `CHECK ("rating" BETWEEN 1 AND 5)`, `CHECK ("authorId" <> "targetId")` và trigger kiểm tra cặp đối tác + append-only (`20261219010000_mutual_review_contract`) | Service validate Zod `.strict()`, kiểm tra điều kiện quyết toán (`CLOSED`/`RESOLVED`, không có claim mở, số dư cọc = 0), bắt `P2002` → `ERR-USR-027` và ghi `AuditLog("review.create")` |
 | Chuyển trạng thái booking, quyền thao tác và điều kiện đi kèm | Enum giới hạn tên trạng thái; trigger returnedAt không thay thế state machine | Kiểm tra role/quyền sở hữu, trạng thái nguồn, biên bản và cập nhật có điều kiện trong transaction |
 
 Các service nghiệp vụ này chưa được triển khai đầy đủ. Không coi các điều kiện
