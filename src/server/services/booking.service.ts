@@ -6,6 +6,7 @@ import {
 import { requireOwnership } from "../../lib/rbac";
 import {
   countInclusiveDays,
+  parseAdminEmergencyCancelInput,
   parseBookingId,
   parseCreateBookingInput,
   parseOptionalBookingReason,
@@ -22,10 +23,12 @@ import {
 } from "../utils/transaction";
 import { assertActiveActor } from "./active-account.service";
 import {
+  recordAdminEmergencyCancellationEffects,
   recordBookingApprovedEffects,
   recordBookingCreatedEffects,
   recordBookingRejectedEffects,
   recordOwnerCancellationEffects,
+  recordOwnerSuspensionReviewIfThresholdReached,
   recordRentalRefundPolicyAudit,
   recordRenterCancellationEffects,
 } from "./booking/booking-effects";
@@ -34,6 +37,7 @@ import {
   lockCreateBookingParticipants,
 } from "./booking/booking-lock";
 import {
+  ADMIN_EMERGENCY_CANCELLABLE_STATUSES,
   CANCELLATION_VOUCHER_DISCOUNT_PERCENT,
   PENDING_OWNER_DECISION_STATUSES,
   PRE_PICKUP_CANCELLABLE_STATUSES,
@@ -459,14 +463,18 @@ export async function cancelBookingBeforePickup(
         throw new AppError("ERR-USR-009");
       }
 
-      const { within48h, rentalRefundPolicyVnd, warning } =
-        evaluatePrePickupCancellationPolicy({
-          actorRole: current.role,
-          bookingStatus: booking.status,
-          startDate: booking.startDate,
-          totalVnd: booking.totalVnd,
-          now,
-        });
+      const {
+        within48h,
+        rentalRefundPercent,
+        rentalRefundPolicyVnd,
+        warning,
+      } = evaluatePrePickupCancellationPolicy({
+        actorRole: current.role,
+        bookingStatus: booking.status,
+        startDate: booking.startDate,
+        totalVnd: booking.totalVnd,
+        now,
+      });
 
       const updated = await bookingRepository.transitionBookingStatus(tx, {
         bookingId: booking.id,
@@ -524,10 +532,13 @@ export async function cancelBookingBeforePickup(
           actorRole: current.role,
           bookingId: booking.id,
           amountVnd: rentalRefundPolicyVnd,
+          percent: rentalRefundPercent,
         });
       }
 
       let voucherIssued = false;
+      let suspensionReviewRequired = false;
+      let recentOwnerStrikeCount = 0;
       if (current.role === "OWNER") {
         const voucher = await bookingRepository.issueRentalVoucher(tx, {
           code: generateCancellationVoucherCode(),
@@ -549,6 +560,16 @@ export async function cancelBookingBeforePickup(
           voucherId: voucher.id,
           voucherDiscountPercent: voucher.discountPercent,
         });
+        const strikeStatus = await recordOwnerSuspensionReviewIfThresholdReached(
+          tx,
+          {
+            actorId: current.id,
+            ownerId: current.id,
+            now,
+          },
+        );
+        suspensionReviewRequired = strikeStatus.suspensionReviewRequired;
+        recentOwnerStrikeCount = strikeStatus.recentOwnerStrikeCount;
       } else {
         await recordRenterCancellationEffects(tx, {
           renterId: current.id,
@@ -576,6 +597,178 @@ export async function cancelBookingBeforePickup(
         ownerStrikeRecorded: current.role === "OWNER",
         rentalRefundPolicyVnd,
         voucherIssued,
+        suspensionReviewRequired,
+        recentOwnerStrikeCount,
+      };
+    },
+  );
+}
+
+/**
+ * E4-F5-T3 (#295 / Q-A1): Admin hủy khẩn cấp đơn thuê ở trạng thái DEPOSIT_HELD hoặc APPROVED
+ * (trước PICKED_UP) vì lý do an toàn sàn (tối thiểu 10 ký tự -> thiếu trả ERR-USR-023).
+ */
+export async function emergencyCancelBookingByAdmin(
+  actor: BookingActor | null | undefined,
+  rawBookingId: unknown,
+  rawInput: unknown,
+  options?: { db?: PrismaClient; now?: Date },
+): Promise<CancelBookingResult> {
+  const db = options?.db ?? prisma;
+  const admin = await assertActiveActor(actor, db, "ADMIN");
+  const bookingId = parseBookingId(rawBookingId);
+  const { reason, safetyCategory, faultParty } =
+    parseAdminEmergencyCancelInput(rawInput);
+  const now = options?.now ?? new Date();
+
+  return runBookingDecisionTransaction(
+    db,
+    async (tx, markDecisionSnapshotRead) => {
+      await lockBookingScopeForActor(tx, bookingId, admin.id);
+
+      const booking = await bookingRepository.findBookingForDecision(
+        tx,
+        bookingId,
+      );
+      markDecisionSnapshotRead();
+      if (!booking) {
+        throw new AppError("ERR-USR-004");
+      }
+
+      if (booking.renterId === admin.id || booking.item.ownerId === admin.id) {
+        throw new AppError("ERR-USR-008");
+      }
+
+      if (!ADMIN_EMERGENCY_CANCELLABLE_STATUSES.includes(booking.status)) {
+        throw new AppError("ERR-USR-007");
+      }
+
+      const { rentalRefundPercent, rentalRefundPolicyVnd } =
+        evaluatePrePickupCancellationPolicy({
+          actorRole: "ADMIN",
+          bookingStatus: booking.status,
+          startDate: booking.startDate,
+          totalVnd: booking.totalVnd,
+          now,
+        });
+
+      const updated = await bookingRepository.transitionBookingStatus(tx, {
+        bookingId: booking.id,
+        fromStatus: booking.status,
+        toStatus: "CANCELLED",
+      });
+      if (updated !== 1) {
+        throw new AppError("ERR-SYS-002");
+      }
+
+      const releasedDays = await bookingRepository.releaseBookingCalendarDays(
+        tx,
+        {
+          itemId: booking.itemId,
+          bookingId: booking.id,
+        },
+      );
+
+      const { heldVnd, isConsistent } = checkFullDepositHeld(
+        booking.ledgerEntries,
+        booking.depositVnd,
+      );
+      if (!isConsistent) {
+        throw new AppError("ERR-SYS-001");
+      }
+      if (heldVnd > 0) {
+        await appendDepositEntry(tx, {
+          bookingId: booking.id,
+          type: "RELEASE",
+          amountVnd: heldVnd,
+          eventKey: `booking:${booking.id}:cancel:release`,
+          reason: "Hoàn 100% cọc do quản trị viên hủy khẩn cấp",
+          createdById: admin.id,
+        });
+      }
+
+      if (booking.appliedVoucherId !== null) {
+        const restoredVoucher =
+          await bookingRepository.releaseVoucherForBooking(tx, booking.id);
+        if (restoredVoucher !== 1) {
+          throw new AppError("ERR-SYS-001");
+        }
+      }
+
+      if (rentalRefundPolicyVnd > 0) {
+        await bookingRepository.setRentalRefundPolicy(tx, {
+          bookingId: booking.id,
+          amountVnd: rentalRefundPolicyVnd,
+        });
+        await recordRentalRefundPolicyAudit(tx, {
+          actorId: admin.id,
+          actorRole: "ADMIN",
+          bookingId: booking.id,
+          amountVnd: rentalRefundPolicyVnd,
+          percent: rentalRefundPercent,
+        });
+      }
+
+      const recordOwnerStrike =
+        faultParty === "OWNER" && booking.status === "APPROVED";
+      let voucherId: number | null = null;
+      let voucherDiscountPercent: number | null = null;
+      if (recordOwnerStrike) {
+        const voucher = await bookingRepository.issueRentalVoucher(tx, {
+          code: generateCancellationVoucherCode(),
+          recipientId: booking.renterId,
+          sourceBookingId: booking.id,
+          discountPercent: CANCELLATION_VOUCHER_DISCOUNT_PERCENT,
+        });
+        voucherId = voucher.id;
+        voucherDiscountPercent = voucher.discountPercent;
+      }
+
+      await recordAdminEmergencyCancellationEffects(tx, {
+        adminId: admin.id,
+        ownerId: booking.item.ownerId,
+        renterId: booking.renterId,
+        bookingId: booking.id,
+        itemId: booking.itemId,
+        previousStatus: booking.status,
+        reason,
+        safetyCategory,
+        faultParty,
+        recordOwnerStrike,
+        releasedCalendarDays: releasedDays,
+        releasedDepositVnd: heldVnd,
+        rentalRefundPolicyVnd,
+        voucherId,
+        voucherDiscountPercent,
+      });
+
+      let suspensionReviewRequired = false;
+      let recentOwnerStrikeCount = 0;
+      if (recordOwnerStrike) {
+        const strikeStatus =
+          await recordOwnerSuspensionReviewIfThresholdReached(tx, {
+            actorId: admin.id,
+            ownerId: booking.item.ownerId,
+            now,
+          });
+        suspensionReviewRequired = strikeStatus.suspensionReviewRequired;
+        recentOwnerStrikeCount = strikeStatus.recentOwnerStrikeCount;
+      }
+
+      const detail = await bookingRepository.findBookingById(tx, booking.id);
+      if (!detail) {
+        throw new AppError("ERR-SYS-001");
+      }
+
+      return {
+        booking: formatBookingView(detail),
+        within48h: false,
+        warning: null,
+        ownerStrikeRecorded: recordOwnerStrike,
+        rentalRefundPolicyVnd,
+        voucherIssued: recordOwnerStrike,
+        suspensionReviewRequired,
+        recentOwnerStrikeCount,
       };
     },
   );

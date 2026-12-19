@@ -55,6 +55,10 @@ async function snapshot() {
     tiers: await db.rateTier.findMany({ orderBy: { id: "asc" } }),
     photos: await db.itemPhoto.findMany({ orderBy: { id: "asc" } }),
     deposits: await db.depositPolicy.findMany({ orderBy: { id: "asc" } }),
+    pickupPoints: await db.pickupPoint.findMany({ orderBy: { id: "asc" } }),
+    itemPickupPoints: await db.itemPickupPoint.findMany({
+      orderBy: [{ itemId: "asc" }, { pickupPointId: "asc" }],
+    }),
   };
 }
 
@@ -62,7 +66,15 @@ it("can reseed demo-only data without duplicating it", async () => {
   expect(runSeed().status).toBe(0);
   expect(await db.user.count()).toBe(6);
   expect(await db.item.count()).toBe(4);
+  expect(await db.pickupPoint.count()).toBe(3);
   expect(await db.calendarDay.count()).toBe(240);
+  const itemsWithPoints = await db.item.findMany({
+    include: { pickupPoints: { include: { pickupPoint: true } } },
+  });
+  for (const item of itemsWithPoints) {
+    expect(item.pickupPoints.length).toBeGreaterThanOrEqual(1);
+    expect(item.pickupPoints.every((link) => link.pickupPoint.status === "ACTIVE")).toBe(true);
+  }
 });
 
 it("rolls back the wipe if loading sample data fails", async () => {

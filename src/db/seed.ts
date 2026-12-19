@@ -32,10 +32,12 @@ async function wipe(tx: Prisma.TransactionClient) {
   await tx.calendarDay.deleteMany();
   await tx.rentalVoucher.deleteMany();
   await tx.booking.deleteMany();
+  await tx.itemPickupPoint.deleteMany();
   await tx.rateTier.deleteMany();
   await tx.depositPolicy.deleteMany();
   await tx.itemPhoto.deleteMany();
   await tx.item.deleteMany();
+  await tx.pickupPoint.deleteMany();
   await tx.checklistTemplateItem.deleteMany();
   await tx.category.deleteMany();
   await tx.user.deleteMany();
@@ -148,6 +150,41 @@ async function seed(tx: Prisma.TransactionClient) {
     },
   });
 
+  console.log("→ Tạo điểm nhận đồ công khai (PickupPoint) ...");
+  const bkParabol = await tx.pickupPoint.create({
+    data: {
+      name: "Cổng Parabol — ĐH Bách khoa Hà Nội",
+      publicAddress: "Số 1 Đại Cồ Việt",
+      district: "Hai Bà Trưng",
+      city: "Hà Nội",
+      note: "Gặp tại sảnh bảo vệ gần cổng Parabol",
+      status: "ACTIVE",
+      createdById: admin.id,
+    },
+  });
+  const vincomBaTrieu = await tx.pickupPoint.create({
+    data: {
+      name: "Sảnh A — Vincom Center Bà Triệu",
+      publicAddress: "191 Bà Triệu",
+      district: "Hai Bà Trưng",
+      city: "Hà Nội",
+      note: "Gặp tại khu vực ghế chờ tầng 1 sảnh A",
+      status: "ACTIVE",
+      createdById: admin.id,
+    },
+  });
+  const thongNhatPark = await tx.pickupPoint.create({
+    data: {
+      name: "Cổng chính — Công viên Thống Nhất",
+      publicAddress: "354A Lê Duẩn",
+      district: "Đống Đa",
+      city: "Hà Nội",
+      note: "Gặp tại khu vực bãi gửi xe máy cổng chính",
+      status: "ACTIVE",
+      createdById: admin.id,
+    },
+  });
+
   console.log("→ Tạo items + giá theo ngày + tiền cọc + lịch 60 ngày ...");
   type SeedItem = {
     owner: number;
@@ -159,6 +196,7 @@ async function seed(tx: Prisma.TransactionClient) {
     depositPercent: number;
     tiers: { minDays: number; maxDays: number | null; price: number }[];
     photos: string[];
+    pickupPointIds: number[];
   };
   const items: SeedItem[] = [
     {
@@ -179,6 +217,7 @@ async function seed(tx: Prisma.TransactionClient) {
         "https://picsum.photos/seed/gearloop-sony-1/800/600",
         "https://picsum.photos/seed/gearloop-sony-2/800/600",
       ],
+      pickupPointIds: [bkParabol.id, vincomBaTrieu.id],
     },
     {
       owner: mai.id,
@@ -193,6 +232,7 @@ async function seed(tx: Prisma.TransactionClient) {
         { minDays: 3, maxDays: null, price: 150_000 },
       ],
       photos: ["https://picsum.photos/seed/gearloop-dji-1/800/600"],
+      pickupPointIds: [bkParabol.id],
     },
     {
       owner: lan.id,
@@ -207,6 +247,7 @@ async function seed(tx: Prisma.TransactionClient) {
         { minDays: 3, maxDays: null, price: 90_000 },
       ],
       photos: ["https://picsum.photos/seed/gearloop-tent-1/800/600"],
+      pickupPointIds: [vincomBaTrieu.id, thongNhatPark.id],
     },
     {
       owner: lan.id,
@@ -221,6 +262,7 @@ async function seed(tx: Prisma.TransactionClient) {
         { minDays: 4, maxDays: null, price: 60_000 },
       ],
       photos: ["https://picsum.photos/seed/gearloop-stove-1/800/600"],
+      pickupPointIds: [thongNhatPark.id],
     },
   ];
 
@@ -235,6 +277,12 @@ async function seed(tx: Prisma.TransactionClient) {
         condition: it.condition,
         replacementValueVnd: it.replacement,
       },
+    });
+    await tx.itemPickupPoint.createMany({
+      data: it.pickupPointIds.map((pickupPointId) => ({
+        itemId: created.id,
+        pickupPointId,
+      })),
     });
     await tx.itemPhoto.createMany({
       data: it.photos.map((url, i) => ({
@@ -266,7 +314,7 @@ async function seed(tx: Prisma.TransactionClient) {
 
   console.log(
     `\n✔ Seed xong: 6 users (1 admin, 2 owners, 3 renters), 3 categories, ` +
-      `${items.length} items, ${dayCount} calendar days, 3 PolicySettings. ` +
+      `3 pickup points, ${items.length} items, ${dayCount} calendar days, 3 PolicySettings. ` +
       `Admin: ${admin.email} / demo123`,
   );
 }

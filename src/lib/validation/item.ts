@@ -160,10 +160,11 @@ function validateNumericFields(raw: Record<string, unknown>): void {
   }
 }
 
-function validateAvailabilityRanges(
+function validateDateRanges(
   rawRanges: unknown[],
   todayUtc: string,
-): void {
+  overlapLabel: string,
+): DateRangeInput[] {
   const parsedRanges: DateRangeInput[] = [];
 
   for (const item of rawRanges) {
@@ -182,7 +183,28 @@ function validateAvailabilityRanges(
   );
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].startDate <= sorted[i - 1].endDate) {
-      throw new AppError("ERR-USR-005", ["Khung ngày rảnh không chồng lấn"], 400);
+      throw new AppError("ERR-USR-005", [overlapLabel], 400);
+    }
+  }
+  return sorted;
+}
+
+function validateAvailabilityRanges(
+  rawRanges: unknown[],
+  todayUtc: string,
+): void {
+  validateDateRanges(rawRanges, todayUtc, "Khung ngày rảnh không chồng lấn");
+}
+
+function validateRateTiersNoOverlap(
+  tiers: readonly { minDays: number; maxDays?: number | null }[],
+): void {
+  const sorted = [...tiers].sort((a, b) => a.minDays - b.minDays);
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    const curr = sorted[i];
+    if (prev.maxDays == null || curr.minDays <= prev.maxDays) {
+      throw new AppError("ERR-USR-005", ["Các bậc giá không chồng lấn"], 400);
     }
   }
 }
@@ -237,7 +259,7 @@ export function expandAvailabilityRanges(
     .map((dateStr) => new Date(`${dateStr}T00:00:00.000Z`));
 }
 
-// US-003 (E1-F3): Schema cập nhật / lưu trữ tin đã đăng
+// US-003 (E1-F3 / E4-F4-T5 #291): Schema cập nhật / lưu trữ tin đã đăng & lịch bảo trì
 export const rateTierInputSchema = z
   .object({
     id: z.number().int().positive().optional(),
@@ -248,7 +270,7 @@ export const rateTierInputSchema = z
       .min(1, "Số ngày tối đa phải từ 1 trở lên")
       .nullable()
       .optional(),
-    pricePerDayVnd: z.number().int().min(0, "Giá thuê mỗi ngày không được âm"),
+    pricePerDayVnd: z.number().int().positive("Giá thuê mỗi ngày phải lớn hơn 0"),
   })
   .refine((tier) => tier.maxDays == null || tier.maxDays >= tier.minDays, {
     message: "Số ngày tối đa phải lớn hơn hoặc bằng số ngày tối thiểu",
@@ -285,21 +307,34 @@ export const updateItemSchema = z.object({
     .int()
     .positive("Giá trị thay thế phải là số nguyên dương")
     .optional(),
+  depositPercent: z
+    .number()
+    .int()
+    .min(DEPOSIT_MIN_PERCENT, "Mức cọc phải từ 20% đến 50%")
+    .max(DEPOSIT_MAX_PERCENT, "Mức cọc phải từ 20% đến 50%")
+    .optional(),
   status: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
-  rateTiers: z.array(rateTierInputSchema).optional(),
+  rateTiers: z.array(rateTierInputSchema).min(1).optional(),
   photos: z
     .array(itemPhotoInputSchema)
     .min(MIN_ITEM_PHOTOS, "Tin đăng phải có tối thiểu 1 ảnh")
     .max(MAX_ITEM_PHOTOS, "Tin đăng chỉ được tối đa 10 ảnh")
     .optional(),
+  availabilityRanges: z.array(dateRangeSchema).optional(),
+  blockedRanges: z.array(dateRangeSchema).optional(),
 });
 
 /**
- * Kiểm tra dữ liệu cập nhật tin đăng (US-003 / E4-F4-T2 #288):
+ * Kiểm tra dữ liệu cập nhật tin đăng (US-003 / #288 / #291):
  * - Nếu gửi `description` hoặc `condition` thì không được rỗng/chỉ khoảng trắng/null (ERR-USR-005).
- * - Nếu gửi `photos` thì phải từ 1–10 URL hợp lệ theo cùng quy tắc Q7 (không trỏ vào `/api/uploads/...`).
+ * - Nếu gửi `photos` thì phải từ 1–10 URL hợp lệ theo quy tắc Q7 (không trỏ vào `/api/uploads/...`).
+ * - Giá trị thay thế hoặc giá thuê <= 0 trả ERR-USR-006; mức cọc ngoài 20–50% trả ERR-USR-014.
+ * - Kiểm tra bậc giá, khung ngày mở (`availabilityRanges`) và khung ngày bảo trì (`blockedRanges`) không chồng lấn.
  */
-export function parseUpdateItemInput(input: unknown): UpdateItemInput {
+export function parseUpdateItemInput(
+  input: unknown,
+  todayUtc: string = getTodayUtcDateString(),
+): UpdateItemInput {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new AppError("ERR-USR-005", ["Dữ liệu cập nhật"], 400);
   }
@@ -331,6 +366,92 @@ export function parseUpdateItemInput(input: unknown): UpdateItemInput {
 
   if (missing.length > 0) {
     throw new AppError("ERR-USR-005", missing, 400);
+  }
+
+  if ("replacementValueVnd" in raw && raw.replacementValueVnd !== undefined) {
+    const replacementValueVnd = Number(raw.replacementValueVnd);
+    if (!Number.isSafeInteger(replacementValueVnd) || replacementValueVnd <= 0) {
+      throw new AppError("ERR-USR-006");
+    }
+  }
+
+  if ("rateTiers" in raw && raw.rateTiers !== undefined) {
+    if (!Array.isArray(raw.rateTiers) || raw.rateTiers.length < 1) {
+      throw new AppError("ERR-USR-005", ["Bậc giá thuê"], 400);
+    }
+    const parsedTiers: Array<{ minDays: number; maxDays?: number | null }> = [];
+    for (const tier of raw.rateTiers) {
+      if (!tier || typeof tier !== "object" || Array.isArray(tier)) {
+        throw new AppError("ERR-USR-005", ["Bậc giá thuê"], 400);
+      }
+      const price = Number((tier as Record<string, unknown>).pricePerDayVnd);
+      if (!Number.isSafeInteger(price) || price <= 0) {
+        throw new AppError("ERR-USR-006");
+      }
+      const checked = rateTierInputSchema.safeParse(tier);
+      if (!checked.success) {
+        throw new AppError("ERR-USR-005", ["Bậc giá thuê"], 400);
+      }
+      parsedTiers.push(checked.data);
+    }
+    validateRateTiersNoOverlap(parsedTiers);
+  }
+
+  if ("depositPercent" in raw && raw.depositPercent !== undefined) {
+    const depositPercent = Number(raw.depositPercent);
+    if (
+      !Number.isSafeInteger(depositPercent) ||
+      depositPercent < DEPOSIT_MIN_PERCENT ||
+      depositPercent > DEPOSIT_MAX_PERCENT
+    ) {
+      throw new AppError("ERR-USR-014");
+    }
+  }
+
+  let parsedAvailability: DateRangeInput[] = [];
+  if ("availabilityRanges" in raw && raw.availabilityRanges !== undefined) {
+    if (!Array.isArray(raw.availabilityRanges)) {
+      throw new AppError("ERR-USR-005", ["Khung ngày rảnh"], 400);
+    }
+    if (raw.availabilityRanges.length > 0) {
+      parsedAvailability = validateDateRanges(
+        raw.availabilityRanges,
+        todayUtc,
+        "Khung ngày rảnh không chồng lấn",
+      );
+    }
+  }
+
+  let parsedBlocked: DateRangeInput[] = [];
+  if ("blockedRanges" in raw && raw.blockedRanges !== undefined) {
+    if (!Array.isArray(raw.blockedRanges)) {
+      throw new AppError("ERR-USR-005", ["Khung ngày bảo trì"], 400);
+    }
+    if (raw.blockedRanges.length > 0) {
+      parsedBlocked = validateDateRanges(
+        raw.blockedRanges,
+        todayUtc,
+        "Khung ngày bảo trì không chồng lấn",
+      );
+    }
+  }
+
+  if (parsedAvailability.length > 0 && parsedBlocked.length > 0) {
+    const availSet = new Set(
+      expandAvailabilityRanges(parsedAvailability).map((d) =>
+        d.toISOString().slice(0, 10),
+      ),
+    );
+    const hasConflict = expandAvailabilityRanges(parsedBlocked).some((d) =>
+      availSet.has(d.toISOString().slice(0, 10)),
+    );
+    if (hasConflict) {
+      throw new AppError(
+        "ERR-USR-005",
+        ["Khung ngày mở cho thuê và ngày bảo trì không được trùng nhau"],
+        400,
+      );
+    }
   }
 
   const parsed = updateItemSchema.safeParse(raw);
