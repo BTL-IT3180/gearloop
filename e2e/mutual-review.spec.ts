@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type LedgerEntryType } from "@prisma/client";
 import { requireTestDatabaseUrl } from "../tests/helpers/test-database";
 
 type AggregateSnapshot = {
@@ -67,6 +67,79 @@ async function readAggregateSnapshot(
   };
 }
 
+/**
+ * Tạo Booking fixture tuân thủ trigger `Booking_check_links` của PostgreSQL:
+ * - `returnedAt` do DB tự gán khi INSERT/UPDATE sang `RETURNED` và là bất biến.
+ * - Với các trạng thái sau trả đồ (`CLOSED`, `RESOLVED`, `DISPUTED`), tạo ở `RETURNED`
+ *   để trigger tự điền `returnedAt`, sau đó cập nhật sang trạng thái đích.
+ */
+async function seedBookingInStatus(
+  db: PrismaClient,
+  params: {
+    itemId: number;
+    renterId: number;
+    startDate: string;
+    endDate: string;
+    status: "CLOSED" | "RESOLVED" | "DISPUTED" | "CANCELLED";
+    totalVnd: number;
+    depositVnd: number;
+  },
+): Promise<{ id: number }> {
+  if (params.status === "CANCELLED") {
+    return db.booking.create({
+      data: {
+        itemId: params.itemId,
+        renterId: params.renterId,
+        startDate: new Date(`${params.startDate}T00:00:00.000Z`),
+        endDate: new Date(`${params.endDate}T00:00:00.000Z`),
+        status: "CANCELLED",
+        totalVnd: params.totalVnd,
+        depositVnd: params.depositVnd,
+      },
+      select: { id: true },
+    });
+  }
+
+  const returnedBooking = await db.booking.create({
+    data: {
+      itemId: params.itemId,
+      renterId: params.renterId,
+      startDate: new Date(`${params.startDate}T00:00:00.000Z`),
+      endDate: new Date(`${params.endDate}T00:00:00.000Z`),
+      status: "RETURNED",
+      totalVnd: params.totalVnd,
+      depositVnd: params.depositVnd,
+    },
+    select: { id: true },
+  });
+
+  return db.booking.update({
+    where: { id: returnedBooking.id },
+    data: { status: params.status },
+    select: { id: true },
+  });
+}
+
+/**
+ * Ghi từng dòng `DepositLedger` tuần tự để trigger `DepositLedger_check_entry`
+ * luôn thấy khoản `DEPOSIT_HELD` trước khi kiểm tra số dư cho `DEDUCT`/`RELEASE`.
+ */
+async function appendLedgerEntriesSequentially(
+  db: PrismaClient,
+  entries: readonly {
+    bookingId: number;
+    type: LedgerEntryType;
+    amountVnd: number;
+    eventKey: string;
+    reason: string;
+    createdById: number | null;
+  }[],
+): Promise<void> {
+  for (const entry of entries) {
+    await db.depositLedger.create({ data: entry });
+  }
+}
+
 test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings updates anonymous profile summaries", async ({
   browser,
   baseURL,
@@ -107,53 +180,43 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
     const renterBefore = await readAggregateSnapshot(db, admin, an.id);
 
     // 1. Tạo lượt thuê CLOSED đã quyết toán cọc (số dư = 0)
-    const closedBooking = await db.booking.create({
-      data: {
-        itemId: item.id,
-        renterId: an.id,
-        startDate: new Date("2031-02-01T00:00:00.000Z"),
-        endDate: new Date("2031-02-02T00:00:00.000Z"),
-        status: "CLOSED",
-        totalVnd: 500_000,
-        depositVnd,
-        returnedAt: new Date("2031-02-02T10:00:00.000Z"),
+    const closedBooking = await seedBookingInStatus(db, {
+      itemId: item.id,
+      renterId: an.id,
+      startDate: "2031-02-01",
+      endDate: "2031-02-02",
+      status: "CLOSED",
+      totalVnd: 500_000,
+      depositVnd,
+    });
+    await appendLedgerEntriesSequentially(db, [
+      {
+        bookingId: closedBooking.id,
+        type: "DEPOSIT_HELD",
+        amountVnd: depositVnd,
+        eventKey: `e2e-review-closed-hold-${runKey}`,
+        reason: "Tạm giữ cọc lượt thuê CLOSED",
+        createdById: an.id,
       },
-      select: { id: true },
-    });
-    await db.depositLedger.createMany({
-      data: [
-        {
-          bookingId: closedBooking.id,
-          type: "DEPOSIT_HELD",
-          amountVnd: depositVnd,
-          eventKey: `e2e-review-closed-hold-${runKey}`,
-          reason: "Tạm giữ cọc lượt thuê CLOSED",
-          createdById: an.id,
-        },
-        {
-          bookingId: closedBooking.id,
-          type: "RELEASE",
-          amountVnd: depositVnd,
-          eventKey: `e2e-review-closed-release-${runKey}`,
-          reason: "Hoàn cọc sau khi đóng lượt thuê CLOSED",
-          createdById: null,
-        },
-      ],
-    });
+      {
+        bookingId: closedBooking.id,
+        type: "RELEASE",
+        amountVnd: depositVnd,
+        eventKey: `e2e-review-closed-release-${runKey}`,
+        reason: "Hoàn cọc sau khi đóng lượt thuê CLOSED",
+        createdById: null,
+      },
+    ]);
 
     // 2. Tạo lượt thuê RESOLVED đã phân xử và quyết toán cọc (số dư = 0)
-    const resolvedBooking = await db.booking.create({
-      data: {
-        itemId: item.id,
-        renterId: an.id,
-        startDate: new Date("2031-03-01T00:00:00.000Z"),
-        endDate: new Date("2031-03-02T00:00:00.000Z"),
-        status: "RESOLVED",
-        totalVnd: 500_000,
-        depositVnd,
-        returnedAt: new Date("2031-03-02T10:00:00.000Z"),
-      },
-      select: { id: true },
+    const resolvedBooking = await seedBookingInStatus(db, {
+      itemId: item.id,
+      renterId: an.id,
+      startDate: "2031-03-01",
+      endDate: "2031-03-02",
+      status: "RESOLVED",
+      totalVnd: 500_000,
+      depositVnd,
     });
     await db.damageClaim.create({
       data: {
@@ -167,34 +230,32 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
         resolvedAt: new Date("2031-03-03T10:00:00.000Z"),
       },
     });
-    await db.depositLedger.createMany({
-      data: [
-        {
-          bookingId: resolvedBooking.id,
-          type: "DEPOSIT_HELD",
-          amountVnd: depositVnd,
-          eventKey: `e2e-review-resolved-hold-${runKey}`,
-          reason: "Tạm giữ cọc lượt thuê RESOLVED",
-          createdById: an.id,
-        },
-        {
-          bookingId: resolvedBooking.id,
-          type: "DEDUCT",
-          amountVnd: 500_000,
-          eventKey: `e2e-review-resolved-settle-${runKey}`,
-          reason: "Khấu trừ theo quyết định phân xử",
-          createdById: adminUser.id,
-        },
-        {
-          bookingId: resolvedBooking.id,
-          type: "RELEASE",
-          amountVnd: 1_500_000,
-          eventKey: `e2e-review-resolved-settle-${runKey}`,
-          reason: "Hoàn phần cọc còn lại sau phân xử",
-          createdById: adminUser.id,
-        },
-      ],
-    });
+    await appendLedgerEntriesSequentially(db, [
+      {
+        bookingId: resolvedBooking.id,
+        type: "DEPOSIT_HELD",
+        amountVnd: depositVnd,
+        eventKey: `e2e-review-resolved-hold-${runKey}`,
+        reason: "Tạm giữ cọc lượt thuê RESOLVED",
+        createdById: an.id,
+      },
+      {
+        bookingId: resolvedBooking.id,
+        type: "DEDUCT",
+        amountVnd: 500_000,
+        eventKey: `e2e-review-resolved-settle-${runKey}`,
+        reason: "Khấu trừ theo quyết định phân xử",
+        createdById: adminUser.id,
+      },
+      {
+        bookingId: resolvedBooking.id,
+        type: "RELEASE",
+        amountVnd: 1_500_000,
+        eventKey: `e2e-review-resolved-settle-${runKey}`,
+        reason: "Hoàn phần cọc còn lại sau phân xử",
+        createdById: adminUser.id,
+      },
+    ]);
 
     // 3. Lượt CLOSED: Renter chấm Owner (5 sao) qua UI
     await renter.goto("/bookings");
@@ -438,39 +499,33 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
     ]);
 
     // 1. Booking CLOSED đã quyết toán (Renter chấm 1 lần hợp lệ để test gửi trùng + payload sai phía Owner)
-    const settledBooking = await db.booking.create({
-      data: {
-        itemId: item.id,
-        renterId: an.id,
-        startDate: new Date("2031-04-01T00:00:00.000Z"),
-        endDate: new Date("2031-04-02T00:00:00.000Z"),
-        status: "CLOSED",
-        totalVnd: 400_000,
-        depositVnd,
-        returnedAt: new Date("2031-04-02T09:00:00.000Z"),
+    const settledBooking = await seedBookingInStatus(db, {
+      itemId: item.id,
+      renterId: an.id,
+      startDate: "2031-04-01",
+      endDate: "2031-04-02",
+      status: "CLOSED",
+      totalVnd: 400_000,
+      depositVnd,
+    });
+    await appendLedgerEntriesSequentially(db, [
+      {
+        bookingId: settledBooking.id,
+        type: "DEPOSIT_HELD",
+        amountVnd: depositVnd,
+        eventKey: `e2e-rev-neg-settled-hold-${runKey}`,
+        reason: "Tạm giữ cọc",
+        createdById: an.id,
       },
-      select: { id: true },
-    });
-    await db.depositLedger.createMany({
-      data: [
-        {
-          bookingId: settledBooking.id,
-          type: "DEPOSIT_HELD",
-          amountVnd: depositVnd,
-          eventKey: `e2e-rev-neg-settled-hold-${runKey}`,
-          reason: "Tạm giữ cọc",
-          createdById: an.id,
-        },
-        {
-          bookingId: settledBooking.id,
-          type: "RELEASE",
-          amountVnd: depositVnd,
-          eventKey: `e2e-rev-neg-settled-rel-${runKey}`,
-          reason: "Hoàn cọc",
-          createdById: null,
-        },
-      ],
-    });
+      {
+        bookingId: settledBooking.id,
+        type: "RELEASE",
+        amountVnd: depositVnd,
+        eventKey: `e2e-rev-neg-settled-rel-${runKey}`,
+        reason: "Hoàn cọc",
+        createdById: null,
+      },
+    ]);
     const initialReviewRes = await renter.request.post(
       `/api/bookings/${settledBooking.id}/reviews`,
       { data: { rating: 5, comment: "Đánh giá ban đầu hợp lệ" } },
@@ -478,52 +533,43 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
     expect(initialReviewRes.status()).toBe(201);
 
     // 2. Booking CANCELLED
-    const cancelledBooking = await db.booking.create({
-      data: {
-        itemId: item.id,
-        renterId: an.id,
-        startDate: new Date("2031-05-01T00:00:00.000Z"),
-        endDate: new Date("2031-05-02T00:00:00.000Z"),
-        status: "CANCELLED",
-        totalVnd: 400_000,
-        depositVnd,
+    const cancelledBooking = await seedBookingInStatus(db, {
+      itemId: item.id,
+      renterId: an.id,
+      startDate: "2031-05-01",
+      endDate: "2031-05-02",
+      status: "CANCELLED",
+      totalVnd: 400_000,
+      depositVnd,
+    });
+    await appendLedgerEntriesSequentially(db, [
+      {
+        bookingId: cancelledBooking.id,
+        type: "DEPOSIT_HELD",
+        amountVnd: depositVnd,
+        eventKey: `e2e-rev-neg-cancel-hold-${runKey}`,
+        reason: "Tạm giữ cọc",
+        createdById: an.id,
       },
-      select: { id: true },
-    });
-    await db.depositLedger.createMany({
-      data: [
-        {
-          bookingId: cancelledBooking.id,
-          type: "DEPOSIT_HELD",
-          amountVnd: depositVnd,
-          eventKey: `e2e-rev-neg-cancel-hold-${runKey}`,
-          reason: "Tạm giữ cọc",
-          createdById: an.id,
-        },
-        {
-          bookingId: cancelledBooking.id,
-          type: "RELEASE",
-          amountVnd: depositVnd,
-          eventKey: `e2e-rev-neg-cancel-rel-${runKey}`,
-          reason: "Hoàn cọc do hủy đơn",
-          createdById: an.id,
-        },
-      ],
-    });
+      {
+        bookingId: cancelledBooking.id,
+        type: "RELEASE",
+        amountVnd: depositVnd,
+        eventKey: `e2e-rev-neg-cancel-rel-${runKey}`,
+        reason: "Hoàn cọc do hủy đơn",
+        createdById: an.id,
+      },
+    ]);
 
     // 3. Booking DISPUTED với khiếu nại OPEN (chưa giải quyết & cọc chưa quyết toán)
-    const disputedBooking = await db.booking.create({
-      data: {
-        itemId: item.id,
-        renterId: an.id,
-        startDate: new Date("2031-06-01T00:00:00.000Z"),
-        endDate: new Date("2031-06-02T00:00:00.000Z"),
-        status: "DISPUTED",
-        totalVnd: 400_000,
-        depositVnd,
-        returnedAt: new Date("2031-06-02T09:00:00.000Z"),
-      },
-      select: { id: true },
+    const disputedBooking = await seedBookingInStatus(db, {
+      itemId: item.id,
+      renterId: an.id,
+      startDate: "2031-06-01",
+      endDate: "2031-06-02",
+      status: "DISPUTED",
+      totalVnd: 400_000,
+      depositVnd,
     });
     await db.damageClaim.create({
       data: {
@@ -534,8 +580,8 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
         amountRequestedVnd: 300_000,
       },
     });
-    await db.depositLedger.create({
-      data: {
+    await appendLedgerEntriesSequentially(db, [
+      {
         bookingId: disputedBooking.id,
         type: "DEPOSIT_HELD",
         amountVnd: depositVnd,
@@ -543,7 +589,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
         reason: "Tạm giữ cọc đang tranh chấp",
         createdById: an.id,
       },
-    });
+    ]);
 
     async function assertAggregatesUnchanged(
       label: string,
