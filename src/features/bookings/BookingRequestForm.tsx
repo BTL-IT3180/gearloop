@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Button,
   Card,
@@ -23,6 +23,7 @@ import {
 import { DEPOSIT_MAX_PERCENT, getTodayUtcDateString } from "@/lib/validation/item";
 import { AppError } from "@/server/errors";
 import type { BookingView } from "@/server/services/booking.service";
+import type { VoucherWalletItem } from "@/server/services/voucher.service";
 
 export type BookingViewerState = "guest" | "renter" | "non_renter";
 
@@ -52,6 +53,33 @@ export function BookingRequestForm({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdBooking, setCreatedBooking] = useState<BookingView | null>(null);
+  const [vouchers, setVouchers] = useState<VoucherWalletItem[]>([]);
+  const [selectedVoucherId, setSelectedVoucherId] = useState<number | null>(null);
+
+  const loadVouchers = useCallback(async () => {
+    if (viewerState !== "renter") {
+      setVouchers([]);
+      return;
+    }
+    try {
+      const response = await fetch("/api/vouchers", { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = (await response.json()) as { data?: VoucherWalletItem[] };
+      const available = (payload.data ?? []).filter((item) => item.status === "AVAILABLE");
+      setVouchers(available);
+    } catch {
+      // Ignore silent wallet fetch errors so booking form remains usable without vouchers.
+    }
+  }, [viewerState]);
+
+  useEffect(() => {
+    void loadVouchers();
+  }, [loadVouchers]);
+
+  const selectedVoucher = useMemo(
+    () => vouchers.find((item) => item.id === selectedVoucherId) ?? null,
+    [vouchers, selectedVoucherId],
+  );
 
   const previewPricing = useMemo(() => {
     if (!startDate || !endDate || endDate < startDate) {
@@ -66,6 +94,14 @@ export function BookingRequestForm({
       depositCapPercent: DEPOSIT_MAX_PERCENT,
     });
   }, [startDate, endDate, rateTiers, replacementValueVnd, depositPercent]);
+
+  const estimatedDiscountVnd =
+    previewPricing && selectedVoucher
+      ? Math.round((previewPricing.totalVnd * selectedVoucher.discountPercent) / 100)
+      : 0;
+  const estimatedNetRentVnd = previewPricing
+    ? Math.max(0, previewPricing.totalVnd - estimatedDiscountVnd)
+    : 0;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,15 +123,25 @@ export function BookingRequestForm({
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId, startDate, endDate }),
+        body: JSON.stringify({
+          itemId,
+          startDate,
+          endDate,
+          ...(selectedVoucherId !== null ? { voucherId: selectedVoucherId } : {}),
+        }),
       });
 
       const payload = (await response.json()) as {
         data?: BookingView;
         error?: string;
+        code?: string;
       };
 
       if (!response.ok || !payload.data) {
+        if (payload.code === "ERR-USR-025") {
+          setSelectedVoucherId(null);
+          void loadVouchers();
+        }
         setError(payload.error ?? "Không thể gửi yêu cầu đặt thuê.");
         return;
       }
@@ -246,6 +292,55 @@ export function BookingRequestForm({
               fullWidth
             />
 
+            {vouchers.length > 0 && (
+              <fieldset className="flex flex-col gap-2 rounded-lg border border-[var(--color-border-subtle)] p-3 text-xs">
+                <legend className="px-1 font-semibold text-[var(--color-navy)]">
+                  Voucher giảm giá
+                </legend>
+                <label className="flex cursor-pointer items-center gap-2 text-[var(--color-text-main)]">
+                  <input
+                    type="radio"
+                    name="voucherId"
+                    value=""
+                    checked={selectedVoucherId === null}
+                    onChange={() => {
+                      setSelectedVoucherId(null);
+                      setError(null);
+                    }}
+                  />
+                  <span>Không dùng phiếu</span>
+                </label>
+                {vouchers.map((voucher) => {
+                  const previewDiscount = previewPricing
+                    ? Math.round((previewPricing.totalVnd * voucher.discountPercent) / 100)
+                    : null;
+                  return (
+                    <label
+                      key={voucher.id}
+                      className="flex cursor-pointer items-center gap-2 text-[var(--color-text-main)]"
+                    >
+                      <input
+                        type="radio"
+                        name="voucherId"
+                        value={String(voucher.id)}
+                        checked={selectedVoucherId === voucher.id}
+                        onChange={() => {
+                          setSelectedVoucherId(voucher.id);
+                          setError(null);
+                        }}
+                      />
+                      <span>
+                        {voucher.code} — giảm {voucher.discountPercent}%
+                        {previewDiscount !== null
+                          ? ` ≈ -${formatVnd(previewDiscount)} (ước tính)`
+                          : ""}
+                      </span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
+
             {previewPricing && (
               <div className="rounded-lg bg-[var(--color-bg-base)] p-4 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -256,6 +351,26 @@ export function BookingRequestForm({
                     {formatVnd(previewPricing.totalVnd)}
                   </span>
                 </div>
+                {selectedVoucher && (
+                  <>
+                    <div className="mt-2 flex flex-wrap items-start justify-between gap-2 text-emerald-700">
+                      <span>
+                        Giảm giá voucher ({selectedVoucher.code} -{selectedVoucher.discountPercent}%)
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        -{formatVnd(estimatedDiscountVnd)}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
+                      <span className="text-[var(--color-text-muted)]">
+                        Tiền thuê sau giảm (ước tính)
+                      </span>
+                      <span className="font-semibold text-[var(--color-navy)] tabular-nums">
+                        {formatVnd(estimatedNetRentVnd)}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
                   <span className="text-[var(--color-text-muted)]">
                     Cọc dự kiến ({previewPricing.depositPercent}%)
@@ -266,7 +381,9 @@ export function BookingRequestForm({
                 </div>
                 <p className="mt-3 border-t border-[var(--color-border-subtle)] pt-3 leading-5 text-[var(--color-text-muted)]">
                   Số tiền chính thức được máy chủ tính và chốt snapshot khi gửi yêu cầu.
-                  Nếu bạn có voucher, máy chủ tự áp dụng một voucher đủ điều kiện cho lượt này.
+                  {selectedVoucher
+                    ? " Voucher bạn chọn sẽ được kiểm tra và giữ chỗ trên máy chủ."
+                    : " Nếu không chọn voucher, đơn thuê sẽ giữ nguyên giá gốc."}
                 </p>
               </div>
             )}
