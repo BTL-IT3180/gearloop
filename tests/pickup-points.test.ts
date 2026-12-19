@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppError } from "../src/server/errors";
-import { createBookingRequest } from "../src/server/services/booking.service";
-import { getBookingHandoverDetail } from "../src/server/services/condition-report.service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 const schema = `e4_f4_t3_${randomUUID().replaceAll("-", "")}`;
@@ -23,6 +21,8 @@ let inactivePointAId: number;
 let activePointBId: number;
 
 let getPublicItemDetail: typeof import("../src/server/services/public-item-service").getPublicItemDetail;
+let createBookingRequest: typeof import("../src/server/services/booking.service").createBookingRequest;
+let getBookingHandoverDetail: typeof import("../src/server/services/condition-report.service").getBookingHandoverDetail;
 let previousDatabaseUrl: string | undefined;
 
 function utcDate(dateStr: string): Date {
@@ -49,7 +49,10 @@ beforeAll(async () => {
   process.env.DATABASE_URL = scopedUrl;
   const globalWithPrisma = globalThis as unknown as { prisma?: PrismaClient };
   delete globalWithPrisma.prisma;
+  vi.resetModules();
   ({ getPublicItemDetail } = await import("../src/server/services/public-item-service"));
+  ({ createBookingRequest } = await import("../src/server/services/booking.service"));
+  ({ getBookingHandoverDetail } = await import("../src/server/services/condition-report.service"));
 
   db = new PrismaClient({ datasources: { db: { url: scopedUrl } } });
 
