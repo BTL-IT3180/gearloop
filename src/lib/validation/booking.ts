@@ -13,6 +13,7 @@ export const createBookingInputSchema = z.object({
   itemId: z.coerce.number().int().positive(),
   startDate: calendarDateSchema,
   endDate: calendarDateSchema,
+  pickupPointId: z.coerce.number().int().positive().optional(),
 });
 
 export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;
@@ -99,10 +100,24 @@ export function parseCreateBookingInput(
     throw new AppError("ERR-USR-003");
   }
 
+  let pickupPointId: number | undefined;
+  if (
+    raw.pickupPointId !== undefined &&
+    raw.pickupPointId !== null &&
+    String(raw.pickupPointId).trim() !== ""
+  ) {
+    const parsedPointId = Number(raw.pickupPointId);
+    if (!Number.isSafeInteger(parsedPointId) || parsedPointId < 1) {
+      throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+    }
+    pickupPointId = parsedPointId;
+  }
+
   return {
     itemId,
     startDate: startParsed.data,
     endDate: endParsed.data,
+    ...(pickupPointId !== undefined ? { pickupPointId } : {}),
   };
 }
 

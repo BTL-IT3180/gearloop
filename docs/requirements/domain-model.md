@@ -133,6 +133,7 @@ E-R9). Quy tắc chi tiết: [./business-rules.md](./business-rules.md).
 | Xem khiếu nại toàn sàn, phân xử | — | — | Có | — |
 | Khóa / mở khóa tài khoản | — | — | Có | chặn đăng nhập tài khoản `LOCKED` |
 | Xem ví voucher, chọn phiếu khi đặt (đề xuất US-016) | — | Có (chỉ phiếu của mình) | — | — |
+| Xem thống kê sử dụng đồ từ `CalendarDay` (đề xuất US-017) | Có (chỉ đồ của mình, không lộ dữ liệu Renter) | — | — | — |
 | Đọc toàn bộ audit log | — | — | Có | ghi vết tự động |
 
 Nguyên tắc ADR-007: Owner chỉ đụng item/booking của **mình**; Renter chỉ

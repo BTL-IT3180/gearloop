@@ -60,6 +60,7 @@ const sampleHandover: BookingHandoverDetailView = {
     returnedAt: null,
     claimWindowHours: 48,
     autoReleaseDeadlineAt: null,
+    pickupPoint: null,
     createdAt: "2030-07-01T00:00:00.000Z",
   },
   checklistTemplate: [{ id: 1, label: "Cảm biến", required: true }],

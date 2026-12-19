@@ -45,14 +45,30 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     const available = await db.calendarDay.findFirstOrThrow({
       where: { date: { gte: dateFrom }, kind: "FREE", item: { title: { contains: "Sony A7 III" }, owner: { email: "mai@gearloop.local" } } },
       orderBy: { date: "asc" },
-      select: { date: true, itemId: true, item: { select: { title: true, category: { select: { checklistItems: { orderBy: { id: "asc" } } } } } } },
+      select: {
+        date: true,
+        itemId: true,
+        item: {
+          select: {
+            title: true,
+            pickupPoints: {
+              where: { pickupPoint: { status: "ACTIVE" } },
+              take: 1,
+              select: { pickupPointId: true },
+            },
+            category: { select: { checklistItems: { orderBy: { id: "asc" } } } },
+          },
+        },
+      },
     });
     const date = available.date.toISOString().slice(0, 10);
     const checklist = available.item.category.checklistItems;
+    const pickupPointId = available.item.pickupPoints[0]?.pickupPointId;
+    expect(pickupPointId).toBeDefined();
 
     await signIn(renter, "an@gearloop.local");
     const created = await renter.request.post("/api/bookings", {
-      data: { itemId: available.itemId, startDate: date, endDate: date },
+      data: { itemId: available.itemId, startDate: date, endDate: date, pickupPointId },
     });
     const createdBody = await created.json();
     expect(created.status(), JSON.stringify(createdBody)).toBe(200);

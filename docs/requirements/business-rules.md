@@ -178,6 +178,16 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-016-04 | Máy chủ kiểm tra chủ sở hữu và trạng thái phiếu trong transaction tạo đơn; sai → `ERR-USR-025` và không ghi gì | Đề xuất | specs §5 US-016; [hợp đồng](../planning/e4-f10-t1-voucher-wallet-contract.md) §5 |
 | BR-016-05 | Không chuyển nhượng, không quy đổi tiền mặt (Q6); Owner/Admin không xem, không sửa ví | Đề xuất | specs §5 US-016 |
 
+### US-017 — Thống kê mức độ sử dụng đồ của chủ sở hữu (5) — `[ĐỀ XUẤT — CHỜ DUYỆT #317]`
+
+| Mã | Tóm tắt | Trạng thái | Nguồn |
+| --- | --- | --- | --- |
+| BR-017-01 | Công thức `BOOKED / (BOOKED + FREE)` trên `CalendarDay` trong `[from, to]`; bỏ qua `BLOCKED` và ngày chưa mở; mẫu số `0` trả `null` (`N/A`) | Đề xuất | specs §5 US-017; [hợp đồng](../planning/e4-f11-t1-usage-analytics-contract.md) §1 |
+| BR-017-02 | Chỉ `OWNER` đang hoạt động được xem thống kê đồ của chính mình; sai role trả `ERR-USR-008`, `itemId` của chủ khác trả `ERR-USR-004` | Đề xuất | specs §5 US-017 |
+| BR-017-03 | Khoảng ngày `from <= to`, giới hạn tối đa 90 ngày trong quá khứ; `from > to` trả `ERR-USR-003`, vượt giới hạn trả `ERR-USR-005` | Đề xuất | specs §5 US-017 |
+| BR-017-04 | Phân trang tối đa 50 món mỗi trang (`limit <= 50`), thứ tự ổn định theo `id` | Đề xuất | specs §5 US-017 |
+| BR-017-05 | Phản hồi và giao diện không được trả bất kỳ dữ liệu người thuê nào (`renterId`, tên, email, `bookingId`) | Đề xuất | specs §5 US-017 |
+
 ## 3. Quy tắc nghiệp vụ sống còn
 
 Tám quy tắc deterministic, không AI, ở tầng sản phẩm (Nguồn: `prod.md` cũ §2,
