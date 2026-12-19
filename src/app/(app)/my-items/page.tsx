@@ -49,9 +49,17 @@ export default async function MyItemsPage() {
           </p>
         </div>
         {items.length > 0 && (
-          <Link href="/items/new" className={primaryLinkClass}>
-            Đăng tin mới
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/my-items/utilization"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--color-border-control)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-slate-50"
+            >
+              Thống kê sử dụng
+            </Link>
+            <Link href="/items/new" className={primaryLinkClass}>
+              Đăng tin mới
+            </Link>
+          </div>
         )}
       </header>
 
