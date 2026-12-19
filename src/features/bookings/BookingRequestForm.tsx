@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Select,
 } from "@/components/ui";
 import { formatDayRange, formatVnd } from "@/features/items/format";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
@@ -23,6 +24,7 @@ import {
 import { DEPOSIT_MAX_PERCENT, getTodayUtcDateString } from "@/lib/validation/item";
 import { AppError } from "@/server/errors";
 import type { BookingView } from "@/server/services/booking.service";
+import type { PublicPickupPoint } from "@/server/services/public-item-service";
 
 export type BookingViewerState = "guest" | "renter" | "non_renter";
 
@@ -32,6 +34,7 @@ export interface BookingRequestFormProps {
   replacementValueVnd: number;
   depositPercent: number | null;
   availabilityWindows: readonly { from: string; to: string }[];
+  pickupPoints: readonly PublicPickupPoint[];
   viewerState: BookingViewerState;
 }
 
@@ -41,6 +44,7 @@ export function BookingRequestForm({
   replacementValueVnd,
   depositPercent,
   availabilityWindows,
+  pickupPoints,
   viewerState,
 }: BookingRequestFormProps) {
   const router = useRouter();
@@ -49,6 +53,9 @@ export function BookingRequestForm({
 
   const [startDate, setStartDate] = useState(firstWindow?.from ?? "");
   const [endDate, setEndDate] = useState(firstWindow?.to ?? "");
+  const [pickupPointId, setPickupPointId] = useState(
+    pickupPoints[0] ? String(pickupPoints[0].id) : "",
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdBooking, setCreatedBooking] = useState<BookingView | null>(null);
@@ -71,8 +78,17 @@ export function BookingRequestForm({
     event.preventDefault();
     setError(null);
 
+    if (!pickupPointId) {
+      setError("Chủ thiết bị chưa chọn điểm nhận đồ công khai hoặc bạn chưa chọn điểm nhận đồ.");
+      return;
+    }
+
+    const numericPickupPointId = Number(pickupPointId);
     try {
-      parseCreateBookingInput({ itemId, startDate, endDate }, todayUtc);
+      parseCreateBookingInput(
+        { itemId, startDate, endDate, pickupPointId: numericPickupPointId },
+        todayUtc,
+      );
     } catch (validationError) {
       if (validationError instanceof AppError) {
         setError(validationError.message);
@@ -87,7 +103,12 @@ export function BookingRequestForm({
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId, startDate, endDate }),
+        body: JSON.stringify({
+          itemId,
+          startDate,
+          endDate,
+          pickupPointId: numericPickupPointId,
+        }),
       });
 
       const payload = (await response.json()) as {
@@ -271,9 +292,29 @@ export function BookingRequestForm({
               </div>
             )}
 
-            <p className="text-xs leading-5 text-[var(--color-text-muted)]">
-              Điểm bàn giao cố định (PickupPoint) sẽ được chọn khi danh mục điểm bàn giao được kích hoạt trong hệ thống.
-            </p>
+            {pickupPoints.length > 0 ? (
+              <Select
+                label="Điểm nhận đồ công khai"
+                name="pickupPointId"
+                value={pickupPointId}
+                onChange={(event) => {
+                  setPickupPointId(event.target.value);
+                  setError(null);
+                }}
+                required
+                fullWidth
+              >
+                {pickupPoints.map((point) => (
+                  <option key={point.id} value={point.id}>
+                    {point.name} — {point.publicAddress} ({point.area})
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <p role="alert" className="text-xs font-medium text-amber-800">
+                Chủ thiết bị chưa chọn điểm nhận đồ công khai nên chưa thể đặt thuê.
+              </p>
+            )}
 
             {error && (
               <div
@@ -290,7 +331,7 @@ export function BookingRequestForm({
               size="lg"
               fullWidth
               isLoading={isSubmitting}
-              disabled={!startDate || !endDate}
+              disabled={!startDate || !endDate || pickupPoints.length === 0 || !pickupPointId}
             >
               Gửi yêu cầu đặt thuê
             </Button>

@@ -24,5 +24,5 @@ export const POST = withApi(async (req) => {
     }
     throw error;
   }
-  return createBookingRequest(user, body);
+  return createBookingRequest(user, body, { requirePickupPoint: true });
 });
