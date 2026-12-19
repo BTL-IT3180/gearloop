@@ -84,6 +84,7 @@ Nguồn chính:
 | Mã | Yêu cầu | Vai trò | MoSCoW | Sprint | Số AC | Nguồn |
 | --- | --- | --- | :-: | :-: | :-: | --- |
 | US-016 | Renter xem ví voucher của mình (`AVAILABLE`/`IN_USE`/`USED`) và chọn dùng 0 hoặc 1 phiếu khi đặt thuê; máy chủ kiểm tra lại phiếu trong cùng transaction tạo đơn | Renter | Could (đề xuất P1) | 4 | 8 | specs US-016; [hợp đồng #314](../planning/e4-f10-t1-voucher-wallet-contract.md) |
+| US-017 | Owner xem thống kê tỷ lệ sử dụng từng thiết bị của mình từ `CalendarDay` (`BOOKED / (BOOKED + FREE)`, bỏ qua `BLOCKED`/chưa mở, hiển thị `N/A` nếu mẫu số 0), tối đa 90 ngày quá khứ và 50 món/trang, không trả dữ liệu người thuê | Owner | Could (đề xuất P2) | 4 | 6 | specs US-017; [hợp đồng #317](../planning/e4-f11-t1-usage-analytics-contract.md) |
 
 ## 3. Yêu cầu xuyên suốt
 
