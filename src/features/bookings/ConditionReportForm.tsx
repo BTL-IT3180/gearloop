@@ -84,7 +84,9 @@ export function ConditionReportForm({
   const isPickup = phase === "PICKUP";
 
   const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
+  const idempotencyKeyRef = useRef<string | null>(null);
 
+  const [otcCode, setOtcCode] = useState("");
   const [capturedAt, setCapturedAt] = useState("");
   const [overallNote, setOverallNote] = useState("");
   const [drafts, setDrafts] = useState<Record<number, EntryDraft>>(() => {
@@ -109,10 +111,25 @@ export function ConditionReportForm({
     return url.length > 0;
   }).length;
 
+  function resetIdempotencyKey() {
+    idempotencyKeyRef.current = null;
+  }
+
+  function getOrCreateIdempotencyKey(): string {
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${bookingId}-${phase}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    return idempotencyKeyRef.current;
+  }
+
   function updateDraft(
     checklistItemId: number,
     updater: (prev: EntryDraft) => EntryDraft,
   ) {
+    resetIdempotencyKey();
     setDrafts((prev) => {
       const current = prev[checklistItemId] ?? createEmptyEntryDraft();
       return {
@@ -294,6 +311,7 @@ export function ConditionReportForm({
 
     const draftResult = validateConditionReportDraft(
       {
+        otcCode,
         capturedAt: isoTimestamp,
         note: overallNote.trim() || undefined,
         entries: payloadEntries,
@@ -314,11 +332,17 @@ export function ConditionReportForm({
       const endpoint = isPickup
         ? `/api/bookings/${bookingId}/pickup`
         : `/api/bookings/${bookingId}/return`;
+      const idempotencyKey = getOrCreateIdempotencyKey();
 
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
         body: JSON.stringify({
+          otcCode: otcCode.trim(),
+          idempotencyKey,
           capturedAt: isoTimestamp,
           note: overallNote.trim() || undefined,
           entries: payloadEntries,
@@ -379,13 +403,40 @@ export function ConditionReportForm({
 
       <CardContent>
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input
+              label={
+                isPickup
+                  ? "Mã xác thực nhận đồ (OTC)"
+                  : "Mã xác thực trả đồ (OTC)"
+              }
+              placeholder="Nhập 6 ký tự OTC"
+              value={otcCode}
+              error={validation?.otcCodeError}
+              maxLength={12}
+              autoComplete="one-time-code"
+              onChange={(event) => {
+                resetIdempotencyKey();
+                setOtcCode(event.target.value.toUpperCase());
+                setValidation((prev) =>
+                  prev ? { ...prev, otcCodeError: undefined } : prev,
+                );
+              }}
+              helperText={
+                isPickup
+                  ? "Lấy mã 6 ký tự dùng một lần từ màn hình của chủ thiết bị tại điểm hẹn."
+                  : "Lấy mã 6 ký tự dùng một lần từ màn hình của người thuê tại điểm hẹn."
+              }
+              required
+              fullWidth
+            />
             <Input
               label="Thời điểm chụp ảnh thực tế"
               type="datetime-local"
               value={capturedAt}
               error={validation?.capturedAtError}
               onChange={(event) => {
+                resetIdempotencyKey();
                 setCapturedAt(event.target.value);
                 setValidation((prev) =>
                   prev ? { ...prev, capturedAtError: undefined } : prev,
@@ -401,6 +452,7 @@ export function ConditionReportForm({
               value={overallNote}
               error={validation?.overallNoteError}
               onChange={(event) => {
+                resetIdempotencyKey();
                 setOverallNote(event.target.value);
                 setValidation((prev) =>
                   prev ? { ...prev, overallNoteError: undefined } : prev,
