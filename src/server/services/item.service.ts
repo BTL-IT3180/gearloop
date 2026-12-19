@@ -166,8 +166,39 @@ export class ItemService {
           assertItemCanBeArchivedByOwner(bookings);
         }
 
+        // 5b. Q1 (#291): Kiểm tra mức cọc không vượt trần deposit_cap_percent trong PolicySetting
+        if (validatedInput.depositPercent !== undefined) {
+          const capSetting = await itemRepository.findPolicyValue("deposit_cap_percent", tx);
+          const depositCap = resolveDepositCapPercent(capSetting?.value);
+          if (validatedInput.depositPercent > depositCap) {
+            throw new AppError("ERR-USR-014");
+          }
+        }
+
+        const availabilityDates = validatedInput.availabilityRanges?.length
+          ? expandAvailabilityRanges(validatedInput.availabilityRanges)
+          : undefined;
+        const blockedDates = validatedInput.blockedRanges?.length
+          ? expandAvailabilityRanges(validatedInput.blockedRanges)
+          : undefined;
+
         // 6. Thực hiện cập nhật trong cùng transaction (ADR-006), bảo toàn snapshot tiền của các booking cũ
-        return itemRepository.update(id, validatedInput, tx);
+        return itemRepository.update(
+          id,
+          {
+            title: validatedInput.title,
+            description: validatedInput.description,
+            condition: validatedInput.condition,
+            replacementValueVnd: validatedInput.replacementValueVnd,
+            depositPercent: validatedInput.depositPercent,
+            status: validatedInput.status,
+            rateTiers: validatedInput.rateTiers,
+            photos: validatedInput.photos,
+            availabilityDates,
+            blockedDates,
+          },
+          tx,
+        );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );

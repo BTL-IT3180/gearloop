@@ -2,9 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge, Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
 import { formatVnd } from "@/features/items/format";
+import { OwnerItemEditPanel } from "@/features/items/OwnerItemEditPanel";
 import { OwnerItemVisibilityControls } from "@/features/items/OwnerItemVisibilityControls";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
+import { getTodayUtcDateString } from "@/lib/validation/item";
 import { listOwnerItems } from "@/server/services/item.service";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +42,7 @@ export default async function MyItemsPage() {
   }
 
   const items = await listOwnerItems(user);
+  const todayUtc = getTodayUtcDateString();
 
   return (
     <div className="page-width py-6 md:py-10">
@@ -76,6 +79,14 @@ export default async function MyItemsPage() {
             const status = statusLabel[item.status];
             const basePrice = item.rateTiers[0]?.pricePerDayVnd ?? 0;
             const depositPercent = item.depositPolicy?.percent ?? 0;
+            let freeCount = 0;
+            let blockedCount = 0;
+            let bookedCount = 0;
+            for (const day of item.calendarDays) {
+              if (day.kind === "FREE") freeCount += 1;
+              else if (day.kind === "BLOCKED") blockedCount += 1;
+              else if (day.kind === "BOOKED") bookedCount += 1;
+            }
 
             return (
               <article key={item.id} className="min-w-0">
@@ -126,11 +137,29 @@ export default async function MyItemsPage() {
                         <dt className="text-[var(--color-text-muted)]">Lịch đã tạo</dt>
                         <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
                           {item._count.calendarDays} ngày
+                          <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
+                            {freeCount} rảnh · {blockedCount} bảo trì · {bookedCount} đã đặt
+                          </span>
                         </dd>
                       </div>
                     </dl>
                     {item.status !== "SUSPENDED" && (
-                      <OwnerItemVisibilityControls itemId={item.id} status={item.status} />
+                      <div className="space-y-3">
+                        <OwnerItemEditPanel
+                          todayUtc={todayUtc}
+                          item={{
+                            id: item.id,
+                            title: item.title,
+                            description: item.description,
+                            condition: item.condition,
+                            replacementValueVnd: item.replacementValueVnd,
+                            depositPercent,
+                            photos: item.photos,
+                            rateTiers: item.rateTiers,
+                          }}
+                        />
+                        <OwnerItemVisibilityControls itemId={item.id} status={item.status} />
+                      </div>
                     )}
                   </CardContent>
                 </Card>

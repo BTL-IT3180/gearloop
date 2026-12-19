@@ -404,4 +404,88 @@ describe("E4-F4-T1 (#287): sửa và lưu trữ tin an toàn khi chạy đồng 
     await itemService.updateItem(itemId, { status: "ACTIVE" }, ownerSession(), { db });
     expect((await itemRow(itemId)).status).toBe("ACTIVE");
   });
+
+  it("#291: sửa tin, bậc giá, mức cọc và đóng lịch bảo trì BLOCKED phân biệt với ngày chưa mở; chặn sửa ngày BOOKED và giữ nguyên snapshot", async () => {
+    const itemId = await createItem("Sony A7 IV #291", [
+      "2030-10-01",
+      "2030-10-02",
+      "2030-10-03",
+      "2030-10-04",
+    ]);
+    // Đặt 2 ngày 2030-10-01..2030-10-02 (BOOKED)
+    const created = await book(itemId, "2030-10-01", "2030-10-02");
+    const beforeBooking = await bookingRows(created.id);
+
+    // 1. Sửa tin hợp lệ + đóng lịch bảo trì 2030-10-03..2030-10-03 (từ FREE -> BLOCKED)
+    //    và mở thêm ngày 2030-10-06 (chưa mở -> FREE), để trống 2030-10-05 (ngày chưa mở).
+    const updated = await itemService.updateItem(
+      itemId,
+      {
+        title: "Sony A7 IV đã cập nhật",
+        condition: "Mới 97%, mới vệ sinh cảm biến",
+        description: "Kèm 2 pin Z và sạc đôi",
+        replacementValueVnd: 12_000_000,
+        depositPercent: 40,
+        rateTiers: [
+          { minDays: 1, maxDays: 2, pricePerDayVnd: 350_000 },
+          { minDays: 3, maxDays: null, pricePerDayVnd: 280_000 },
+        ],
+        photos: [
+          { url: "https://example.com/a7iv-1.jpg", isBaseline: true },
+          { url: "https://example.com/a7iv-2.jpg" },
+        ],
+        blockedRanges: [{ startDate: "2030-10-03", endDate: "2030-10-03" }],
+        availabilityRanges: [{ startDate: "2030-10-06", endDate: "2030-10-06" }],
+      },
+      ownerSession(),
+      { db },
+    );
+
+    expect(updated.title).toBe("Sony A7 IV đã cập nhật");
+    expect(updated.condition).toBe("Mới 97%, mới vệ sinh cảm biến");
+    expect(updated.depositPolicy?.percent).toBe(40);
+    expect(updated.rateTiers).toHaveLength(2);
+    expect(updated.photos).toHaveLength(2);
+
+    const days = await db.calendarDay.findMany({
+      where: { itemId },
+      orderBy: { date: "asc" },
+      select: { date: true, kind: true, bookingId: true },
+    });
+    const kindByDate = new Map(days.map((d) => [d.date.toISOString().slice(0, 10), d.kind]));
+    expect(kindByDate.get("2030-10-01")).toBe("BOOKED");
+    expect(kindByDate.get("2030-10-02")).toBe("BOOKED");
+    expect(kindByDate.get("2030-10-03")).toBe("BLOCKED");
+    expect(kindByDate.get("2030-10-04")).toBe("FREE");
+    expect(kindByDate.has("2030-10-05")).toBe(false); // Ngày chưa mở không bị gắn BLOCKED
+    expect(kindByDate.get("2030-10-06")).toBe("FREE");
+
+    // Bản sao dữ liệu lúc đặt thuê giữ nguyên
+    expect(await bookingRows(created.id)).toEqual(beforeBooking);
+
+    // 2. Thử đóng lịch bảo trì đè lên ngày BOOKED (2030-10-02) kèm sửa tiêu đề -> bị chặn ERR-USR-001 và rollback toàn bộ
+    await expect(
+      itemService.updateItem(
+        itemId,
+        {
+          title: "Không được lưu một phần",
+          blockedRanges: [{ startDate: "2030-10-02", endDate: "2030-10-04" }],
+        },
+        ownerSession(),
+        { db },
+      ),
+    ).rejects.toMatchObject({ code: "ERR-USR-001" });
+
+    expect((await itemRow(itemId)).title).toBe("Sony A7 IV đã cập nhật");
+    expect(
+      (await db.calendarDay.findUniqueOrThrow({
+        where: { itemId_date: { itemId, date: utcDate("2030-10-02") } },
+      })).kind,
+    ).toBe("BOOKED");
+    expect(
+      (await db.calendarDay.findUniqueOrThrow({
+        where: { itemId_date: { itemId, date: utcDate("2030-10-04") } },
+      })).kind,
+    ).toBe("FREE");
+  });
 });

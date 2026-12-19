@@ -1,0 +1,337 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { type FormEvent, useState, useTransition } from "react";
+import { Button, Input } from "@/components/ui";
+import type { ApiResponse } from "@/lib/api-response";
+
+type RateTierRow = {
+  minDays: string;
+  maxDays: string;
+  pricePerDayVnd: string;
+};
+
+export type EditableOwnerItem = {
+  readonly id: number;
+  readonly title: string;
+  readonly description: string | null;
+  readonly condition: string | null;
+  readonly replacementValueVnd: number;
+  readonly depositPercent: number;
+  readonly photos: ReadonlyArray<{ readonly url: string; readonly isBaseline: boolean }>;
+  readonly rateTiers: ReadonlyArray<{
+    readonly minDays: number;
+    readonly maxDays: number | null;
+    readonly pricePerDayVnd: number;
+  }>;
+};
+
+export function OwnerItemEditPanel({
+  item,
+  todayUtc,
+}: {
+  readonly item: EditableOwnerItem;
+  readonly todayUtc: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+
+  const [title, setTitle] = useState(item.title);
+  const [condition, setCondition] = useState(item.condition ?? "");
+  const [description, setDescription] = useState(item.description ?? "");
+  const [replacementValueVnd, setReplacementValueVnd] = useState(
+    String(item.replacementValueVnd),
+  );
+  const [depositPercent, setDepositPercent] = useState(String(item.depositPercent));
+  const [photosText, setPhotosText] = useState(
+    item.photos.map((photo) => photo.url).join("\n"),
+  );
+  const [tiers, setTiers] = useState<RateTierRow[]>(() =>
+    item.rateTiers.length > 0
+      ? item.rateTiers.map((tier) => ({
+          minDays: String(tier.minDays),
+          maxDays: tier.maxDays === null ? "" : String(tier.maxDays),
+          pricePerDayVnd: String(tier.pricePerDayVnd),
+        }))
+      : [{ minDays: "1", maxDays: "", pricePerDayVnd: "" }],
+  );
+  const [availStart, setAvailStart] = useState("");
+  const [availEnd, setAvailEnd] = useState("");
+  const [blockStart, setBlockStart] = useState("");
+  const [blockEnd, setBlockEnd] = useState("");
+
+  function updateTier(index: number, field: keyof RateTierRow, value: string) {
+    setTiers((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row)),
+    );
+  }
+
+  function addTier() {
+    setTiers((prev) => [...prev, { minDays: "", maxDays: "", pricePerDayVnd: "" }]);
+  }
+
+  function removeTier(index: number) {
+    setTiers((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setSavedMessage(null);
+
+    const photoUrls = photosText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const parsedTiers = tiers.map((tier) => ({
+      minDays: Number(tier.minDays),
+      maxDays: tier.maxDays.trim() === "" ? null : Number(tier.maxDays),
+      pricePerDayVnd: Number(tier.pricePerDayVnd),
+    }));
+
+    const payload: Record<string, unknown> = {
+      title,
+      condition,
+      description,
+      replacementValueVnd: Number(replacementValueVnd),
+      depositPercent: Number(depositPercent),
+      rateTiers: parsedTiers,
+      photos: photoUrls.map((url, index) => ({ url, isBaseline: index === 0 })),
+    };
+
+    if (availStart || availEnd) {
+      payload.availabilityRanges = [{ startDate: availStart, endDate: availEnd }];
+    }
+    if (blockStart || blockEnd) {
+      payload.blockedRanges = [{ startDate: blockStart, endDate: blockEnd }];
+    }
+
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/items/${item.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const body = (await response.json()) as ApiResponse<unknown>;
+        if ("error" in body) {
+          setError(body.error);
+          return;
+        }
+        if (!response.ok) {
+          setError("Không thể lưu thay đổi tin đăng. Vui lòng thử lại.");
+          return;
+        }
+
+        setAvailStart("");
+        setAvailEnd("");
+        setBlockStart("");
+        setBlockEnd("");
+        setSavedMessage("Đã lưu thay đổi tin đăng và lịch.");
+        startTransition(() => router.refresh());
+      } catch {
+        setError("Không thể kết nối máy chủ. Vui lòng thử lại.");
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-3">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="min-h-11 w-full sm:w-auto"
+        onClick={() => {
+          setOpen((prev) => !prev);
+          setError(null);
+          setSavedMessage(null);
+        }}
+      >
+        {open ? "Đóng biểu mẫu chỉnh sửa" : "Chỉnh sửa tin & lịch"}
+      </Button>
+
+      {open && (
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4"
+        >
+          <Input
+            label="Tiêu đề"
+            name="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+
+          <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">
+            <span>Tình trạng thiết bị</span>
+            <textarea
+              name="condition"
+              rows={2}
+              value={condition}
+              onChange={(e) => setCondition(e.target.value)}
+              className="block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 text-sm text-[var(--color-text-main)]"
+            />
+          </label>
+
+          <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">
+            <span>Mô tả chi tiết</span>
+            <textarea
+              name="description"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 text-sm text-[var(--color-text-main)]"
+            />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="Giá trị thay thế (VND)"
+              name="replacementValueVnd"
+              type="number"
+              min={1}
+              step={1}
+              value={replacementValueVnd}
+              onChange={(e) => setReplacementValueVnd(e.target.value)}
+            />
+            <Input
+              label="Mức cọc (%)"
+              name="depositPercent"
+              type="number"
+              min={20}
+              max={50}
+              step={1}
+              helperText="20%–50% giá trị thay thế, không vượt trần hệ thống"
+              value={depositPercent}
+              onChange={(e) => setDepositPercent(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--color-text-main)]">
+                Bậc giá thuê theo ngày (VND)
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={addTier}>
+                + Thêm bậc giá
+              </Button>
+            </div>
+            {tiers.map((tier, index) => (
+              <div key={index} className="grid grid-cols-3 gap-2">
+                <Input
+                  label="Từ ngày"
+                  type="number"
+                  min={1}
+                  value={tier.minDays}
+                  onChange={(e) => updateTier(index, "minDays", e.target.value)}
+                />
+                <Input
+                  label="Đến ngày"
+                  type="number"
+                  min={1}
+                  placeholder="Không giới hạn"
+                  value={tier.maxDays}
+                  onChange={(e) => updateTier(index, "maxDays", e.target.value)}
+                />
+                <div className="flex items-end gap-1">
+                  <Input
+                    label="Giá/ngày"
+                    type="number"
+                    min={1}
+                    value={tier.pricePerDayVnd}
+                    onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
+                  />
+                  {tiers.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeTier(index)}
+                    >
+                      Xóa
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">
+            <span>Danh sách URL ảnh (1–10 ảnh, mỗi dòng 1 URL)</span>
+            <textarea
+              name="photos"
+              rows={3}
+              value={photosText}
+              onChange={(e) => setPhotosText(e.target.value)}
+              className="block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 font-mono text-xs text-[var(--color-text-main)]"
+            />
+          </label>
+
+          <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-3">
+            <p className="text-xs font-semibold text-[var(--color-text-main)]">
+              Quản lý lịch cho thuê & bảo trì (không sửa được ngày đã đặt)
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="Mở ngày cho thuê — Từ ngày"
+                name="availStart"
+                type="date"
+                min={todayUtc}
+                value={availStart}
+                onChange={(e) => setAvailStart(e.target.value)}
+              />
+              <Input
+                label="Mở ngày cho thuê — Đến ngày"
+                name="availEnd"
+                type="date"
+                min={availStart || todayUtc}
+                value={availEnd}
+                onChange={(e) => setAvailEnd(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="Đóng lịch bảo trì — Từ ngày"
+                name="blockStart"
+                type="date"
+                min={todayUtc}
+                value={blockStart}
+                onChange={(e) => setBlockStart(e.target.value)}
+              />
+              <Input
+                label="Đóng lịch bảo trì — Đến ngày"
+                name="blockEnd"
+                type="date"
+                min={blockStart || todayUtc}
+                value={blockEnd}
+                onChange={(e) => setBlockEnd(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {error && (
+            <p role="alert" className="text-sm font-medium text-[var(--color-status-error)]">
+              {error}
+            </p>
+          )}
+          {savedMessage && (
+            <p role="status" className="text-sm font-medium text-emerald-700">
+              {savedMessage}
+            </p>
+          )}
+
+          <Button type="submit" size="sm" isLoading={busy} className="min-h-11">
+            Lưu thay đổi
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}

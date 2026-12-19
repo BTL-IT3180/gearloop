@@ -413,5 +413,92 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       }
       expect(updateSpy).not.toHaveBeenCalled();
     });
+
+    it("#291: từ chối giá thuê hoặc giá trị thay thế <= 0 bằng ERR-USR-006", () => {
+      for (const badInput of [
+        { replacementValueVnd: 0 },
+        { replacementValueVnd: -500_000 },
+        { rateTiers: [{ minDays: 1, maxDays: null, pricePerDayVnd: 0 }] },
+        { rateTiers: [{ minDays: 1, maxDays: null, pricePerDayVnd: -100_000 }] },
+      ]) {
+        try {
+          parseUpdateItemInput(badInput, "2030-01-01");
+          expect.unreachable("Phải ném ERR-USR-006");
+        } catch (error) {
+          expect(error).toBeInstanceOf(AppError);
+          expect((error as AppError).code).toBe("ERR-USR-006");
+        }
+      }
+    });
+
+    it("#291: từ chối mức cọc ngoài 20–50% hoặc vượt trần deposit_cap_percent bằng ERR-USR-014", async () => {
+      for (const badPercent of [0, 19, 51, 80]) {
+        try {
+          parseUpdateItemInput({ depositPercent: badPercent }, "2030-01-01");
+          expect.unreachable("Phải ném ERR-USR-014");
+        } catch (error) {
+          expect(error).toBeInstanceOf(AppError);
+          expect((error as AppError).code).toBe("ERR-USR-014");
+        }
+      }
+
+      vi.spyOn(itemRepository, "findById").mockResolvedValue(mockItem);
+      vi.spyOn(itemRepository, "findPolicyValue").mockResolvedValue({ value: "35" });
+      const updateSpy = vi.spyOn(itemRepository, "update");
+      await expect(
+        itemService.updateItem(10, { depositPercent: 40 }, mockSession("1", "OWNER")),
+      ).rejects.toMatchObject({ code: "ERR-USR-014" });
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it("#291: từ chối bậc giá chồng lấn và khung lịch chồng lấn hoặc xung đột mở/bảo trì", () => {
+      for (const badInput of [
+        {
+          rateTiers: [
+            { minDays: 1, maxDays: 3, pricePerDayVnd: 300_000 },
+            { minDays: 3, maxDays: null, pricePerDayVnd: 250_000 },
+          ],
+        },
+        {
+          blockedRanges: [
+            { startDate: "2030-09-10", endDate: "2030-09-12" },
+            { startDate: "2030-09-12", endDate: "2030-09-14" },
+          ],
+        },
+        {
+          availabilityRanges: [{ startDate: "2030-09-10", endDate: "2030-09-12" }],
+          blockedRanges: [{ startDate: "2030-09-11", endDate: "2030-09-13" }],
+        },
+      ]) {
+        try {
+          parseUpdateItemInput(badInput, "2030-01-01");
+          expect.unreachable("Phải ném ERR-USR-005");
+        } catch (error) {
+          expect(error).toBeInstanceOf(AppError);
+          expect((error as AppError).code).toBe("ERR-USR-005");
+        }
+      }
+
+      // Ngày kết thúc trước ngày bắt đầu -> ERR-USR-003
+      try {
+        parseUpdateItemInput(
+          { blockedRanges: [{ startDate: "2030-09-15", endDate: "2030-09-10" }] },
+          "2030-01-01",
+        );
+        expect.unreachable("Phải ném ERR-USR-003");
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError);
+        expect((error as AppError).code).toBe("ERR-USR-003");
+      }
+
+      // Nhận và trả trong cùng 1 ngày (startDate === endDate) hợp lệ
+      const sameDay = parseUpdateItemInput(
+        { blockedRanges: [{ startDate: "2030-09-15", endDate: "2030-09-15" }] },
+        "2030-01-01",
+      );
+      expect(sameDay.blockedRanges).toEqual([
+        { startDate: "2030-09-15", endDate: "2030-09-15" },
+      ]);
+    });
   });
 });
