@@ -196,9 +196,9 @@ PostgreSQL); ẩn nút trên UI không phải là biện pháp bảo mật.
 | --- | :-: | :-: | :-: | :-: |
 | `POST /api/bookings/:id/reviews` | Chỉ booking thuộc thiết bị của mình (`isActive = true`) | Chỉ booking của mình (`isActive = true`) | Không (`403 ERR-USR-008`) | Không (`401 ERR-SYS-003`) |
 | `GET /api/bookings/:id/review-status` | Chỉ booking thuộc thiết bị của mình | Chỉ booking của mình | Không (`403 ERR-USR-008`) | Không (`401 ERR-SYS-003`) |
-| `GET /api/users/:id/review-summary` | Chính mình; Owner có tin `ACTIVE`; Renter từng/đang đặt thiết bị của mình | Chính mình; Owner có tin `ACTIVE`; Owner của thiết bị mình từng/đang đặt | Có (mọi tài khoản) | Không (`401 ERR-SYS-003`) *(xem Q16 nếu nhóm muốn nhúng vào `GET /api/items/[id]`)* |
+| `GET /api/users/:id/review-summary` | Chính mình; Owner có tin `ACTIVE`; Renter từng/đang đặt thiết bị của mình | Chính mình; Owner có tin `ACTIVE`; Owner của thiết bị mình từng/đang đặt | Có (mọi tài khoản) | Không (`401 ERR-SYS-003`) *(xem Q17 nếu nhóm muốn nhúng vào `GET /api/items/[id]`)* |
 
-**Ghi chú Q16 cần nhóm chốt trước `#312`:** Nếu nhóm muốn hiển thị điểm trung
+**Ghi chú Q17 cần nhóm chốt trước `#312`:** Nếu nhóm muốn hiển thị điểm trung
 bình + số lượt của chủ thiết bị cho khách chưa đăng nhập ngay trên trang chi
 tiết tin công khai (`/items/[id]`), điểm tổng hợp `{ averageRating, reviewCount }`
 sẽ chỉ được nhúng chọn lọc vào `GET /api/items/[id]` cho chủ tin `ACTIVE` (vẫn
@@ -358,7 +358,7 @@ trong một transaction nguyên tử theo đúng 6 bước để **không mất 
 
 | Phần duyệt | Người duyệt | Trạng thái |
 | --- | --- | :-: |
-| Phạm vi mở lại `US-015` (P1) và Q16 (§1, §5) | Cả nhóm (4 cặp) | ☐ |
+| Phạm vi mở lại `US-015` (P1) và Q17 (§1, §5) | Cả nhóm (4 cặp) | ☐ |
 | Đặc tả 9 phần `US-015`, AC/BR và mã lỗi `ERR-USR-026/027` (§3, §4.4) | P3 — Quốc Anh / PO | ☐ |
 | Thiết kế dữ liệu `Review` (`UNIQUE (bookingId, authorId)`, `targetId`, `CHECK`) và kế hoạch migration giữ dữ liệu cũ (§7) | DB OWNER — Lê Anh Dũng | ☐ |
 | Hợp đồng API, phân quyền và quyền riêng tư tổng hợp (§4, §5) | Pod A / Pod C | ☐ |

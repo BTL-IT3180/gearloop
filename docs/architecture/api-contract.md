@@ -254,6 +254,7 @@ sprint, chưa tồn tại.
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
 | `GET` | `/api/vouchers` | Renter | 🚧 | Đề xuất — ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016, chờ duyệt #314) |
 | `GET` | `/api/bookings/owner` | Owner | ✅ | Danh sách đơn thuê thuộc thiết bị của Owner (US-007) |
+| `GET` | `/api/owner/analytics/utilization` | Owner | 🚧 | Đề xuất — thống kê tỷ lệ sử dụng đồ theo `CalendarDay` (`from`/`to` ≤ 90 ngày, `limit` ≤ 50, không lộ dữ liệu Renter; US-017, chờ duyệt #317) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
 | `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `RELEASE` 100% cọc + `NTF-003`, US-007) |
 | `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy trước `PICKED_UP` (`RELEASE` 100% cọc; ghi hoàn tiền thuê mô phỏng theo Q5/E-R5; Owner hủy cấp voucher 10% + strike; `NTF-005`/`NTF-006`) |

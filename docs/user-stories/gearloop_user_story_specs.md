@@ -1615,6 +1615,60 @@ Thay cơ chế máy chủ tự áp dụng phiếu cũ nhất (ADR-010) bằng l�
 
 ---
 
+## US-017: Thống kê mức độ sử dụng đồ của chủ sở hữu *(Đề xuất P2 — Chờ duyệt Contract #317)*
+
+### 0. Metadata block
+- **Story ID:** US-017
+- **Tên:** Thống kê mức độ sử dụng đồ của chủ sở hữu
+- **Vai trò:** Owner
+- **Mức ưu tiên (MoSCoW):** Could *(Đề xuất P2)*
+- **Sprint dự kiến:** Sprint 4 (`E4-F11`: `#317`, `#318`, `#319`)
+- **Trạng thái:** Đề xuất — Chờ duyệt Contract `#317`
+- **Rule tham chiếu:** BR-017-01..05, E-R1
+
+### 1. Title
+Xem tỷ lệ sử dụng từng thiết bị của chủ sở hữu theo khoảng ngày
+
+### 2. Đang xây dựng khả năng gì?
+Cung cấp bảng thống kê tổng hợp từ `CalendarDay` cho chủ thiết bị, cho biết số ngày đã đặt (`BOOKED`), số ngày trống (`FREE`), số ngày bảo trì (`BLOCKED`) và tỷ lệ sử dụng `BOOKED / (BOOKED + FREE)` trong tối đa 90 ngày gần nhất mà không lộ thông tin người thuê.
+
+### 3. User Story
+Là Owner, tôi muốn xem mức độ sử dụng từng thiết bị của mình theo khoảng ngày, để biết thiết bị nào đang hoạt động hiệu quả và điều chỉnh giá thuê hoặc lịch bảo trì phù hợp.
+
+### 4. Acceptance Criteria (AC)
+- **AC-017-01 (Tính tỷ lệ sử dụng chuẩn):** *Gắn rule:* BR-017-01. Với món đồ có 2 ngày `BOOKED`, 2 ngày `FREE` và 1 ngày `BLOCKED` trong `[from, to]`, hệ thống trả `utilizationPercent = 50` (bỏ qua ngày `BLOCKED` và ngày chưa mở).
+- **AC-017-02 (Mẫu số bằng 0):** *Gắn rule:* BR-017-01. Khi `BOOKED + FREE = 0` (chỉ có `BLOCKED` hoặc chưa mở lịch), API trả `utilizationPercent = null` và giao diện hiển thị `N/A`.
+- **AC-017-03 (Phân trang tối đa 50 món/trang):** *Gắn rule:* BR-017-04. Chủ đồ có nhiều thiết bị được phân trang ổn định, tối đa `50` món/trang; gửi `limit > 50` bị từ chối bằng `ERR-USR-005`.
+- **AC-017-04 (Kiểm tra khoảng ngày):** *Gắn rule:* BR-017-03. `from > to` trả `400 ERR-USR-003`; khoảng vượt quá 90 ngày trong quá khứ trả `400 ERR-USR-005`.
+- **AC-017-05 (Phân quyền & cô lập dữ liệu):** *Gắn rule:* BR-017-02. Người không phải `OWNER` bị chặn `403 ERR-USR-008`; lọc theo `itemId` của chủ khác trả `404 ERR-USR-004`.
+- **AC-017-06 (Không lộ dữ liệu người thuê):** *Gắn rule:* BR-017-05. Phản hồi API và giao diện không chứa `renterId`, tên/email người thuê hoặc `bookingId`.
+
+### 5. Quy tắc nghiệp vụ (Business Rules)
+- **BR-017-01 (Công thức `CalendarDay`):** Tỷ lệ sử dụng = `BOOKED / (BOOKED + FREE)` trong `[from, to]`; bỏ qua ngày `BLOCKED` và ngày không có bản ghi `CalendarDay`; mẫu số `0` hiển thị `N/A`.
+- **BR-017-02 (Phạm vi sở hữu):** Chỉ `OWNER` đang hoạt động (đối chiếu PostgreSQL) được xem thống kê các tin có `ownerId = actor.id`.
+- **BR-017-03 (Cửa sổ thời gian):** `from <= to`, giới hạn tối đa 90 ngày trong quá khứ.
+- **BR-017-04 (Phân trang):** Tối đa 50 món mỗi trang, sắp xếp ổn định.
+- **BR-017-05 (Quyền riêng tư người thuê):** Không trả bất kỳ định danh hoặc chi tiết đơn thuê nào của Renter.
+
+### 6. Xác thực dữ liệu & Xử lý lỗi (Validation & Error Handling)
+- `from > to` → `400 ERR-USR-003`.
+- Khoảng vượt quá 90 ngày trong quá khứ, `page < 1`, hoặc `limit < 1` / `limit > 50` → `400 ERR-USR-005`.
+- `itemId` không thuộc chủ đồ hoặc không tồn tại → `404 ERR-USR-004`.
+- Role khác `OWNER` → `403 ERR-USR-008`; tài khoản bị khóa → `403 ERR-USR-011`.
+
+### 7. Phân quyền & Điều kiện tiên quyết (Permissions & Preconditions)
+- **Phân quyền (RBAC):** Chỉ `OWNER` còn hoạt động (`User.isActive = true`).
+- **Điều kiện tiên quyết:** Đã có dữ liệu `CalendarDay` cập nhật từ `US-003`, `US-005`, `US-008`; không cần migration DB.
+
+### 8. Phụ thuộc & Tài liệu tham chiếu (Dependencies & References)
+- **Phụ thuộc story:** US-003 (lịch), US-005 (đặt thuê), US-008 (hủy thuê).
+- **Tài liệu tham chiếu:** `docs/planning/e4-f11-t1-usage-analytics-contract.md`, issue `#317`/`#318`/`#319`.
+
+### 9. Ngoài phạm vi (Out of Scope)
+- Báo cáo doanh thu, dự báo bằng AI/ML, so sánh giữa các chủ đồ khác nhau, xuất tệp Excel/CSV cho chủ đồ.
+
+---
+
 
 # Phụ lục A — Policy Benchmark Register
 
@@ -1922,7 +1976,8 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | Q11 — US-002/003/005 | Chốt validation chưa có trong nguồn: Item bắt buộc ≥1 ảnh/khung rảnh? Khung rảnh trong cùng tin có thể chồng nhau? Renter có được đặt Item của mình? Ngày bắt đầu thuê có thể là hôm nay (múi giờ nào) hay chỉ từ ngày mai? Giá/cọc snapshot tại REQUESTED hay CONFIRMED? | Có thể tạo tin/đặt thuê không hợp lệ, lỗi double-booking hoặc số tiền khác cam kết; các điều kiện cần được ratify trước khi coi AC là contract cuối. |
 | Q12 — US-001 | Chốt thời hạn sống phiên đăng nhập và cách xử lý khi tài khoản bị khóa trong phiên đang mở? | Hiện lỗi ERR-SYS-003 được định nghĩa nhưng thời hạn phiên chưa có số; phiên cũ có thể tiếp tục quyền sau khóa. |
 | Q15 — US-016 | Đổi từ tự áp dụng phiếu cũ nhất (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng; giữ không hết hạn? Chờ duyệt ở #314. | Chưa chốt mà đổi code sẽ làm Renter mất giảm giá họ đang được tự động nhận, hoặc tiêu thụ phiếu ngoài ý muốn. |
-| Q16 — US-015 | Có phê duyệt mở lại đánh giá hai chiều (`US-015`, đề xuất P1) với `UNIQUE (bookingId, authorId)`, thêm `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, chỉ chấm khi `CLOSED`/`RESOLVED` đã quyết toán, và chỉ hiển thị điểm trung bình + số lượt ẩn danh cho người có quyền xem hồ sơ? Đồng thời chốt có nhúng điểm tổng hợp Owner trên trang chi tiết tin công khai `/items/[id]` cho khách chưa đăng nhập hay không? Chờ duyệt ở #311. | Chưa chốt mà sửa schema/API sẽ làm sai hợp đồng `Review`, có nguy cơ làm mất bản ghi cũ khi migration hoặc rò rỉ danh tính người đánh giá/chi tiết lượt thuê. |
+| Q16 — US-017 | Chốt công thức thống kê mức độ sử dụng đồ (`BOOKED / (BOOKED + FREE)`, bỏ qua `BLOCKED`/chưa mở, tối đa 90 ngày quá khứ và 50 món/trang, không migration)? Chờ duyệt ở #317. | Chưa chốt công thức hoặc giới hạn truy vấn có thể báo sai tỷ lệ sử dụng hoặc làm lộ dữ liệu người thuê. |
+| Q17 — US-015 | Có phê duyệt mở lại đánh giá hai chiều (`US-015`, đề xuất P1) với `UNIQUE (bookingId, authorId)`, thêm `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, chỉ chấm khi `CLOSED`/`RESOLVED` đã quyết toán, và chỉ hiển thị điểm trung bình + số lượt ẩn danh cho người có quyền xem hồ sơ? Đồng thời chốt có nhúng điểm tổng hợp Owner trên trang chi tiết tin công khai `/items/[id]` cho khách chưa đăng nhập hay không? Chờ duyệt ở #311. | Chưa chốt mà sửa schema/API sẽ làm sai hợp đồng `Review`, có nguy cơ làm mất bản ghi cũ khi migration hoặc rò rỉ danh tính người đánh giá/chi tiết lượt thuê. |
 
 ## Mâu thuẫn / giới hạn đã phát hiện khi hợp nhất
 

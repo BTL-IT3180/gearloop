@@ -222,14 +222,25 @@ Bảng trên là kế hoạch 6 tuần gốc (E0–E3). Dòng dưới chỉ thê
 | Yes | L3 — Task | E4-F10-T2 | API ví và dùng phiếu khi tạo đơn thuê (#315) | Booking | Nguyễn Hồng Đức | 5 | 19/12 | 20/12 | 2 | Not Started | AC-016-01…08 · `ERR-USR-025` · không migration; phụ thuộc E4-F10-T1 được duyệt |
 | Yes | L3 — Task | E4-F10-T3 | Giao diện chọn phiếu và kiểm thử đầu cuối (#316) | Booking | Nguyễn Hồng Đức | 3 | 20/12 | 20/12 | 1 | Not Started | AC-016-02/03/06 trên Playwright bản release; phụ thuộc E4-F10-T2 |
 
-### 3.2 Bổ sung Sprint 4 — E4-F9 Đánh giá hai chiều (đề xuất US-015, chưa phê duyệt)
+### 3.2 Bổ sung Sprint 4 — E4-F11 Thống kê mức độ sử dụng đồ (đề xuất US-017, chưa phê duyệt)
+
+AC/BR: specs mục US-017; hợp đồng: [e4-f11-t1-usage-analytics-contract.md](./e4-f11-t1-usage-analytics-contract.md).
+
+| AT RISK | Level | Task ID (WBS) | TASK NAME | FEATURE TYPE | RESPONSIBLE | STORY POINTS | START | FINISH | DURATION (DAYS) | STATUS | COMMENTS |
+|---|---|---|---|---|---|---:|---|---|---:|---|---|
+| Yes | L2 — Feature | E4-F11 | Phân tích mức độ sử dụng đồ của chủ sở hữu (#267) | Item | Trần Nguyên Hoàng (Nguyễn Quốc Bảo tư vấn) | 8 | 19/12 | 21/12 | 3 | In Progress | 3 task · 8 SP · chỉ bắt đầu sau khi đóng hết P0; không migration |
+| Yes | L3 — Task | E4-F11-T1 | Chốt hợp đồng thống kê mức sử dụng (#317) | Item | Trần Nguyên Hoàng | 2 | 19/12 | 19/12 | 1 | In Progress | US-017 · AC-017-01…06 · BR-017-01…05 · kiểm tra độc lập: Lê Anh Dũng |
+| Yes | L3 — Task | E4-F11-T2 | Xây API tổng hợp ngày sử dụng theo đồ (#318) | Item | Trần Nguyên Hoàng | 3 | 19/12 | 20/12 | 2 | Not Started | `GET /api/owner/analytics/utilization` · không lộ dữ liệu Renter; phụ thuộc #317 |
+| Yes | L3 — Task | E4-F11-T3 | Hoàn thiện bảng và kiểm thử thống kê sử dụng (#319) | Item | Trần Nguyên Hoàng | 3 | 20/12 | 20/12 | 1 | Not Started | Bảng lọc ngày + phân trang + E2E; phụ thuộc #318 |
+
+### 3.3 Bổ sung Sprint 4 — E4-F9 Đánh giá hai chiều (đề xuất US-015, chưa phê duyệt)
 
 Phạm vi đề xuất P1 mở lại đánh giá hai chiều sau quyết toán (không phải bản sửa `US-001–013`), phụ thuộc `US-011` (trả đồ) và `US-012` (giải quyết tranh chấp). AC/BR: specs mục `US-015`; hợp đồng chi tiết: [e4-f9-t1-mutual-review-contract.md](./e4-f9-t1-mutual-review-contract.md).
 
 | AT RISK | Level | Task ID (WBS) | TASK NAME | FEATURE TYPE | RESPONSIBLE | STORY POINTS | START | FINISH | DURATION (DAYS) | STATUS | COMMENTS |
 |---|---|---|---|---|---|---:|---|---|---:|---|---|
 | Yes | L2 — Feature | E4-F9 | Đánh giá hai chiều sau quyết toán (#265) | Review | P2 (Nguyễn Quốc Bảo + Trần Nguyên Hoàng) · DB OWNER (Lê Anh Dũng) duyệt schema | 10 | 19/12 | 21/12 | 3 | In Progress | 3 task · 10 SP · Đề xuất P1 (chưa phê duyệt); phụ thuộc US-011 (E3-F2) & US-012 (E3-F3) |
-| Yes | L3 — Task | E4-F9-T1 | Chốt hợp đồng đánh giá hai chiều (#311) | Review | P2 (Nguyễn Quốc Bảo + Trần Nguyên Hoàng) | 2 | 19/12 | 19/12 | 1 | In Progress | US-015 · AC-015-01…08 · BR-015-01…06 · Q16 · PR Contract riêng, chưa sửa code/schema/migration |
+| Yes | L3 — Task | E4-F9-T1 | Chốt hợp đồng đánh giá hai chiều (#311) | Review | P2 (Nguyễn Quốc Bảo + Trần Nguyên Hoàng) | 2 | 19/12 | 19/12 | 1 | In Progress | US-015 · AC-015-01…08 · BR-015-01…06 · Q17 · PR Contract riêng, chưa sửa code/schema/migration |
 | Yes | L3 — Task | E4-F9-T2 | Migration `Review` hai chiều & API gửi/tổng hợp đánh giá (#312) | Review | P2 + DB OWNER (Lê Anh Dũng duyệt migration) | 5 | 19/12 | 20/12 | 2 | Not Started | AC-015-01…08 · `UNIQUE (bookingId, authorId)`, `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, `ERR-USR-026/027`; phụ thuộc E4-F9-T1 (#311) được duyệt |
 | Yes | L3 — Task | E4-F9-T3 | Giao diện biểu mẫu đánh giá, tổng hợp hồ sơ & E2E (#313) | Review | P2 (Nguyễn Quốc Bảo + Trần Nguyên Hoàng) · QA chéo P4 (Phạm Trung Anh) | 3 | 20/12 | 21/12 | 1 | Not Started | AC-015-01/03/07 trên Playwright (desktop + mobile); phụ thuộc E4-F9-T2 (#312) |
 
@@ -369,6 +380,8 @@ Phạm vi đề xuất P1 mở lại đánh giá hai chiều sau quyết toán (
 | E3-F6-T6 | E3-F6-T5 | 08/12 | 08/12 | 08/12 | 08/12 | 1 | 0 |
 
 **Sprint 4 — E4-F10 (finish→start):** đóng hết P0 E4-F2, E4-F3 → `E4-F10-T1` (duyệt Contract) → `E4-F10-T2` → `E4-F10-T3`. Chuỗi này không thuộc đường găng của demo v1; trễ thì US-016 giữ trạng thái đề xuất, không chặn phát hành v2.
+
+**Sprint 4 — E4-F11 (finish→start):** đóng hết P0 E4-F2, E4-F3 → `E4-F11-T1` (#317 duyệt Contract) → `E4-F11-T2` (#318 API) → `E4-F11-T3` (#319 UI/E2E). Trễ thì US-017 giữ trạng thái đề xuất, không chặn phát hành v2.
 
 **Sprint 4 — E4-F9 (finish→start, đề xuất US-015 chưa phê duyệt):** `E3-F2` (US-011 trả đồ) + `E3-F3` (US-012 phân xử tranh chấp) → `E4-F9-T1` (#311 duyệt Contract & ký xác nhận DB OWNER) → `E4-F9-T2` (#312 migration `Review` + API) → `E4-F9-T3` (#313 giao diện + E2E). Chuỗi này không thuộc đường găng demo v1; nếu chưa được phê duyệt hoặc trễ thì `US-015` giữ trạng thái đề xuất, không ảnh hưởng `US-001–013`.
 
@@ -520,6 +533,7 @@ flowchart LR
 | Q13 | US-012 Should → Must? | — (ưu tiên E3-F3) | 01/11 | Đề xuất nâng Must (đường găng) |
 | Q14 | Chat/thương lượng giá có làm không? | — | 01/11 | Giữ Won't cho 6 tuần |
 | Q15 | US-016: Renter tự chọn voucher thay cho tự áp dụng (ADR-010)? | E4-F10-T2, E4-F10-T3 | 19/12 | Giữ tự áp dụng phiếu cũ nhất như ADR-010; không làm ví |
-| Q16 | US-015: Mở lại đánh giá hai chiều sau quyết toán (`CLOSED`/`RESOLVED`), đổi `Review` sang `UNIQUE (bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)` và hiển thị tổng hợp ẩn danh trên hồ sơ? | E4-F9-T2, E4-F9-T3 (#312, #313) | 19/12 | Giữ đánh giá hai chiều ngoài phạm vi MVP; không đổi schema `Review` |
+| Q16 | US-017: Chốt công thức & giới hạn thống kê sử dụng đồ cho Owner? | E4-F11-T2, E4-F11-T3 | 19/12 | Giữ US-017 là đề xuất ngoài bản phát hành v2 |
+| Q17 | US-015: Mở lại đánh giá hai chiều sau quyết toán (`CLOSED`/`RESOLVED`), đổi `Review` sang `UNIQUE (bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)` và hiển thị tổng hợp ẩn danh trên hồ sơ? | E4-F9-T2, E4-F9-T3 (#312, #313) | 19/12 | Giữ đánh giá hai chiều ngoài phạm vi MVP; không đổi schema `Review` |
 
 *Q1–Q12 lấy từ `gearloop_user_story_specs.md` Phụ lục D; Q13–Q14 từ câu hỏi mở trong `gearloop_user_stories.md`. Không hạng mục nào gắn [ĐỀ XUẤT] được coi là acceptance contract cuối cho tới khi nhóm chốt.*
