@@ -79,10 +79,11 @@ Nguồn chính:
 | --- | --- | --- | :-: | :-: | :-: | --- |
 | US-013 | Admin tạm khóa/mở khóa tài khoản vi phạm và ẩn/bỏ ẩn tin không phù hợp, không xóa dữ liệu vật lý; mọi thao tác ghi audit log | Admin | Should | 3 | 8 | stories · Bảng US nền (US-013); specs · US-013 §4–§5 |
 
-### 2.9 Đề xuất Sprint 4 — Ví voucher (chưa phê duyệt)
+### 2.9 Đề xuất Sprint 4 — Phạm vi mở rộng P1 (chưa phê duyệt)
 
 | Mã | Yêu cầu | Vai trò | MoSCoW | Sprint | Số AC | Nguồn |
 | --- | --- | --- | :-: | :-: | :-: | --- |
+| US-015 | Đánh giá hai chiều (Owner ↔ Renter) sau khi lượt thuê `CLOSED`/`RESOLVED` và hoàn tất quyết toán: mỗi bên chấm tối đa một lần (`UNIQUE(bookingId, authorId)`), điểm nguyên `1..5`, máy chủ tự xác định người nhận; hồ sơ chỉ hiện điểm trung bình và số lượt tổng hợp cho người có quyền xem | Owner / Renter | Đề xuất P1 (chưa phê duyệt) | 4 | 8 | specs US-015; [hợp đồng #311](../planning/e4-f9-t1-mutual-review-contract.md) |
 | US-016 | Renter xem ví voucher của mình (`AVAILABLE`/`IN_USE`/`USED`) và chọn dùng 0 hoặc 1 phiếu khi đặt thuê; máy chủ kiểm tra lại phiếu trong cùng transaction tạo đơn | Renter | Could (đề xuất P1) | 4 | 8 | specs US-016; [hợp đồng #314](../planning/e4-f10-t1-voucher-wallet-contract.md) |
 
 ## 3. Yêu cầu xuyên suốt
@@ -99,5 +100,8 @@ Chuỗi phụ thuộc được specs ghi nhận tóm gọn: US-001 làm nền ch
 US-002 làm tiền đề cho US-003/004/005; US-005 phát sinh NTF-001 cho US-006 và
 cọc HOLD cho US-009; US-007 xác lập CONFIRMED cho US-008/010; US-010/US-011
 cấp biên bản PICKUP/RETURN cho US-012 và mở cửa sổ tự hoàn cọc của US-009.
+Với phạm vi đề xuất Sprint 4 (chưa phê duyệt): US-015 phụ thuộc US-011 (trả đồ
++ đóng phiên `CLOSED` sau quyết toán US-009) và US-012 (giải quyết tranh chấp
+`RESOLVED` + quyết toán cọc).
 Chi tiết từng quan hệ phụ thuộc: mục §8 của từng story trong
 [../user-stories/gearloop_user_story_specs.md](../user-stories/gearloop_user_story_specs.md).

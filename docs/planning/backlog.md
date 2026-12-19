@@ -95,8 +95,11 @@ Từ kế hoạch §7.2 (Q1–Q12 lấy từ Phụ lục D của specs; Q13–Q1
 | Q13 | US-012 Should → Must? | — (ưu tiên E3-F3) | 01/11 | Đề xuất nâng Must (đường găng) — **đã chốt 30/11/2026: giữ ưu tiên đường găng cho demo phân xử (`ERR-USR-019` khi award vượt cọc)** |
 | Q14 | Chat/thương lượng giá có làm không? | — | 01/11 | Giữ Won't cho 6 tuần — **đã chốt 30/11/2026: giữ Won't cho 6 tuần** |
 | Q15 | US-016: Renter chọn 0 hoặc 1 voucher thay cho tự áp dụng (ADR-010); giữ không hết hạn | E4-F10-T2, E4-F10-T3 (#315, #316) | 19/12 | Giữ tự áp dụng như ADR-010 — **đề xuất ở #314, chờ duyệt** ([hợp đồng](./e4-f10-t1-voucher-wallet-contract.md)) |
+| Q16 | US-015: Mở lại đánh giá hai chiều sau quyết toán (`CLOSED`/`RESOLVED`), đổi `Review` sang `UNIQUE (bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)`, hiển thị điểm trung bình/số lượt ẩn danh trên hồ sơ | E4-F9-T2, E4-F9-T3 (#312, #313) | 19/12 | Giữ đánh giá hai chiều ngoài phạm vi MVP — **đề xuất ở #311, chưa phê duyệt** ([hợp đồng](./e4-f9-t1-mutual-review-contract.md)) |
 
 Các quyết định này cũng được trỏ tới từ registry ở `docs/requirements/business-rules.md` (mục tham số chính sách + con trỏ quyết định mở).
+
+**Liên kết E4-F9 (US-015, đề xuất — chưa phê duyệt):** feature #265 · Contract #311 (`E4-F9-T1`) → DB/API #312 (`E4-F9-T2`) → giao diện & E2E #313 (`E4-F9-T3`). Phụ thuộc `US-011` (trả đồ) và `US-012` (giải quyết tranh chấp). Chỉ chuyển #312 sang In progress khi PR Contract của #311 được duyệt đủ các dòng ở §10 của [hợp đồng](./e4-f9-t1-mutual-review-contract.md).
 
 **Liên kết E4-F10 (US-016, đề xuất):** feature #266 · Contract #314 → API #315 → giao diện #316. Chỉ chuyển #315 sang In progress khi PR Contract của #314 được duyệt đủ các dòng ở §10 của [hợp đồng](./e4-f10-t1-voucher-wallet-contract.md).
 
