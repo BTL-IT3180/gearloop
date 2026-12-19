@@ -42,6 +42,7 @@ const sampleBooking: BookingView = {
   voucherDiscountVnd: 0,
   appliedVoucherCode: null,
   issuedVoucher: null,
+  pickupPoint: null,
   createdAt: "2030-05-01T00:00:00.000Z",
 };
 
@@ -129,6 +130,7 @@ describe("/api/bookings route", () => {
     expect(mocks.createBookingRequest).toHaveBeenCalledWith(
       { id: 4, role: "RENTER" },
       payload,
+      { requirePickupPoint: true },
     );
   });
 

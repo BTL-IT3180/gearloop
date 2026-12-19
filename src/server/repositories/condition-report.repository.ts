@@ -13,6 +13,10 @@ export const bookingHandoverSelect = {
   status: true,
   totalVnd: true,
   depositVnd: true,
+  pickupPointId: true,
+  pickupPointName: true,
+  pickupPointAddress: true,
+  pickupPointArea: true,
   returnedAt: true,
   createdAt: true,
   item: {

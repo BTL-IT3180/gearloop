@@ -140,6 +140,23 @@ const itemDetailSelect = {
     orderBy: { minDays: "asc" },
   },
   depositPolicy: { select: { percent: true } },
+  // Chỉ lấy điểm nhận đồ công khai đã kiểm duyệt (ACTIVE) gắn với chính tin này; không chọn createdById.
+  pickupPoints: {
+    where: { pickupPoint: { status: "ACTIVE" } },
+    orderBy: [{ pickupPoint: { name: "asc" } }, { pickupPointId: "asc" }],
+    select: {
+      pickupPoint: {
+        select: {
+          id: true,
+          name: true,
+          publicAddress: true,
+          district: true,
+          city: true,
+          note: true,
+        },
+      },
+    },
+  },
   // Cửa sổ FREE từ hôm nay trở đi, chặn trên 366 ngày; service gộp thành khung availability.
   calendarDays: {
     where: { kind: "FREE", date: { gte: utcDay(todayUtc()) } },

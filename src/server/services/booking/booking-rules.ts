@@ -31,6 +31,12 @@ export type BookingView = {
     discountPercent: number;
     redeemedBookingId: number | null;
   } | null;
+  pickupPoint: {
+    id: number;
+    name: string;
+    address: string;
+    area: string;
+  } | null;
   createdAt: string;
 };
 
@@ -117,6 +123,18 @@ export function formatBookingView(
           }
         : null,
     createdAt: record.createdAt.toISOString(),
+    pickupPoint:
+      record.pickupPointId !== null &&
+      record.pickupPointName !== null &&
+      record.pickupPointAddress !== null &&
+      record.pickupPointArea !== null
+        ? {
+            id: record.pickupPointId,
+            name: record.pickupPointName,
+            address: record.pickupPointAddress,
+            area: record.pickupPointArea,
+          }
+        : null,
   };
 }
 

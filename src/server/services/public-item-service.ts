@@ -34,6 +34,14 @@ export type PublicRateTier = {
 
 export type PublicAvailabilityWindow = { from: string; to: string };
 
+export type PublicPickupPoint = {
+  id: number;
+  name: string;
+  publicAddress: string;
+  area: string;
+  note: string | null;
+};
+
 export type PublicItemDetail = {
   id: number;
   title: string;
@@ -47,6 +55,7 @@ export type PublicItemDetail = {
   dailyPriceVnd: number | null;
   deposit: { percent: number; amountVnd: number } | null;
   availabilityWindows: PublicAvailabilityWindow[];
+  pickupPoints: PublicPickupPoint[];
 };
 
 // Một ngày UTC đúng 24 giờ (múi UTC không có giờ mùa hè), dùng để nhận diện ngày liền kề.
@@ -128,6 +137,13 @@ export async function getPublicItemDetail(id: number): Promise<PublicItemDetail>
     dailyPriceVnd: Number.isFinite(minPrice) ? minPrice : null,
     deposit,
     availabilityWindows: groupFreeDays(row.calendarDays.map((day) => day.date)),
+    pickupPoints: (row.pickupPoints ?? []).map(({ pickupPoint }) => ({
+      id: pickupPoint.id,
+      name: pickupPoint.name,
+      publicAddress: pickupPoint.publicAddress,
+      area: `${pickupPoint.district}, ${pickupPoint.city}`,
+      note: pickupPoint.note,
+    })),
   };
 }
 
