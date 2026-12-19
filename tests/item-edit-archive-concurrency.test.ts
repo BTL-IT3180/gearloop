@@ -14,6 +14,7 @@ import {
 import {
   confirmBookingPickup,
   confirmBookingReturn,
+  getBookingHandoverDetail,
 } from "../src/server/services/condition-report.service";
 import { itemService } from "../src/server/services/item.service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
@@ -86,7 +87,18 @@ async function reportPayload(uploaderId: number, bookingId: number, phase: "PICK
       expiresAt: new Date(CAPTURE_NOW.getTime() + 24 * 60 * 60 * 1000),
     },
   });
+  const counterparty =
+    phase === "PICKUP"
+      ? { id: ownerId, role: "OWNER" as const }
+      : { id: renterId, role: "RENTER" as const };
+  const handover = await getBookingHandoverDetail(counterparty, bookingId, { db });
+  const otcCode =
+    phase === "PICKUP"
+      ? handover.handoverOtc.pickup.counterpartyCode
+      : handover.handoverOtc.return.counterpartyCode;
+
   return {
+    otcCode,
     capturedAt: "2030-09-05T09:50:00.000Z",
     note: "Nguyên vẹn",
     entries: [{ checklistItemId, state: "OK" as const, note: null, photoUrl: `/api/uploads/condition-photos/${filename}` }],
