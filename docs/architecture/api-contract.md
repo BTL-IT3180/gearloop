@@ -18,8 +18,8 @@ Thành công: `{ "data": <kết quả> }` — thất bại:
 Field `error` là chuỗi; `code` được bổ sung theo Task 5 (#64). Kiểu dùng chung:
 `ApiResponse<T>` trong `src/lib/api-response.ts`.
 
-`src/lib/error-catalog.ts` chứa 24 mã ERR-USR và 3 mã ERR-SYS từ Phụ lục B4 của
-[gearloop_user_story_specs.md](../user-stories/gearloop_user_story_specs.md);
+`src/lib/error-catalog.ts` chứa 27 mã ERR-USR và 3 mã ERR-SYS (gồm 24 mã nền từ Phụ lục B4 của
+[gearloop_user_story_specs.md](../user-stories/gearloop_user_story_specs.md) cùng các mã bổ sung `ERR-USR-025` cho US-016 và `ERR-USR-026`/`ERR-USR-027` cho US-015);
 trong đó 2 mã đang pending (xem mục 10). Thông điệp nằm trong repo; HTTP status
 là mapping tích hợp sẵn của catalog.
 
@@ -219,6 +219,44 @@ Các thao tác quản trị yêu cầu vai trò `ADMIN` đang hoạt động (`i
 - **Hủy khẩn cấp bởi Admin:** `POST /api/admin/bookings/:id/cancel` hủy booking trước `PICKED_UP` vì lý do an toàn sàn (bắt buộc lý do ≥ 10 ký tự `ERR-USR-023`, hoàn cọc `RELEASE`, nhả lịch `FREE`, ghi `AuditLog`).
 - **Nhật ký kiểm toán:** `GET /api/admin/audit-logs` đọc `AuditLog` append-only (hỗ trợ lọc `scope`, `entity`, `limit`).
 
+### 6.2. Đánh giá hai chiều sau quyết toán (US-015 / #312 — đã triển khai)
+
+- **Gửi đánh giá (`POST /api/bookings/:id/reviews`, `201 Created`, `OWNER`/`RENTER` của booking):**
+  - `authorId` lấy duy nhất từ phiên đăng nhập đã đối chiếu `isActive = true` trong PostgreSQL; máy chủ tự suy ra `targetId` là phía đối diện của booking (`renterId ↔ item.ownerId`).
+  - Body JSON dùng schema Zod `.strict()` chỉ nhận `{ rating, comment? }` (`rating` nguyên `1..5`, `comment` tùy chọn ≤ 500 ký tự sau trim; chuỗi rỗng lưu `null`); gửi sai kiểu/ngoài đoạn hoặc cố ý chèn `authorId`/`targetId`/`revieweeId`/`bookingId` trả `400 ERR-USR-005`.
+  - Chỉ chấp nhận khi `booking.status ∈ { CLOSED, RESOLVED }`, không còn `DamageClaim` `OPEN`/`UNDER_REVIEW` và số dư cọc trên `DepositLedger` bằng `0`; không đạt → `409 ERR-USR-026`.
+  - Mỗi `(bookingId, authorId)` chỉ được gửi tối đa 1 lần (ràng buộc DB `UNIQUE ("bookingId", "authorId")`); gửi trùng tuần tự hoặc đồng thời (bắt `P2002`/`23505`) trả `409 ERR-USR-027`. Ghi `AuditLog("review.create")` trong cùng transaction; trả `{ data: { id, bookingId, rating, comment, createdAt } }`.
+- **Trạng thái đánh giá của người gọi (`GET /api/bookings/:id/review-status`, `200 OK`, `OWNER`/`RENTER` của booking):**
+  - Trả `{ data: { bookingId, canReview, hasReviewed, ineligibleReason } }` (`ineligibleReason` là `"ERR-USR-026"` hoặc `null`); không lộ việc đối phương đã chấm hay số sao của đối phương.
+- **Tổng hợp điểm trên hồ sơ (`GET /api/users/:id/review-summary`, `200 OK`, người có quyền xem hồ sơ):**
+  - Yêu cầu đăng nhập (`401 ERR-SYS-003`) và tài khoản đang hoạt động (`403 ERR-USR-011`). Không tồn tại hồ sơ hoặc hồ sơ bị khóa khi người gọi không phải `ADMIN` → `404 ERR-USR-004`.
+  - Chỉ cho phép: chính chủ hồ sơ, `ADMIN`, hoặc `OWNER`/`RENTER` đang hoạt động xem hồ sơ một `OWNER` có ít nhất 1 tin `ACTIVE` hoặc có ít nhất 1 `Booking` chung với người nhận; mọi trường hợp khác → `403 ERR-USR-008`.
+  - Chỉ trả `{ data: { targetUserId, averageRating, reviewCount } }` (`averageRating` làm tròn 1 chữ số thập phân hoặc `null` khi `reviewCount = 0`); tuyệt đối không trả danh tính người chấm, nhận xét hay chi tiết lượt thuê.
+
+### 6.3. Cảnh báo tìm kiếm đã lưu (`US-014`, `E4-F8-T2`)
+
+Chỉ dành cho `RENTER` đang hoạt động (`isActive = true`); `OWNER`/`ADMIN` hoặc
+`RENTER` khác truy cập bản ghi không thuộc quyền sở hữu bị từ chối `403 ERR-USR-008`,
+chưa đăng nhập trả `401 ERR-SYS-003`, tài khoản bị khóa trả `403 ERR-USR-011`.
+
+- `POST /api/saved-search-alerts` → `201 Created`: bắt buộc `consentAccepted === true`
+  (thiếu/sai → `400 ERR-USR-005`), `fromDate`/`toDate` hợp lệ dạng `YYYY-MM-DD`
+  (`fromDate < hôm nay UTC` → `400 ERR-USR-002`, `toDate < fromDate` → `400 ERR-USR-003`),
+  tùy chọn `query` (trim, ≤ 100 ký tự) và `categoryId` (phải tồn tại). Tối đa 20 cảnh báo
+  mỗi `RENTER`. Chỉ lưu các tiêu chí được chọn (tuân thủ `E-R6`, bỏ qua mọi trường lạ),
+  không giữ ngày `CalendarDay` và không phát `NTF-014` giả khi chưa có thiết bị khớp.
+- `GET /api/saved-search-alerts` → `200 OK`: chỉ trả cảnh báo của chính `RENTER`
+  đang đăng nhập, sắp xếp `createdAt DESC, id DESC`.
+- `DELETE /api/saved-search-alerts/:id` → `200 OK` `{ "data": { "id", "unsubscribed": true } }`:
+  `:id` không hợp lệ → `400 ERR-USR-005`, không tồn tại → `404 ERR-USR-004`, không phải
+  chủ sở hữu → `403 ERR-USR-008`. Xóa bản ghi `SavedSearchAlert` và `SavedSearchAlertDelivery`
+  liên quan (`ON DELETE CASCADE`), giữ nguyên các `Notification` `NTF-014` đã gửi trước đó.
+- Khớp tự động & khử trùng lặp: service `matchSavedSearchAlertsForItem(itemId)` chỉ phát
+  `NTF-014` khi `item.status = ACTIVE`, chủ đang hoạt động và **mọi** ngày trong
+  `[fromDate, toDate]` đều có `CalendarDay` `kind = FREE` (thiếu 1 ngày hoặc có ngày
+  `BLOCKED`/`BOOKED` đều không gửi), khóa chống trùng `UNIQUE(alertId, itemId)` trên
+  `SavedSearchAlertDelivery`. Đặt thuê vẫn kiểm tra lại lịch trống (`409 ERR-USR-001`).
+
 ## 7. Quy tắc sổ cọc (DepositLedger)
 
 - Ledger dùng số tiền **dương** (Int VND) và `eventKey` ổn định do server tạo,
@@ -295,9 +333,9 @@ sprint, chưa tồn tại.
 | `POST` | `/api/claims` | Owner/Renter của booking | ✅ | Nhận `{ bookingId, conditionReportEntryId, amountRequestedVnd, reason }`. Trả `{ data: { id, status: "OPEN" } }` |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
 | `POST` | `/api/admin/claims/:id/resolve` | Admin | ✅ | Trả `{ data: { id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd } }` |
-| `POST` | `/api/bookings/:id/reviews` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — gửi đánh giá hai chiều (1–5 sao) khi booking `CLOSED`/`RESOLVED` đã quyết toán; máy chủ tự xác định người nhận (US-015, chờ duyệt #311) |
-| `GET` | `/api/bookings/:id/review-status` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — kiểm tra người gọi đã đánh giá hoặc đủ điều kiện đánh giá lượt thuê chưa (US-015, chờ duyệt #311) |
-| `GET` | `/api/users/:id/review-summary` | Người có quyền xem hồ sơ | 🚧 | Đề xuất (chưa phê duyệt) — trả điểm trung bình và số lượt tổng hợp; không lộ danh tính người chấm hay chi tiết lượt thuê (US-015, chờ duyệt #311) |
+| `POST` | `/api/bookings/:id/reviews` | Owner/Renter của booking | ✅ | Gửi đánh giá hai chiều (`201 Created`, 1–5 sao) khi booking `CLOSED`/`RESOLVED` đã quyết toán; máy chủ tự xác định người nhận (`ERR-USR-026`/`ERR-USR-027`, US-015 #312) |
+| `GET` | `/api/bookings/:id/review-status` | Owner/Renter của booking | ✅ | Kiểm tra người gọi đã đánh giá hoặc đủ điều kiện đánh giá lượt thuê chưa; không lộ đánh giá của đối phương (US-015 #312) |
+| `GET` | `/api/users/:id/review-summary` | Người có quyền xem hồ sơ | ✅ | Trả điểm trung bình và số lượt tổng hợp (`{ targetUserId, averageRating, reviewCount }`); không lộ danh tính người chấm hay chi tiết lượt thuê (US-015 #312) |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` — **ai cũng có thể gọi
 (công khai, không cần đăng nhập)**, không phải `GET /api/items` và **không dùng `/available`**
@@ -311,7 +349,6 @@ chỉ hỗ trợ `GET`, còn cập nhật/lưu trữ tin dùng `PATCH /api/items
 Các hạng mục sau mới chỉ tồn tại trong `prisma/schema.prisma`, **chưa có API hay giao diện
 đã phát hành** và không được mô tả như tính năng đã hoàn thành:
 
-- **Đánh giá (`Review`):** mới có model `Review` trong schema để dự phòng lưu điểm đánh giá (1–5) và nhận xét theo `bookingId`; chưa phát hành endpoint hay luồng UI.
 - **Chặn ngày bảo trì (`CalendarDayKind.BLOCKED`):** enum `CalendarDayKind` đã có giá trị `BLOCKED` trong schema/migration, nhưng chưa phát hành API hay giao diện cho Owner tự chặn/mở ngày bảo trì.
 
 Quy tắc lọc và phân trang của `/api/items/search` (#292): tin chỉ vào kết quả khi tin
