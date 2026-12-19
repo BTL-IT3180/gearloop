@@ -148,6 +148,23 @@ export default async function BookingHandoverPage({
               <span className="text-xs">({booking.days} ngày)</span>
             </div>
             <div>
+              Điểm nhận đồ công khai
+              {booking.pickupPoint ? (
+                <>
+                  <strong className="mt-1 block text-[var(--color-navy)]">
+                    {booking.pickupPoint.name}
+                  </strong>
+                  <span className="text-xs">
+                    {booking.pickupPoint.address} · {booking.pickupPoint.area}
+                  </span>
+                </>
+              ) : (
+                <strong className="mt-1 block text-[var(--color-navy)]">
+                  Chưa ghi nhận điểm nhận đồ (lượt thuê trước v2)
+                </strong>
+              )}
+            </div>
+            <div>
               Người thuê
               <strong className="mt-1 block text-[var(--color-navy)]">
                 {booking.renterName}

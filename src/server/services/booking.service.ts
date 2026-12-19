@@ -61,7 +61,11 @@ export type { BookingView, CancelBookingResult };
 export async function createBookingRequest(
   actor: BookingActor | null | undefined,
   rawInput: unknown,
-  options?: { db?: PrismaClient; todayUtc?: string },
+  options?: {
+    db?: PrismaClient;
+    todayUtc?: string;
+    requirePickupPoint?: boolean;
+  },
 ): Promise<BookingView> {
   const db = options?.db ?? prisma;
   const renter = await assertActiveActor(actor, db, "RENTER");
@@ -109,6 +113,40 @@ export async function createBookingRequest(
       );
     }
 
+    let pickupPointSnapshot: {
+      pickupPointId: number | null;
+      pickupPointName: string | null;
+      pickupPointAddress: string | null;
+      pickupPointArea: string | null;
+    } = {
+      pickupPointId: null,
+      pickupPointName: null,
+      pickupPointAddress: null,
+      pickupPointArea: null,
+    };
+
+    if (input.pickupPointId !== undefined) {
+      const point = await bookingRepository.findActiveItemPickupPoint(
+        tx,
+        item.id,
+        input.pickupPointId,
+      );
+      if (!point) {
+        throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+      }
+      pickupPointSnapshot = {
+        pickupPointId: point.id,
+        pickupPointName: point.name,
+        pickupPointAddress: point.publicAddress,
+        pickupPointArea: `${point.district}, ${point.city}`,
+      };
+    } else if (
+      options?.requirePickupPoint ||
+      (await bookingRepository.countActiveItemPickupPoints(tx, item.id)) > 0
+    ) {
+      throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+    }
+
     let voucher: {
       id: number;
       code: string;
@@ -149,6 +187,7 @@ export async function createBookingRequest(
       depositVnd: pricing.depositVnd,
       voucherDiscountVnd,
       appliedVoucherId,
+      ...pickupPointSnapshot,
     });
 
     const reservedCount = await bookingRepository.reserveFreeCalendarDays(tx, {

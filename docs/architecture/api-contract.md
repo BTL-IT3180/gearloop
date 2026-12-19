@@ -254,6 +254,7 @@ sprint, chưa tồn tại.
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
 | `GET` | `/api/vouchers` | Renter | 🚧 | Đề xuất — ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016, chờ duyệt #314) |
 | `GET` | `/api/bookings/owner` | Owner | ✅ | Danh sách đơn thuê thuộc thiết bị của Owner (US-007) |
+| `GET` | `/api/owner/analytics/utilization` | Owner | 🚧 | Đề xuất — thống kê tỷ lệ sử dụng đồ theo `CalendarDay` (`from`/`to` ≤ 90 ngày, `limit` ≤ 50, không lộ dữ liệu Renter; US-017, chờ duyệt #317) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
 | `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `RELEASE` 100% cọc + `NTF-003`, US-007) |
 | `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy trước `PICKED_UP` (`RELEASE` 100% cọc; ghi hoàn tiền thuê mô phỏng theo Q5/E-R5; Owner hủy cấp voucher 10% + strike; `NTF-005`/`NTF-006`) |
@@ -265,6 +266,9 @@ sprint, chưa tồn tại.
 | `POST` | `/api/claims` | Owner/Renter của booking | ✅ | Nhận `{ bookingId, conditionReportEntryId, amountRequestedVnd, reason }`. Trả `{ data: { id, status: "OPEN" } }` |
 | `POST` | `/api/admin/claims/:id/review` | Admin | ✅ | Bắt đầu xem xét (#160). Trả `{ data: { id, status: "UNDER_REVIEW" } }`; `ERR-USR-018` nếu khiếu nại không ở hàng đợi |
 | `POST` | `/api/admin/claims/:id/resolve` | Admin | ✅ | Trả `{ data: { id, status: "RESOLVED", amountAwardedVnd, amountReleasedVnd } }` |
+| `POST` | `/api/bookings/:id/reviews` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — gửi đánh giá hai chiều (1–5 sao) khi booking `CLOSED`/`RESOLVED` đã quyết toán; máy chủ tự xác định người nhận (US-015, chờ duyệt #311) |
+| `GET` | `/api/bookings/:id/review-status` | Owner/Renter của booking | 🚧 | Đề xuất (chưa phê duyệt) — kiểm tra người gọi đã đánh giá hoặc đủ điều kiện đánh giá lượt thuê chưa (US-015, chờ duyệt #311) |
+| `GET` | `/api/users/:id/review-summary` | Người có quyền xem hồ sơ | 🚧 | Đề xuất (chưa phê duyệt) — trả điểm trung bình và số lượt tổng hợp; không lộ danh tính người chấm hay chi tiết lượt thuê (US-015, chờ duyệt #311) |
 
 Lưu ý: tìm kiếm công khai (US-004) nằm ở `GET /api/items/search` chứ không phải
 `GET /api/items` — collection `/api/items` là CRUD của Owner theo US-002/US-003
