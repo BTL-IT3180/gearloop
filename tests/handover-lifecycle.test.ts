@@ -705,12 +705,24 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
   });
 
   it("E4-F4-T4 (#290): trả bản sao điểm nhận đồ lúc đặt thuê, phân tách hiển thị OTC theo phiên đăng nhập và chặn người ngoài", async () => {
-    const created = await createBookingRequest(
-      { id: renterId, role: "RENTER" },
-      { itemId, startDate: "2030-08-01", endDate: "2030-08-02", pickupPointId },
-      { db, todayUtc: TODAY },
-    );
-    await approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db });
+    // Tạo booking APPROVED có sẵn snapshot điểm nhận đồ (đúng schema T3 #289)
+    // vì createBookingRequest trên main chưa nhận pickupPointId từ luồng đặt thuê T3.
+    const created = await db.booking.create({
+      data: {
+        itemId,
+        renterId,
+        startDate: utcDate("2030-08-01"),
+        endDate: utcDate("2030-08-02"),
+        status: "APPROVED",
+        totalVnd: 1_200_000,
+        depositVnd: 10_000_000,
+        pickupPointId,
+        pickupPointName: "Cổng Parabol Bách Khoa",
+        pickupPointAddress: "Số 1 Đại Cồ Việt",
+        pickupPointArea: "Hai Bà Trưng, Hà Nội",
+      },
+      select: { id: true },
+    });
 
     // Sửa tên PickupPoint gốc sau khi đặt thuê -> handover vẫn giữ nguyên bản sao lúc đặt thuê
     await db.pickupPoint.update({
