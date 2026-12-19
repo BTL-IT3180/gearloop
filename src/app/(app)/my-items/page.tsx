@@ -136,7 +136,7 @@ export default async function MyItemsPage() {
                       <div>
                         <dt className="text-[var(--color-text-muted)]">Lịch đã tạo</dt>
                         <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                          {item._count.calendarDays} ngày
+                          <span>{item._count.calendarDays} ngày</span>
                           <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
                             {freeCount} rảnh · {blockedCount} bảo trì · {bookedCount} đã đặt
                           </span>
