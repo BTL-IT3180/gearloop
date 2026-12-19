@@ -41,6 +41,9 @@ export function ConditionReportView({
   const formattedCapturedAt = report.capturedAt
     ? formatVnDateTime(report.capturedAt)
     : null;
+  const formattedOtcUsedAt = report.otcUsedAt
+    ? formatVnDateTime(report.otcUsedAt)
+    : null;
 
   return (
     <Card>
@@ -73,6 +76,17 @@ export function ConditionReportView({
                 <>
                   {" · "}Thời điểm ghi nhận:{" "}
                   <time dateTime={report.createdAt}>{formattedCreatedAt}</time>
+                </>
+              )}
+              {formattedOtcUsedAt && (
+                <>
+                  {" · "}OTC xác thực:{" "}
+                  <time
+                    dateTime={report.otcUsedAt!}
+                    className="font-medium text-[var(--color-green)]"
+                  >
+                    {formattedOtcUsedAt}
+                  </time>
                 </>
               )}
             </p>
