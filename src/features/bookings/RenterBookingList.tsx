@@ -50,6 +50,11 @@ function isWithin48Hours(booking: BookingView): boolean {
   return startMs - Date.now() <= HOURS_48_MS;
 }
 
+function isPastPickupStart(booking: BookingView): boolean {
+  const startMs = new Date(`${booking.startDate}T00:00:00.000Z`).getTime();
+  return startMs <= Date.now();
+}
+
 export function RenterBookingList({
   bookings,
 }: {
@@ -57,6 +62,7 @@ export function RenterBookingList({
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
   const [cancelReasons, setCancelReasons] = useState<Record<number, string>>({});
   const [feedback, setFeedback] = useState<{
     type: "success" | "warning" | "error";
@@ -152,6 +158,11 @@ export function RenterBookingList({
             booking.status === "DISPUTED" ||
             booking.status === "RESOLVED";
           const nearStartWarning = isWithin48Hours(booking);
+          const pastPickupStart = isPastPickupStart(booking);
+          const isConfirmingLateCancel = confirmCancelId === booking.id;
+          const lateRefundVnd = pastPickupStart
+            ? 0
+            : Math.floor((booking.totalVnd * 50) / 100);
           const isBusy = busyId === booking.id;
 
           return (
@@ -259,7 +270,7 @@ export function RenterBookingList({
                   <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-4">
                     {nearStartWarning && (
                       <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-                        Cảnh báo (Q5): Lịch nhận đồ còn ≤ 48 giờ. Bạn vẫn có thể hủy và được hoàn 100% cọc.
+                        Cảnh báo hủy muộn (ERR-USR-021): Lịch nhận đồ còn ≤ 48 giờ. Bạn vẫn có thể hủy: cọc được hoàn 100%, tiền thuê mô phỏng hoàn {pastPickupStart ? "0%" : "50%"}.
                       </p>
                     )}
                     <label className="block text-xs font-medium text-[var(--color-navy)]">
@@ -276,25 +287,73 @@ export function RenterBookingList({
                         className="mt-1 block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 text-sm font-normal text-[var(--color-text-main)]"
                       />
                     </label>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                      {canConfirmPickup && (
-                        <Link
-                          href={`/bookings/${booking.id}/handover`}
-                          className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
-                        >
-                          Xác nhận nhận đồ
-                        </Link>
-                      )}
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        className="min-h-10 w-full sm:w-auto"
-                        isLoading={isBusy}
-                        onClick={() => handleCancel(booking.id)}
+                    {isConfirmingLateCancel ? (
+                      <div
+                        role="alertdialog"
+                        aria-label={`Xác nhận hủy muộn đơn #${booking.id}`}
+                        className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-950"
                       >
-                        Hủy đơn
-                      </Button>
-                    </div>
+                        <p className="font-semibold">
+                          Xác nhận hủy đơn muộn ≤ 48 giờ (ERR-USR-021)
+                        </p>
+                        <p>
+                          Cọc được hoàn 100% ({formatVnd(booking.depositVnd)}). Tiền thuê hoàn theo chính sách mô phỏng:{" "}
+                          <strong>
+                            {pastPickupStart ? "0%" : "50%"} ({formatVnd(lateRefundVnd)})
+                          </strong>
+                          . Thao tác này không thể hoàn tác.
+                        </p>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            className="min-h-10 w-full sm:w-auto"
+                            isLoading={isBusy}
+                            onClick={() => {
+                              setConfirmCancelId(null);
+                              void handleCancel(booking.id);
+                            }}
+                          >
+                            Xác nhận hủy đơn
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-10 w-full sm:w-auto"
+                            disabled={isBusy}
+                            onClick={() => setConfirmCancelId(null)}
+                          >
+                            Giữ lại đơn
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        {canConfirmPickup && (
+                          <Link
+                            href={`/bookings/${booking.id}/handover`}
+                            className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                          >
+                            Xác nhận nhận đồ
+                          </Link>
+                        )}
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          className="min-h-10 w-full sm:w-auto"
+                          isLoading={isBusy}
+                          onClick={() => {
+                            if (nearStartWarning) {
+                              setConfirmCancelId(booking.id);
+                            } else {
+                              void handleCancel(booking.id);
+                            }
+                          }}
+                        >
+                          Hủy đơn
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
 

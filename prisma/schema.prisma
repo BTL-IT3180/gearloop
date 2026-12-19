@@ -71,6 +71,11 @@ enum LedgerEntryType {
   VOID
 }
 
+enum PickupPointStatus {
+  ACTIVE
+  INACTIVE
+}
+
 // ───────────────────────── Models ─────────────────────────
 
 model User {
@@ -94,6 +99,7 @@ model User {
   notifications   Notification[]
   rentalVouchers  RentalVoucher[]
   conditionPhotoUploads ConditionPhotoUpload[] @relation("ConditionPhotoUploader")
+  pickupPointsCreated   PickupPoint[]          @relation("PickupPointCreator")
 }
 
 model RevokedAuthSession {
@@ -142,6 +148,7 @@ model Item {
   calendarDays  CalendarDay[]
   bookings      Booking[]
   notifications Notification[]
+  pickupPoints  ItemPickupPoint[]
 
   @@index([ownerId])
   @@index([categoryId, status])
@@ -209,12 +216,17 @@ model Booking {
   rentalRefundPolicyVnd Int           @default(0) // khoản thuê đủ điều kiện hoàn, mô phỏng khi chưa có PSP
   voucherDiscountVnd    Int           @default(0) // snapshot giảm giá voucher
   appliedVoucherId      Int?
+  pickupPointId         Int?
+  pickupPointName       String?
+  pickupPointAddress    String?
+  pickupPointArea       String? // "district, city"
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
   returnedAt            DateTime? // DB ghi một lần khi chuyển RETURNED; không dùng updatedAt tính hạn claim.
 
   item            Item              @relation(fields: [itemId], references: [id])
   renter          User              @relation(fields: [renterId], references: [id])
+  pickupPoint     PickupPoint?      @relation(fields: [pickupPointId], references: [id], onDelete: Restrict)
   conditionReports ConditionReport[]
   conditionPhotoUploads ConditionPhotoUpload[]
   ledgerEntries   DepositLedger[]
@@ -229,6 +241,39 @@ model Booking {
   @@unique([id, itemId]) // Đích khóa ngoại ghép của CalendarDay, không được trỏ khác thiết bị.
   @@index([renterId])
   @@index([itemId, status])
+  @@index([pickupPointId])
+}
+
+// Điểm nhận/trả đồ công khai do Admin quản lý (E-R8 / #289); không lưu địa chỉ riêng, GPS hay SĐT.
+model PickupPoint {
+  id            Int               @id @default(autoincrement())
+  name          String
+  publicAddress String
+  district      String
+  city          String
+  note          String?
+  status        PickupPointStatus @default(ACTIVE)
+  createdById   Int
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  createdBy User              @relation("PickupPointCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  items     ItemPickupPoint[]
+  bookings  Booking[]
+
+  @@index([status])
+}
+
+model ItemPickupPoint {
+  itemId        Int
+  pickupPointId Int
+  createdAt     DateTime @default(now())
+
+  item        Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  pickupPoint PickupPoint @relation(fields: [pickupPointId], references: [id], onDelete: Restrict)
+
+  @@id([itemId, pickupPointId])
+  @@index([pickupPointId])
 }
 
 model RentalVoucher {
