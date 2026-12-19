@@ -10,6 +10,7 @@ import {
 } from "../src/lib/validation/item";
 import { AppError, ForbiddenError } from "../src/server/errors";
 import { prisma } from "../src/server/db/client";
+import * as savedSearchAlertService from "../src/server/services/saved-search-alert.service";
 
 function mockSession(id: string, role: Role): Pick<Session, "user"> {
   return { user: { id, role } };
@@ -70,6 +71,12 @@ describe("US-003: Quản lý tin đã đăng (E1-F3)", () => {
       ownerId: mockItem.ownerId,
       title: mockItem.title,
       status: mockItem.status,
+    });
+    vi.spyOn(savedSearchAlertService, "matchSavedSearchAlertsForItem").mockResolvedValue({
+      matchedAlertCount: 0,
+      deliveredCount: 0,
+      skippedDuplicateCount: 0,
+      notificationIds: [],
     });
   });
 

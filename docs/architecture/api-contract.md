@@ -223,7 +223,7 @@ Các thao tác quản trị yêu cầu vai trò `ADMIN` đang hoạt động (`i
 
 - **Gửi đánh giá (`POST /api/bookings/:id/reviews`, `201 Created`, `OWNER`/`RENTER` của booking):**
   - `authorId` lấy duy nhất từ phiên đăng nhập đã đối chiếu `isActive = true` trong PostgreSQL; máy chủ tự suy ra `targetId` là phía đối diện của booking (`renterId ↔ item.ownerId`).
-  - Body JSON dùng schema Zod `.strict()` chỉ nhận `{ rating, comment? }` (`rating` nguyên `1..5`, `comment` tùy chọn ≤ 500 ký tự sau trim; chuỗi rỗng lưu `null`); gửi sai kiểu/ngoài đoạn hoặc cố tình chèn `authorId`/`targetId`/`revieweeId`/`bookingId` trả `400 ERR-USR-005`.
+  - Body JSON dùng schema Zod `.strict()` chỉ nhận `{ rating, comment? }` (`rating` nguyên `1..5`, `comment` tùy chọn ≤ 500 ký tự sau trim; chuỗi rỗng lưu `null`); gửi sai kiểu/ngoài đoạn hoặc cố ý chèn `authorId`/`targetId`/`revieweeId`/`bookingId` trả `400 ERR-USR-005`.
   - Chỉ chấp nhận khi `booking.status ∈ { CLOSED, RESOLVED }`, không còn `DamageClaim` `OPEN`/`UNDER_REVIEW` và số dư cọc trên `DepositLedger` bằng `0`; không đạt → `409 ERR-USR-026`.
   - Mỗi `(bookingId, authorId)` chỉ được gửi tối đa 1 lần (ràng buộc DB `UNIQUE ("bookingId", "authorId")`); gửi trùng tuần tự hoặc đồng thời (bắt `P2002`/`23505`) trả `409 ERR-USR-027`. Ghi `AuditLog("review.create")` trong cùng transaction; trả `{ data: { id, bookingId, rating, comment, createdAt } }`.
 - **Trạng thái đánh giá của người gọi (`GET /api/bookings/:id/review-status`, `200 OK`, `OWNER`/`RENTER` của booking):**
@@ -232,6 +232,30 @@ Các thao tác quản trị yêu cầu vai trò `ADMIN` đang hoạt động (`i
   - Yêu cầu đăng nhập (`401 ERR-SYS-003`) và tài khoản đang hoạt động (`403 ERR-USR-011`). Không tồn tại hồ sơ hoặc hồ sơ bị khóa khi người gọi không phải `ADMIN` → `404 ERR-USR-004`.
   - Chỉ cho phép: chính chủ hồ sơ, `ADMIN`, hoặc `OWNER`/`RENTER` đang hoạt động xem hồ sơ một `OWNER` có ít nhất 1 tin `ACTIVE` hoặc có ít nhất 1 `Booking` chung với người nhận; mọi trường hợp khác → `403 ERR-USR-008`.
   - Chỉ trả `{ data: { targetUserId, averageRating, reviewCount } }` (`averageRating` làm tròn 1 chữ số thập phân hoặc `null` khi `reviewCount = 0`); tuyệt đối không trả danh tính người chấm, nhận xét hay chi tiết lượt thuê.
+
+### 6.3. Cảnh báo tìm kiếm đã lưu (`US-014`, `E4-F8-T2`)
+
+Chỉ dành cho `RENTER` đang hoạt động (`isActive = true`); `OWNER`/`ADMIN` hoặc
+`RENTER` khác truy cập bản ghi không thuộc quyền sở hữu bị từ chối `403 ERR-USR-008`,
+chưa đăng nhập trả `401 ERR-SYS-003`, tài khoản bị khóa trả `403 ERR-USR-011`.
+
+- `POST /api/saved-search-alerts` → `201 Created`: bắt buộc `consentAccepted === true`
+  (thiếu/sai → `400 ERR-USR-005`), `fromDate`/`toDate` hợp lệ dạng `YYYY-MM-DD`
+  (`fromDate < hôm nay UTC` → `400 ERR-USR-002`, `toDate < fromDate` → `400 ERR-USR-003`),
+  tùy chọn `query` (trim, ≤ 100 ký tự) và `categoryId` (phải tồn tại). Tối đa 20 cảnh báo
+  mỗi `RENTER`. Chỉ lưu các tiêu chí được chọn (tuân thủ `E-R6`, bỏ qua mọi trường lạ),
+  không giữ ngày `CalendarDay` và không phát `NTF-014` giả khi chưa có thiết bị khớp.
+- `GET /api/saved-search-alerts` → `200 OK`: chỉ trả cảnh báo của chính `RENTER`
+  đang đăng nhập, sắp xếp `createdAt DESC, id DESC`.
+- `DELETE /api/saved-search-alerts/:id` → `200 OK` `{ "data": { "id", "unsubscribed": true } }`:
+  `:id` không hợp lệ → `400 ERR-USR-005`, không tồn tại → `404 ERR-USR-004`, không phải
+  chủ sở hữu → `403 ERR-USR-008`. Xóa bản ghi `SavedSearchAlert` và `SavedSearchAlertDelivery`
+  liên quan (`ON DELETE CASCADE`), giữ nguyên các `Notification` `NTF-014` đã gửi trước đó.
+- Khớp tự động & khử trùng lặp: service `matchSavedSearchAlertsForItem(itemId)` chỉ phát
+  `NTF-014` khi `item.status = ACTIVE`, chủ đang hoạt động và **mọi** ngày trong
+  `[fromDate, toDate]` đều có `CalendarDay` `kind = FREE` (thiếu 1 ngày hoặc có ngày
+  `BLOCKED`/`BOOKED` đều không gửi), khóa chống trùng `UNIQUE(alertId, itemId)` trên
+  `SavedSearchAlertDelivery`. Đặt thuê vẫn kiểm tra lại lịch trống (`409 ERR-USR-001`).
 
 ## 7. Quy tắc sổ cọc (DepositLedger)
 
