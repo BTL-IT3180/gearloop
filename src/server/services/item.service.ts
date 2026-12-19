@@ -17,6 +17,7 @@ import {
   assertItemCanBeArchivedByOwner,
   assertOwnerCanModifyItemStatus,
 } from "./moderation-policy.service";
+import { matchSavedSearchAlertsForItem } from "./saved-search-alert.service";
 
 export type { ServiceActor };
 
@@ -55,7 +56,7 @@ export async function createOwnerItem(
       throw new AppError("ERR-USR-014");
     }
 
-    return itemRepository.createItemWithDetails(tx, {
+    const created = await itemRepository.createItemWithDetails(tx, {
       ownerId: owner.id,
       categoryId: input.categoryId,
       title: input.title,
@@ -67,6 +68,12 @@ export async function createOwnerItem(
       photoUrls: input.photoUrls,
       calendarDates,
     });
+
+    if (created.status === "ACTIVE") {
+      await matchSavedSearchAlertsForItem(created.id, { tx });
+    }
+
+    return created;
   });
 }
 
@@ -183,7 +190,7 @@ export class ItemService {
           : undefined;
 
         // 6. Thực hiện cập nhật trong cùng transaction (ADR-006), bảo toàn snapshot tiền của các booking cũ
-        return itemRepository.update(
+        const updated = await itemRepository.update(
           id,
           {
             title: validatedInput.title,
@@ -199,6 +206,12 @@ export class ItemService {
           },
           tx,
         );
+
+        if (updated.status === "ACTIVE") {
+          await matchSavedSearchAlertsForItem(updated.id, { tx });
+        }
+
+        return updated;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );

@@ -25,6 +25,8 @@ export const errorCatalog = {
   "ERR-USR-023": { status: 400, message: "Vui lòng nhập lý do xử lý." },
   "ERR-USR-024": { status: 409, message: "Không thể khóa tài khoản khi còn lượt thuê đang diễn ra." },
   "ERR-USR-025": { status: 409, message: "Phiếu giảm giá không còn dùng được cho lượt thuê này." },
+  "ERR-USR-026": { status: 409, message: "Lượt thuê chưa hoàn tất quyết toán nên chưa thể đánh giá." },
+  "ERR-USR-027": { status: 409, message: "Bạn đã gửi đánh giá cho lượt thuê này rồi." },
   "ERR-SYS-001": { status: 500, message: "Hệ thống gặp sự cố. Vui lòng thử lại sau. Mã lỗi: ERR-SYS-001." },
   "ERR-SYS-002": { status: 409, message: "Thao tác không thể hoàn thành do xung đột dữ liệu. Vui lòng thử lại. Mã lỗi: ERR-SYS-002." },
   "ERR-SYS-003": { status: 401, message: "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại. Mã lỗi: ERR-SYS-003." },

@@ -37,6 +37,15 @@ vi.mock("../src/server/repositories/item.repository", () => ({
   },
 }));
 
+vi.mock("../src/server/services/saved-search-alert.service", () => ({
+  matchSavedSearchAlertsForItem: vi.fn().mockResolvedValue({
+    matchedAlertCount: 0,
+    deliveredCount: 0,
+    skippedDuplicateCount: 0,
+    notificationIds: [],
+  }),
+}));
+
 import { GET, POST } from "../src/app/api/items/route";
 
 const TODAY = "2030-05-10";

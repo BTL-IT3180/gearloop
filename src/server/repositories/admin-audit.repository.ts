@@ -9,6 +9,17 @@ export type AuditLogQueryParams = {
   limit: number;
 };
 
+export type AuditLogCursor = {
+  createdAt: Date;
+  id: number;
+};
+
+export type AuditLogBatchParams = {
+  where: Prisma.AuditLogWhereInput;
+  cursor?: AuditLogCursor;
+  limit: number;
+};
+
 export const adminAuditRepository = {
   async listAuditLogs(
     params: AuditLogQueryParams,
@@ -42,6 +53,37 @@ export const adminAuditRepository = {
             role: true,
           },
         },
+      },
+    });
+  },
+
+  async listAuditLogsBatch(
+    params: AuditLogBatchParams,
+    db: DbClient = prisma,
+  ) {
+    const { where, cursor, limit } = params;
+    const conditions: Prisma.AuditLogWhereInput[] = [where];
+    if (cursor) {
+      conditions.push({
+        OR: [
+          { createdAt: { lt: cursor.createdAt } },
+          { createdAt: { equals: cursor.createdAt }, id: { lt: cursor.id } },
+        ],
+      });
+    }
+
+    return db.auditLog.findMany({
+      where: { AND: conditions },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+      select: {
+        id: true,
+        actorId: true,
+        action: true,
+        entity: true,
+        entityId: true,
+        detail: true,
+        createdAt: true,
       },
     });
   },
