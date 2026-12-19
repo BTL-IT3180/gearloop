@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, ReportPhase } from "@prisma/client";
 import type { ParsedConditionReportEntry } from "../../lib/validation/condition-report";
 import { prisma } from "../db/client";
+import { HANDOVER_OTC_ISSUE_ACTION } from "../utils/handover-otc";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -117,14 +118,36 @@ export const conditionReportRepository = {
       where: {
         entity: "Booking",
         entityId: String(bookingId),
-        action: { in: ["booking.pickup", "booking.return"] },
+        action: {
+          in: [HANDOVER_OTC_ISSUE_ACTION, "booking.pickup", "booking.return"],
+        },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: {
         action: true,
         detail: true,
+        createdAt: true,
       },
     });
+  },
+
+  async hasHandoverNotification(
+    tx: DbClient,
+    params: {
+      bookingId: number;
+      userId: number;
+      code: "NTF-007" | "NTF-008";
+    },
+  ): Promise<boolean> {
+    const existing = await tx.notification.findFirst({
+      where: {
+        bookingId: params.bookingId,
+        userId: params.userId,
+        code: params.code,
+      },
+      select: { id: true },
+    });
+    return existing !== null;
   },
 
   createConditionReport(

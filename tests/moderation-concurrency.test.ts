@@ -25,6 +25,7 @@ import {
 import {
   confirmBookingPickup,
   confirmBookingReturn,
+  getBookingHandoverDetail,
 } from "../src/server/services/condition-report.service";
 import { settleDueDeposits } from "../src/server/services/deposit-history.service";
 import { HOUR_MS } from "../src/server/utils/claim-window";
@@ -78,7 +79,22 @@ async function buildReportPayload(
       expiresAt: new Date(CAPTURE_NOW.getTime() + 24 * HOUR_MS),
     },
   });
+  const booking = await db.booking.findUniqueOrThrow({
+    where: { id: bookingId },
+    select: { renterId: true, item: { select: { ownerId: true } } },
+  });
+  const counterparty =
+    phase === "PICKUP"
+      ? { id: booking.item.ownerId, role: "OWNER" as const }
+      : { id: booking.renterId, role: "RENTER" as const };
+  const handover = await getBookingHandoverDetail(counterparty, bookingId, { db });
+  const otcCode =
+    phase === "PICKUP"
+      ? handover.handoverOtc.pickup.counterpartyCode
+      : handover.handoverOtc.return.counterpartyCode;
+
   return {
+    otcCode,
     capturedAt: "2030-08-05T09:50:00.000Z",
     note: state === "NOT_OK" ? "Có vết trầy trên thân máy khi trả" : "Nguyên vẹn",
     entries: [
