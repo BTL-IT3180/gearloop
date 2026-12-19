@@ -94,7 +94,14 @@ export default async function BookingHandoverPage({
     throw error;
   }
 
-  const { booking, checklistTemplate, pickupReport, returnReport, claim } = detail;
+  const {
+    booking,
+    checklistTemplate,
+    pickupReport,
+    returnReport,
+    handoverOtc,
+    claim,
+  } = detail;
   const backHref =
     user.role === "OWNER"
       ? "/requests"
@@ -166,6 +173,58 @@ export default async function BookingHandoverPage({
               </strong>
             </div>
           </div>
+
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-4 py-3 text-xs leading-5">
+            <span className="font-semibold text-[var(--color-navy)]">
+              Điểm nhận / trả đồ đã chốt (bản sao lúc đặt thuê):
+            </span>{" "}
+            {booking.pickupPoint ? (
+              <span className="text-[var(--color-text-main)]">
+                <strong>{booking.pickupPoint.name}</strong> —{" "}
+                {booking.pickupPoint.address} ({booking.pickupPoint.area})
+              </span>
+            ) : (
+              <span className="text-[var(--color-text-muted)]">
+                Lượt thuê chưa gắn điểm nhận cố định.
+              </span>
+            )}
+          </div>
+
+          {handoverOtc.pickup.counterpartyCode && (
+            <div
+              role="region"
+              aria-label="Mã xác thực nhận đồ (OTC)"
+              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
+            >
+              <p className="font-semibold text-[var(--color-navy)]">
+                Mã xác thực nhận đồ (OTC) — cung cấp cho người thuê tại điểm hẹn
+              </p>
+              <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
+                {handoverOtc.pickup.counterpartyCode}
+              </p>
+              <p className="mt-1 text-[var(--color-text-muted)]">
+                Mã dùng một lần cho giai đoạn nhận đồ của đơn #{booking.id}. Người thuê nhập mã này trên phiên đăng nhập của họ cùng biên bản kiểm tra để chuyển đơn sang trạng thái đang thuê.
+              </p>
+            </div>
+          )}
+
+          {handoverOtc.return.counterpartyCode && (
+            <div
+              role="region"
+              aria-label="Mã xác thực trả đồ (OTC)"
+              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
+            >
+              <p className="font-semibold text-[var(--color-navy)]">
+                Mã xác thực trả đồ (OTC) — cung cấp cho chủ thiết bị tại điểm hẹn
+              </p>
+              <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
+                {handoverOtc.return.counterpartyCode}
+              </p>
+              <p className="mt-1 text-[var(--color-text-muted)]">
+                Mã dùng một lần cho giai đoạn trả đồ của đơn #{booking.id}. Chủ thiết bị nhập mã này trên phiên đăng nhập của họ cùng biên bản trả đồ để chốt thời điểm trả (UTC).
+              </p>
+            </div>
+          )}
 
           {booking.returnedAt && booking.status === "RETURNED" && !claim && (
             <div className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">

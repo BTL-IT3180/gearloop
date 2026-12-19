@@ -8,6 +8,52 @@ export const ALLOWED_CONDITION_PHOTO_MIME_TYPES = [
   "image/png",
 ] as const;
 export const MAX_CAPTURE_FUTURE_SKEW_MS = 10 * 60 * 1000;
+export const HANDOVER_OTC_LENGTH = 6;
+export const MAX_HANDOVER_IDEMPOTENCY_KEY_LENGTH = 128;
+
+const HANDOVER_OTC_REGEX = /^[A-Z0-9]{6}$/;
+const HANDOVER_IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9._:-]{1,128}$/;
+
+export function normalizeHandoverOtcCode(raw: unknown): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const normalized = raw.replace(/[\s-]+/g, "").toUpperCase();
+  if (!HANDOVER_OTC_REGEX.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
+export function getHandoverOtcError(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return "Vui lòng nhập mã xác thực bàn giao (OTC) gồm 6 ký tự.";
+  }
+  if (!normalizeHandoverOtcCode(raw)) {
+    return "Mã xác thực bàn giao (OTC) phải gồm đúng 6 ký tự chữ hoặc số.";
+  }
+  return null;
+}
+
+export function parseHandoverIdempotencyKey(raw: unknown): string | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  if (typeof raw !== "string") {
+    throw new AppError("ERR-USR-005", ["Khóa chống gửi trùng (idempotencyKey)"], 400);
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  if (
+    trimmed.length > MAX_HANDOVER_IDEMPOTENCY_KEY_LENGTH ||
+    !HANDOVER_IDEMPOTENCY_KEY_REGEX.test(trimmed)
+  ) {
+    throw new AppError("ERR-USR-005", ["Khóa chống gửi trùng (idempotencyKey)"], 400);
+  }
+  return trimmed;
+}
 
 const MAX_REPORT_NOTE_LENGTH = 2000;
 const MAX_ENTRY_NOTE_LENGTH = 1000;
@@ -335,6 +381,7 @@ export type ConditionReportEntryFieldError = {
 
 export type ConditionReportDraftValidation = {
   valid: boolean;
+  otcCodeError?: string;
   capturedAtError?: string;
   overallNoteError?: string;
   photosError?: string;
@@ -344,6 +391,7 @@ export type ConditionReportDraftValidation = {
 
 export function validateConditionReportDraft(
   draft: {
+    otcCode?: unknown;
     capturedAt: unknown;
     note?: string;
     entries: readonly {
@@ -358,6 +406,14 @@ export function validateConditionReportDraft(
 ): ConditionReportDraftValidation {
   const entryErrors: Record<number, ConditionReportEntryFieldError> = {};
   const summaryMessages: string[] = [];
+
+  const otcCodeError =
+    draft.otcCode !== undefined
+      ? (getHandoverOtcError(draft.otcCode) ?? undefined)
+      : undefined;
+  if (otcCodeError) {
+    summaryMessages.push(otcCodeError);
+  }
 
   const capturedAtError = getCapturedAtError(draft.capturedAt, now) ?? undefined;
   if (capturedAtError) {
@@ -457,6 +513,7 @@ export function validateConditionReportDraft(
 
   return {
     valid: summaryMessages.length === 0,
+    otcCodeError,
     capturedAtError,
     overallNoteError,
     photosError,

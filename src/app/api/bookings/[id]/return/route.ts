@@ -19,7 +19,10 @@ export async function POST(request: Request, ctx: BookingActionContext) {
       throw new AppError("ERR-USR-013");
     }
 
-    return confirmBookingReturn(user, id, body);
+    const idempotencyKey = req.headers.get("idempotency-key");
+    return idempotencyKey
+      ? confirmBookingReturn(user, id, body, { idempotencyKey })
+      : confirmBookingReturn(user, id, body);
   });
   return handler(request, { params: ctx.params });
 }

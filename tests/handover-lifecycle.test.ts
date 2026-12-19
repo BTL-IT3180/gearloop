@@ -31,10 +31,37 @@ let otherOwnerId: number;
 let renterId: number;
 let otherRenterId: number;
 let itemId: number;
+let pickupPointId: number;
 let checklistIds: number[];
 
 function utcDate(dateStr: string): Date {
   return new Date(`${dateStr}T00:00:00.000Z`);
+}
+
+async function getPickupOtcCode(bookingId: number): Promise<string> {
+  const ownerView = await getBookingHandoverDetail(
+    { id: ownerId, role: "OWNER" },
+    bookingId,
+    { db },
+  );
+  const code = ownerView.handoverOtc.pickup.counterpartyCode;
+  if (!code) {
+    throw new Error(`Expected pickup OTC code for booking ${bookingId}`);
+  }
+  return code;
+}
+
+async function getReturnOtcCode(bookingId: number): Promise<string> {
+  const renterView = await getBookingHandoverDetail(
+    { id: renterId, role: "RENTER" },
+    bookingId,
+    { db },
+  );
+  const code = renterView.handoverOtc.return.counterpartyCode;
+  if (!code) {
+    throw new Error(`Expected return OTC code for booking ${bookingId}`);
+  }
+  return code;
 }
 
 async function seedFreeDays(targetItemId: number, dates: readonly string[]) {
@@ -236,6 +263,20 @@ beforeAll(async () => {
   });
   itemId = item.id;
 
+  const point = await db.pickupPoint.create({
+    data: {
+      name: "Cổng Parabol Bách Khoa",
+      publicAddress: "Số 1 Đại Cồ Việt",
+      district: "Hai Bà Trưng",
+      city: "Hà Nội",
+      createdById: adminUserId,
+    },
+  });
+  pickupPointId = point.id;
+  await db.itemPickupPoint.create({
+    data: { itemId, pickupPointId },
+  });
+
   await seedFreeDays(itemId, [
     "2030-07-01",
     "2030-07-02",
@@ -249,6 +290,14 @@ beforeAll(async () => {
     "2030-07-21",
     "2030-07-25",
     "2030-07-26",
+    "2030-08-01",
+    "2030-08-02",
+    "2030-08-05",
+    "2030-08-06",
+    "2030-08-10",
+    "2030-08-11",
+    "2030-08-15",
+    "2030-08-16",
   ]);
 }, 30_000);
 
@@ -281,10 +330,12 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       { type: "DEPOSIT_HELD", amountVnd: 10_000_000 },
     ]);
 
+    const pickupOtc = await getPickupOtcCode(approved.id);
     const afterPickup = await confirmBookingPickup(
       { id: renterId, role: "RENTER" },
       approved.id,
       {
+        otcCode: pickupOtc,
         capturedAt: "2030-07-10T09:20:00.000Z",
         note: "Đã kiểm tra tại điểm hẹn",
         entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
@@ -309,10 +360,12 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
     });
     expect(ntf007).not.toBeNull();
 
+    const returnOtc = await getReturnOtcCode(approved.id);
     const afterReturn = await confirmBookingReturn(
       { id: ownerId, role: "OWNER" },
       approved.id,
       {
+        otcCode: returnOtc,
         capturedAt: "2030-07-10T09:25:00.000Z",
         note: "Nhận lại máy đầy đủ phụ kiện",
         entries: await registerPhotos(ownerId, approved.id, "RETURN", buildValidEntries()),
@@ -388,11 +441,14 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
   it("AC-010-02 & AC-011-02: chặn khi biên bản thiếu mục/thiếu ảnh/NOT_OK thiếu ghi chú bằng ERR-USR-013", async () => {
     const approved = await createApprovedBooking("2030-07-05", "2030-07-06");
 
+    const pickupOtc = await getPickupOtcCode(approved.id);
+
     // Thiếu ảnh ở PICKUP -> ERR-USR-013, không lưu biên bản, giữ nguyên APPROVED
     const missingPhoto = await confirmBookingPickup(
       { id: renterId, role: "RENTER" },
       approved.id,
       {
+        otcCode: pickupOtc,
         capturedAt: "2030-07-10T09:20:00.000Z",
         entries: buildValidEntries({ firstPhotoUrl: null }),
       },
@@ -413,17 +469,20 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       { id: renterId, role: "RENTER" },
       approved.id,
       {
+        otcCode: pickupOtc,
         capturedAt: "2030-07-10T09:20:00.000Z",
         entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
       },
       { db, now: CAPTURE_TIME },
     );
 
+    const returnOtc = await getReturnOtcCode(approved.id);
     // RETURN có NOT_OK nhưng thiếu ghi chú -> ERR-USR-013, giữ nguyên PICKED_UP
     const invalidReturn = await confirmBookingReturn(
       { id: ownerId, role: "OWNER" },
       approved.id,
       {
+        otcCode: returnOtc,
         capturedAt: "2030-07-10T09:25:00.000Z",
         entries: buildValidEntries({ firstState: "NOT_OK", firstNote: "   " }),
       },
@@ -505,10 +564,12 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
     }
 
     // Renter đúng xác nhận PICKUP
+    const pickupOtc = await getPickupOtcCode(approved.id);
     await confirmBookingPickup(
       { id: renterId, role: "RENTER" },
       approved.id,
       {
+        otcCode: pickupOtc,
         capturedAt: "2030-07-10T09:20:00.000Z",
         entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
       },
@@ -555,10 +616,12 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
   it("AC-010-04 & AC-011-04: ghi nhận lỗi có sẵn (PICKUP NOT_OK) và hư hỏng mới (RETURN NOT_OK) để phân xử", async () => {
     const approved = await createApprovedBooking("2030-07-20", "2030-07-21");
 
+    const pickupOtc = await getPickupOtcCode(approved.id);
     await confirmBookingPickup(
       { id: renterId, role: "RENTER" },
       approved.id,
       {
+        otcCode: pickupOtc,
         capturedAt: "2030-07-10T09:20:00.000Z",
         entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries({
           firstState: "NOT_OK",
@@ -568,10 +631,12 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
       { db, now: CAPTURE_TIME },
     );
 
+    const returnOtc = await getReturnOtcCode(approved.id);
     await confirmBookingReturn(
       { id: ownerId, role: "OWNER" },
       approved.id,
       {
+        otcCode: returnOtc,
         capturedAt: "2030-07-10T09:25:00.000Z",
         entries: await registerPhotos(ownerId, approved.id, "RETURN", buildValidEntries({
           firstState: "NOT_OK",
@@ -609,8 +674,10 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
 
   it("tương tranh: hai yêu cầu PICKUP đồng thời chỉ có đúng một yêu cầu thành công", async () => {
     const approved = await createApprovedBooking("2030-07-25", "2030-07-26");
+    const pickupOtc = await getPickupOtcCode(approved.id);
 
     const payload = {
+      otcCode: pickupOtc,
       capturedAt: "2030-07-10T09:20:00.000Z",
       entries: await registerPhotos(renterId, approved.id, "PICKUP", buildValidEntries()),
     };
@@ -635,5 +702,330 @@ describe("E3-F1 (US-010) & E3-F2 (US-011): Giao nhận & biên bản tình trạ
         where: { bookingId: approved.id, phase: "PICKUP" },
       }),
     ).toBe(1);
+  });
+
+  it("E4-F4-T4 (#290): trả bản sao điểm nhận đồ lúc đặt thuê, phân tách hiển thị OTC theo phiên đăng nhập và chặn người ngoài", async () => {
+    const created = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      { itemId, startDate: "2030-08-01", endDate: "2030-08-02", pickupPointId },
+      { db, todayUtc: TODAY },
+    );
+    await approveBookingRequest({ id: ownerId, role: "OWNER" }, created.id, { db });
+
+    // Sửa tên PickupPoint gốc sau khi đặt thuê -> handover vẫn giữ nguyên bản sao lúc đặt thuê
+    await db.pickupPoint.update({
+      where: { id: pickupPointId },
+      data: { name: "Tên mới sau khi đặt" },
+    });
+
+    const ownerView = await getBookingHandoverDetail(
+      { id: ownerId, role: "OWNER" },
+      created.id,
+      { db },
+    );
+    expect(ownerView.booking.pickupPoint).toEqual({
+      id: pickupPointId,
+      name: "Cổng Parabol Bách Khoa",
+      address: "Số 1 Đại Cồ Việt",
+      area: "Hai Bà Trưng, Hà Nội",
+    });
+    expect(ownerView.handoverOtc.pickup.counterpartyCode).toMatch(/^[A-Z0-9]{6}$/);
+    expect(ownerView.handoverOtc.pickup.issuedAt).toMatch(/Z$/);
+    expect(ownerView.handoverOtc.return.counterpartyCode).toBeNull();
+
+    // Renter không thấy mã nhận đồ (phải lấy từ Owner), và Admin chỉ đọc không thấy mã nào
+    const renterView = await getBookingHandoverDetail(
+      { id: renterId, role: "RENTER" },
+      created.id,
+      { db },
+    );
+    expect(renterView.handoverOtc.pickup.counterpartyCode).toBeNull();
+    expect(renterView.handoverOtc.return.counterpartyCode).toBeNull();
+
+    const adminView = await getBookingHandoverDetail(
+      { id: adminUserId, role: "ADMIN" },
+      created.id,
+      { db },
+    );
+    expect(adminView.handoverOtc.pickup.counterpartyCode).toBeNull();
+    expect(adminView.handoverOtc.return.counterpartyCode).toBeNull();
+
+    // Người ngoài lượt thuê bị chặn 403 ERR-USR-008
+    for (const outsider of [
+      { id: otherRenterId, role: "RENTER" as const },
+      { id: otherOwnerId, role: "OWNER" as const },
+    ]) {
+      const err = await getBookingHandoverDetail(outsider, created.id, { db }).catch(
+        (e: unknown) => e,
+      );
+      expect((err as AppError).code).toBe("ERR-USR-008");
+      expect((err as AppError).status).toBe(403);
+    }
+  });
+
+  it("E4-F4-T4 (#290): từ chối mã OTC sai, mã thuộc lượt thuê khác, mã dùng nhầm giai đoạn nhận/trả và mã đã dùng", async () => {
+    const bookingA = await createApprovedBooking("2030-08-05", "2030-08-06");
+    const bookingB = await createApprovedBooking("2030-08-10", "2030-08-11");
+
+    const pickupOtcA = await getPickupOtcCode(bookingA.id);
+    const pickupOtcB = await getPickupOtcCode(bookingB.id);
+
+    // Lấy mã RETURN của bookingA từ AuditLog để thử dùng nhầm ở giai đoạn PICKUP
+    const issueLogA = await db.auditLog.findFirstOrThrow({
+      where: {
+        entity: "Booking",
+        entityId: String(bookingA.id),
+        action: "booking.handover_otc.issue",
+      },
+    });
+    const returnOtcA = (issueLogA.detail as { return: { code: string } }).return.code;
+
+    const basePickupEntries = await registerPhotos(
+      renterId,
+      bookingA.id,
+      "PICKUP",
+      buildValidEntries(),
+    );
+
+    // 1. Mã sai
+    const wrongOtcErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: "ZZZZZZ",
+        capturedAt: "2030-07-10T09:20:00.000Z",
+        entries: basePickupEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((wrongOtcErr as AppError).code).toBe("ERR-USR-005");
+    expect((wrongOtcErr as AppError).status).toBe(400);
+
+    // 2. Mã thuộc lượt thuê khác (bookingB dùng cho bookingA)
+    const otherBookingOtcErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: pickupOtcB,
+        capturedAt: "2030-07-10T09:20:00.000Z",
+        entries: basePickupEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((otherBookingOtcErr as AppError).code).toBe("ERR-USR-005");
+    expect((otherBookingOtcErr as AppError).status).toBe(400);
+
+    // 3. Mã RETURN dùng nhầm cho giai đoạn PICKUP
+    const swappedPhasePickupErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: returnOtcA,
+        capturedAt: "2030-07-10T09:20:00.000Z",
+        entries: basePickupEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((swappedPhasePickupErr as AppError).code).toBe("ERR-USR-005");
+    expect((swappedPhasePickupErr as AppError).message).toContain("không đúng giai đoạn");
+
+    // 4. Thiếu mục checklist hoặc thiếu thời gian ảnh -> ERR-USR-013, không tiêu thụ mã OTC
+    const incompleteChecklistErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: pickupOtcA,
+        capturedAt: "2030-07-10T09:20:00.000Z",
+        entries: basePickupEntries.slice(0, 1),
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((incompleteChecklistErr as AppError).code).toBe("ERR-USR-013");
+
+    const missingTimestampErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: pickupOtcA,
+        capturedAt: "",
+        entries: basePickupEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((missingTimestampErr as AppError).code).toBe("ERR-USR-013");
+
+    // 5. Xác nhận PICKUP hợp lệ thành công -> mã PICKUP bị tiêu thụ một lần
+    const pickedUp = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: pickupOtcA,
+        capturedAt: "2030-07-10T09:20:00.000Z",
+        entries: basePickupEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    );
+    expect(pickedUp.booking.status).toBe("PICKED_UP");
+    expect(pickedUp.pickupReport?.otcUsedAt).toBe(CAPTURE_TIME.toISOString());
+
+    // 6. Dùng lại mã PICKUP đã dùng (không phải retry idempotent) -> 409 ERR-USR-016
+    const reusedPickupOtcErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      bookingA.id,
+      {
+        otcCode: pickupOtcA,
+        capturedAt: "2030-07-10T09:21:00.000Z",
+        entries: await registerPhotos(renterId, bookingA.id, "PICKUP", buildValidEntries()),
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((reusedPickupOtcErr as AppError).code).toBe("ERR-USR-016");
+    expect((reusedPickupOtcErr as AppError).status).toBe(409);
+
+    // 7. Dùng mã PICKUP nhầm cho giai đoạn RETURN -> 400 ERR-USR-005
+    const returnEntries = await registerPhotos(
+      ownerId,
+      bookingA.id,
+      "RETURN",
+      buildValidEntries(),
+    );
+    const swappedPhaseReturnErr = await confirmBookingReturn(
+      { id: ownerId, role: "OWNER" },
+      bookingA.id,
+      {
+        otcCode: pickupOtcA,
+        capturedAt: "2030-07-10T09:25:00.000Z",
+        entries: returnEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((swappedPhaseReturnErr as AppError).code).toBe("ERR-USR-005");
+    expect((swappedPhaseReturnErr as AppError).message).toContain("không đúng giai đoạn");
+
+    // 8. Xác nhận RETURN hợp lệ bằng mã RETURN từ phiên Renter
+    const renterReturnOtc = await getReturnOtcCode(bookingA.id);
+    expect(renterReturnOtc).toBe(returnOtcA);
+    const returned = await confirmBookingReturn(
+      { id: ownerId, role: "OWNER" },
+      bookingA.id,
+      {
+        otcCode: renterReturnOtc,
+        capturedAt: "2030-07-10T09:25:00.000Z",
+        entries: returnEntries,
+      },
+      { db, now: CAPTURE_TIME },
+    );
+    expect(returned.booking.status).toBe("RETURNED");
+    expect(returned.returnReport?.otcUsedAt).toBe(CAPTURE_TIME.toISOString());
+
+    // 9. Dùng lại mã RETURN đã dùng -> 409 ERR-USR-017
+    const reusedReturnOtcErr = await confirmBookingReturn(
+      { id: ownerId, role: "OWNER" },
+      bookingA.id,
+      {
+        otcCode: renterReturnOtc,
+        capturedAt: "2030-07-10T09:26:00.000Z",
+        entries: await registerPhotos(ownerId, bookingA.id, "RETURN", buildValidEntries()),
+      },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((reusedReturnOtcErr as AppError).code).toBe("ERR-USR-017");
+    expect((reusedReturnOtcErr as AppError).status).toBe(409);
+  });
+
+  it("E4-F4-T4 (#290): idempotency khi gửi lại yêu cầu nhận/trả đồ giữ nguyên dữ liệu UTC và chỉ phát đúng 1 NTF-007 / 1 NTF-008", async () => {
+    const booking = await createApprovedBooking("2030-08-15", "2030-08-16");
+    const pickupOtc = await getPickupOtcCode(booking.id);
+    const pickupIdempotencyKey = `pickup-idem-${booking.id}`;
+    const pickupPayload = {
+      otcCode: pickupOtc,
+      idempotencyKey: pickupIdempotencyKey,
+      capturedAt: "2030-07-10T09:20:00.000Z",
+      note: "Nhận máy đầy đủ phụ kiện",
+      entries: await registerPhotos(renterId, booking.id, "PICKUP", buildValidEntries()),
+    };
+
+    const firstPickup = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      booking.id,
+      pickupPayload,
+      { db, now: CAPTURE_TIME },
+    );
+    const retryPickup = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      booking.id,
+      pickupPayload,
+      { db, now: new Date(CAPTURE_TIME.getTime() + 60_000) },
+    );
+
+    expect(retryPickup.booking.status).toBe("PICKED_UP");
+    expect(retryPickup.pickupReport?.id).toBe(firstPickup.pickupReport?.id);
+    expect(retryPickup.pickupReport?.confirmedAt).toBe(CAPTURE_TIME.toISOString());
+    expect(retryPickup.pickupReport?.otcUsedAt).toBe(CAPTURE_TIME.toISOString());
+    expect(
+      await db.notification.count({
+        where: { bookingId: booking.id, userId: ownerId, code: "NTF-007" },
+      }),
+    ).toBe(1);
+    expect(
+      await db.auditLog.count({
+        where: { entity: "Booking", entityId: String(booking.id), action: "booking.pickup" },
+      }),
+    ).toBe(1);
+
+    // Gửi lại cùng idempotencyKey nhưng sửa nội dung -> bị từ chối 409 ERR-USR-016
+    const mutatedPickupRetryErr = await confirmBookingPickup(
+      { id: renterId, role: "RENTER" },
+      booking.id,
+      { ...pickupPayload, note: "Sửa ghi chú sau khi đã chốt" },
+      { db, now: CAPTURE_TIME },
+    ).catch((e: unknown) => e);
+    expect((mutatedPickupRetryErr as AppError).code).toBe("ERR-USR-016");
+
+    // Giai đoạn RETURN: gửi lần 1 + retry idempotent
+    const returnOtc = await getReturnOtcCode(booking.id);
+    const returnIdempotencyKey = `return-idem-${booking.id}`;
+    const returnPayload = {
+      otcCode: returnOtc,
+      idempotencyKey: returnIdempotencyKey,
+      capturedAt: "2030-07-10T09:25:00.000Z",
+      note: "Trả máy nguyên vẹn",
+      entries: await registerPhotos(ownerId, booking.id, "RETURN", buildValidEntries()),
+    };
+
+    const firstReturn = await confirmBookingReturn(
+      { id: ownerId, role: "OWNER" },
+      booking.id,
+      returnPayload,
+      { db, now: CAPTURE_TIME },
+    );
+    const retryReturn = await confirmBookingReturn(
+      { id: ownerId, role: "OWNER" },
+      booking.id,
+      returnPayload,
+      { db, now: new Date(CAPTURE_TIME.getTime() + 60_000) },
+    );
+
+    expect(firstReturn.booking.returnedAt).toMatch(/Z$/);
+    expect(retryReturn.booking.returnedAt).toBe(firstReturn.booking.returnedAt);
+    expect(retryReturn.returnReport?.id).toBe(firstReturn.returnReport?.id);
+    expect(retryReturn.returnReport?.confirmedAt).toBe(CAPTURE_TIME.toISOString());
+    expect(
+      await db.notification.count({
+        where: { bookingId: booking.id, userId: renterId, code: "NTF-008" },
+      }),
+    ).toBe(1);
+    expect(
+      await db.auditLog.count({
+        where: { entity: "Booking", entityId: String(booking.id), action: "booking.return" },
+      }),
+    ).toBe(1);
+
+    // Không phát NTF-004 trong luồng bàn giao
+    expect(
+      await db.notification.count({
+        where: { bookingId: booking.id, code: "NTF-004" },
+      }),
+    ).toBe(0);
   });
 });

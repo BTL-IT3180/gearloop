@@ -60,13 +60,21 @@ test("opens a claim after return and settles the deposit exactly once", async ({
 
     await signIn(owner, "mai@gearloop.local");
     expect((await owner.request.post(`/api/bookings/${bookingId}/approve`)).status()).toBe(200);
+    const ownerHandover = (await (await owner.request.get(`/api/bookings/${bookingId}/handover`)).json()) as {
+      data: { handoverOtc: { pickup: { counterpartyCode: string } } };
+    };
     const pickupPhoto = await uploadEvidence(renter, bookingId, "PICKUP");
     expect((await renter.request.post(`/api/bookings/${bookingId}/pickup`, { data: {
+      otcCode: ownerHandover.data.handoverOtc.pickup.counterpartyCode,
       capturedAt: new Date().toISOString(), note: "Thiết bị nguyên vẹn khi nhận",
       entries: checklist.map(({ id }, index) => ({ checklistItemId: id, state: "OK", photoUrl: index === 0 ? pickupPhoto : null })),
     } })).status()).toBe(200);
+    const renterHandover = (await (await renter.request.get(`/api/bookings/${bookingId}/handover`)).json()) as {
+      data: { handoverOtc: { return: { counterpartyCode: string } } };
+    };
     const returnPhoto = await uploadEvidence(owner, bookingId, "RETURN");
     expect((await owner.request.post(`/api/bookings/${bookingId}/return`, { data: {
+      otcCode: renterHandover.data.handoverOtc.return.counterpartyCode,
       capturedAt: new Date().toISOString(), note: "Phát hiện vết xước khi trả",
       entries: checklist.map(({ id }, index) => ({
         checklistItemId: id, state: index === 0 ? "NOT_OK" : "OK",
