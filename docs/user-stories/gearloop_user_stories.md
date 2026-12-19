@@ -30,8 +30,11 @@ Các story dưới đây là **đề xuất** của Epic 4; không tính vào 13
 | Mã | Tên story | Mô tả ngắn | Vai trò | Tôi muốn | Để đạt được | Mức ưu tiên | Trạng thái | Sprint dự kiến |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | US-016 | Ví voucher và quyền chọn dùng phiếu | Xem phiếu giảm giá được cấp khi chủ đồ hủy; chọn dùng một phiếu hoặc giữ lại khi đặt thuê | Renter | xem các voucher mình có và tự chọn dùng hay giữ lại khi đặt thuê | dùng phiếu cho lượt thuê mình thấy có lợi nhất thay vì bị tự áp dụng | Đề xuất P1 (Could) | Chờ duyệt Contract #314 | Sprint 4 |
+| US-017 | Thống kê mức độ sử dụng đồ của chủ sở hữu | Xem tỷ lệ ngày đã đặt trên tổng ngày mở cho thuê theo từng món đồ trong tối đa 90 ngày gần nhất | Owner | xem mức độ sử dụng từng thiết bị của mình theo khoảng ngày | biết thiết bị nào đang hoạt động hiệu quả để điều chỉnh giá hoặc lịch bảo trì mà không xem dữ liệu người thuê | Đề xuất P2 (Could) | Chờ duyệt Contract #317 | Sprint 4 |
 
 **Mục tiêu US-016:** Renter chủ động với quyền lợi đền bù của mình (E-R5, ADR-010). Đặc tả: `gearloop_user_story_specs.md` mục US-016; hợp đồng chi tiết: `../planning/e4-f10-t1-voucher-wallet-contract.md`.
+
+**Mục tiêu US-017:** Owner theo dõi tỷ lệ sử dụng từng thiết bị từ `CalendarDay` (bỏ qua ngày bảo trì và ngày chưa mở), tối đa 90 ngày quá khứ và 50 món/trang, không lộ dữ liệu người thuê. Đặc tả: `gearloop_user_story_specs.md` mục US-017; hợp đồng chi tiết: `../planning/e4-f11-t1-usage-analytics-contract.md`.
 
 ## Báo cáo xây dựng lại (thêm / sửa / gộp)
 
