@@ -1916,6 +1916,8 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 
 Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) sang mã nguồn thực tế trong `src/` và kiểm thử trong `tests/` · `e2e/` (CI run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807)).
 
+> **Lưu ý đồng bộ `US-003`:** thao tác cập nhật/lưu trữ tin thiết bị dùng **`PATCH /api/items/[id]`** (`src/app/api/items/[id]/route.ts`); endpoint **`/api/items/mine/[id]`** (`src/app/api/items/mine/[id]/route.ts`) **chỉ hỗ trợ `GET`** để đọc chi tiết tin thuộc sở hữu Owner/Admin.
+
 | AC-ID | Story | Rule | Mã nguồn thực tế (`src/`) | Kiểm thử tương ứng (`tests/` · `e2e/`) | Trạng thái thực tế |
 |---|---|---|---|---|---|
 | AC-001-01 | US-001 | BR-001-01 | `src/features/auth/auth.ts`, `credentials.ts`, `src/lib/auth.ts`, `src/app/(auth)/login/page.tsx` | `src/features/auth/credentials.test.ts`, `src/lib/rbac.test.ts`, `e2e/auth.spec.ts`, `e2e/role-navigation.spec.ts` | Đạt (CI PASS) |
@@ -1932,10 +1934,10 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | AC-002-06 | US-002 | BR-002-03 | `src/lib/validation/item.ts` (`expandAvailabilityRanges`), `src/server/repositories/item.repository.ts` | `tests/items-create.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
 | AC-002-07 | US-002 | BR-002-03 | `src/lib/validation/item.ts` (kiểm tra chồng lấn khung ngày) | `tests/items-create.test.ts` | Đạt (CI PASS) |
 | AC-002-08 | US-002 | BR-002-04 | `src/app/api/items/route.ts`, `src/server/services/item.service.ts` (`requireRole(..., "OWNER")`) | `tests/items-create.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
-| AC-003-01 | US-003 | BR-003-01 | `src/app/api/items/mine/route.ts`, `src/server/services/item.service.ts` (`listOwnerItems`, `getMyItems`), `src/app/(app)/my-items/page.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
-| AC-003-02 | US-003 | BR-003-02, BR-003-03 | `src/app/api/items/mine/[id]/route.ts`, `src/server/services/item.service.ts` (`updateItem`), `item.repository.ts` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-01 | US-003 | BR-003-01 | `src/app/api/items/mine/route.ts` (`GET`), `src/app/api/items/mine/[id]/route.ts` (**chỉ hỗ trợ `GET`**), `src/server/services/item.service.ts` (`listOwnerItems`, `getMyItems`, `getItemById`), `src/app/(app)/my-items/page.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-02 | US-003 | BR-003-02, BR-003-03 | `PATCH /api/items/[id]` (`src/app/api/items/[id]/route.ts`), `src/server/services/item.service.ts` (`updateItem`), `item.repository.ts` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
 | AC-003-03 | US-003 | BR-003-02 | `src/server/services/item.service.ts`, `prisma/migrations/*_harden_booking_history` | `tests/item-management.test.ts`, `tests/bookings-integration.test.ts`, `tests/schema-integrity.test.ts` | Đạt (CI PASS) |
-| AC-003-04 | US-003 | BR-003-04 | `src/app/api/items/mine/[id]/route.ts`, `src/server/services/item.service.ts`, `OwnerItemVisibilityControls.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
+| AC-003-04 | US-003 | BR-003-04 | `PATCH /api/items/[id]` (`src/app/api/items/[id]/route.ts`), `src/server/services/item.service.ts`, `OwnerItemVisibilityControls.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
 | AC-003-05 | US-003 | BR-003-04 | `src/server/services/item.service.ts` (`countActiveBookings` → `ERR-USR-020`), `item.repository.ts` | `tests/item-management.test.ts` | Đạt (CI PASS) |
 | AC-003-06 | US-003 | BR-003-04, E-R9 | `src/server/services/item.service.ts`, `OwnerItemVisibilityControls.tsx` | `tests/item-management.test.ts`, `e2e/items.spec.ts` | Đạt (CI PASS) |
 | AC-003-07 | US-003 | BR-003-01 | `src/server/services/item.service.ts` (`requireOwnership`) | `tests/item-management.test.ts` | Đạt (CI PASS) |
