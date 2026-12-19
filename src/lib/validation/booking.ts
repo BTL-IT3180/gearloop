@@ -13,7 +13,7 @@ export const createBookingInputSchema = z.object({
   itemId: z.coerce.number().int().positive(),
   startDate: calendarDateSchema,
   endDate: calendarDateSchema,
-  voucherId: z.number().int().positive().nullable().default(null),
+  voucherId: z.number().int().positive().nullable().optional(),
 });
 
 export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;
@@ -126,7 +126,7 @@ export function parseCreateBookingInput(
     itemId,
     startDate: startParsed.data,
     endDate: endParsed.data,
-    voucherId,
+    ...(voucherId !== null ? { voucherId } : {}),
   };
 }
 

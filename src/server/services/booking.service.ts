@@ -118,7 +118,7 @@ export async function createBookingRequest(
     } | null = null;
     let voucherDiscountVnd = 0;
 
-    if (input.voucherId !== null) {
+    if (input.voucherId !== undefined && input.voucherId !== null) {
       const candidate = await bookingRepository.findVoucherByIdForRecipient(
         tx,
         {

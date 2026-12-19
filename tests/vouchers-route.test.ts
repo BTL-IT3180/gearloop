@@ -91,11 +91,11 @@ describe("parseCreateBookingInput voucherId validation (#315)", () => {
     endDate: "2030-05-16",
   };
 
-  it("mặc định voucherId = null khi không gửi hoặc gửi null", () => {
-    expect(parseCreateBookingInput(base, "2030-05-01").voucherId).toBeNull();
+  it("mặc định không gắn voucherId khi không gửi hoặc gửi null", () => {
+    expect(parseCreateBookingInput(base, "2030-05-01").voucherId).toBeUndefined();
     expect(
       parseCreateBookingInput({ ...base, voucherId: null }, "2030-05-01").voucherId,
-    ).toBeNull();
+    ).toBeUndefined();
   });
 
   it("chấp nhận voucherId số nguyên dương hoặc chuỗi chữ số hợp lệ", () => {

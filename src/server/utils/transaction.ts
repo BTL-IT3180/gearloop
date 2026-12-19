@@ -19,16 +19,28 @@ export function isConcurrencyConflict(error: unknown): boolean {
   }
   const candidate = error as {
     code?: unknown;
+    message?: unknown;
     meta?: { code?: unknown };
   };
-  return (
+  if (
     candidate.code === "P2034" ||
     candidate.code === "P2028" ||
     candidate.code === "40001" ||
     candidate.code === "40P01" ||
     candidate.meta?.code === "40001" ||
     candidate.meta?.code === "40P01"
-  );
+  ) {
+    return true;
+  }
+  if (typeof candidate.message === "string") {
+    return (
+      candidate.message.includes("40001") ||
+      candidate.message.includes("40P01") ||
+      candidate.message.includes("could not serialize access") ||
+      candidate.message.includes("deadlock detected")
+    );
+  }
+  return false;
 }
 
 function sleep(ms: number): Promise<void> {
