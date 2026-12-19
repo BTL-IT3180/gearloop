@@ -1,21 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Badge, Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
-import { formatVnd } from "@/features/items/format";
-import { OwnerItemEditPanel } from "@/features/items/OwnerItemEditPanel";
-import { OwnerItemVisibilityControls } from "@/features/items/OwnerItemVisibilityControls";
+import { Card, CardContent, EmptyState } from "@/components/ui";
+import { OwnerItemCard } from "@/features/items/OwnerItemCard";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { getTodayUtcDateString } from "@/lib/validation/item";
 import { listOwnerItems } from "@/server/services/item.service";
 
 export const dynamic = "force-dynamic";
-
-const statusLabel = {
-  ACTIVE: { label: "Đang mở", variant: "success" },
-  ARCHIVED: { label: "Đã lưu trữ", variant: "default" },
-  SUSPENDED: { label: "Tạm khóa", variant: "danger" },
-} as const;
 
 const primaryLinkClass =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]";
@@ -84,7 +76,6 @@ export default async function MyItemsPage() {
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {items.map((item) => {
-            const status = statusLabel[item.status];
             const basePrice = item.rateTiers[0]?.pricePerDayVnd ?? 0;
             const depositPercent = item.depositPolicy?.percent ?? 0;
             let freeCount = 0;
@@ -97,81 +88,29 @@ export default async function MyItemsPage() {
             }
 
             return (
-              <article key={item.id} className="min-w-0">
-                <Card>
-                  <CardHeader>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <CardTitle className="min-w-0 break-words leading-snug">{item.title}</CardTitle>
-                      <Badge role="status" variant={status.variant} className="shrink-0">
-                        {status.label}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-[var(--color-text-muted)]">{item.category.name}</p>
-                  </CardHeader>
-                  <CardContent className="space-y-4 text-sm text-[var(--color-text-main)]">
-                    {item.condition && (
-                      <p className="line-clamp-2 text-xs leading-relaxed text-[var(--color-text-main)]">
-                        <span className="font-semibold">Tình trạng:</span> {item.condition}
-                      </p>
-                    )}
-                    {item.description && (
-                      <p className="line-clamp-2 leading-relaxed text-[var(--color-text-muted)]">
-                        {item.description}
-                      </p>
-                    )}
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--color-border-subtle)] pt-4 text-xs">
-                      <div className="min-w-0">
-                        <dt className="text-[var(--color-text-muted)]">Giá thuê/ngày</dt>
-                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                          {formatVnd(basePrice)}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="text-[var(--color-text-muted)]">Mức cọc</dt>
-                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                          {depositPercent}%
-                          <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
-                            Giá trị thay thế: {formatVnd(item.replacementValueVnd)}
-                          </span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[var(--color-text-muted)]">Số ảnh</dt>
-                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                          {item.photos.length}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-[var(--color-text-muted)]">Lịch đã tạo</dt>
-                        <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-main)]">
-                          <span>{item._count.calendarDays} ngày</span>
-                          <span className="mt-0.5 block font-normal text-[var(--color-text-muted)]">
-                            {freeCount} rảnh · {blockedCount} bảo trì · {bookedCount} đã đặt
-                          </span>
-                        </dd>
-                      </div>
-                    </dl>
-                    {item.status !== "SUSPENDED" && (
-                      <div className="space-y-3">
-                        <OwnerItemEditPanel
-                          todayUtc={todayUtc}
-                          item={{
-                            id: item.id,
-                            title: item.title,
-                            description: item.description,
-                            condition: item.condition,
-                            replacementValueVnd: item.replacementValueVnd,
-                            depositPercent,
-                            photos: item.photos,
-                            rateTiers: item.rateTiers,
-                          }}
-                        />
-                        <OwnerItemVisibilityControls itemId={item.id} status={item.status} />
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </article>
+              <OwnerItemCard
+                key={item.id}
+                todayUtc={todayUtc}
+                item={{
+                  id: item.id,
+                  title: item.title,
+                  description: item.description,
+                  condition: item.condition,
+                  status: item.status,
+                  categoryName: item.category.name,
+                  replacementValueVnd: item.replacementValueVnd,
+                  depositPercent,
+                  basePrice,
+                  photos: item.photos,
+                  rateTiers: item.rateTiers,
+                  calendarSummary: {
+                    total: item._count.calendarDays,
+                    free: freeCount,
+                    blocked: blockedCount,
+                    booked: bookedCount,
+                  },
+                }}
+              />
             );
           })}
         </div>
