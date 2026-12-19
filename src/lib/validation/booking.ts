@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { AppError } from "../../server/errors";
+import {
+  ADMIN_REASON_MAX_LENGTH,
+  ADMIN_REASON_MIN_LENGTH,
+} from "./admin-user";
 import { calendarDateSchema } from "./date-range";
 import { getTodayUtcDateString } from "./item";
 
@@ -186,4 +190,79 @@ export function parseOptionalBookingReason(input: unknown): string | null {
   }
   const reason = parsed.data.reason?.trim();
   return reason && reason.length > 0 ? reason : null;
+}
+
+export const ADMIN_CANCEL_SAFETY_CATEGORIES = [
+  "DANGEROUS_ITEM",
+  "ACCOUNT_SUSPENSION",
+  "VERIFIED_FRAUD",
+  "LEGAL_REQUEST",
+] as const;
+
+export type AdminCancelSafetyCategory =
+  (typeof ADMIN_CANCEL_SAFETY_CATEGORIES)[number];
+
+export const ADMIN_CANCEL_FAULT_PARTIES = ["NONE", "OWNER", "RENTER"] as const;
+
+export type AdminCancelFaultParty =
+  (typeof ADMIN_CANCEL_FAULT_PARTIES)[number];
+
+export type AdminEmergencyCancelInput = {
+  reason: string;
+  safetyCategory: AdminCancelSafetyCategory;
+  faultParty: AdminCancelFaultParty;
+};
+
+const adminEmergencyReasonSchema = z
+  .string()
+  .trim()
+  .min(ADMIN_REASON_MIN_LENGTH)
+  .max(ADMIN_REASON_MAX_LENGTH);
+
+const adminCancelSafetyCategorySchema = z.enum(ADMIN_CANCEL_SAFETY_CATEGORIES);
+const adminCancelFaultPartySchema = z.enum(ADMIN_CANCEL_FAULT_PARTIES);
+
+/**
+ * Kiểm tra đầu vào Admin hủy khẩn cấp đơn thuê (Q-A1 / #295):
+ * - Lý do bắt buộc 10–500 ký tự sau trim, thiếu/sai -> ERR-USR-023 (400).
+ * - safetyCategory mặc định DANGEROUS_ITEM, faultParty mặc định NONE.
+ */
+export function parseAdminEmergencyCancelInput(
+  input: unknown,
+): AdminEmergencyCancelInput {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new AppError("ERR-USR-023");
+  }
+
+  const raw = input as Record<string, unknown>;
+  const reasonParsed = adminEmergencyReasonSchema.safeParse(raw.reason);
+  if (!reasonParsed.success) {
+    throw new AppError("ERR-USR-023");
+  }
+
+  let safetyCategory: AdminCancelSafetyCategory = "DANGEROUS_ITEM";
+  if (raw.safetyCategory !== undefined) {
+    const categoryParsed = adminCancelSafetyCategorySchema.safeParse(
+      raw.safetyCategory,
+    );
+    if (!categoryParsed.success) {
+      throw new AppError("ERR-USR-005", ["Nhóm lý do an toàn"], 400);
+    }
+    safetyCategory = categoryParsed.data;
+  }
+
+  let faultParty: AdminCancelFaultParty = "NONE";
+  if (raw.faultParty !== undefined) {
+    const faultParsed = adminCancelFaultPartySchema.safeParse(raw.faultParty);
+    if (!faultParsed.success) {
+      throw new AppError("ERR-USR-005", ["Bên chịu trách nhiệm"], 400);
+    }
+    faultParty = faultParsed.data;
+  }
+
+  return {
+    reason: reasonParsed.data,
+    safetyCategory,
+    faultParty,
+  };
 }

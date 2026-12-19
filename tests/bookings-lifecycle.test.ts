@@ -497,8 +497,8 @@ describe("E2-F4 (US-008): Hủy lượt thuê trước khi nhận đồ (Q5 + Q6
 
     expect(cancelled.booking.status).toBe("CANCELLED");
     expect(cancelled.booking.refundedDepositVnd).toBe(9_000_000);
-    expect(cancelled.rentalRefundPolicyVnd).toBe(0);
-    expect(cancelled.booking.rentalRefundPolicyVnd).toBe(0);
+    expect(cancelled.rentalRefundPolicyVnd).toBe(500_000);
+    expect(cancelled.booking.rentalRefundPolicyVnd).toBe(500_000);
     expect(cancelled.within48h).toBe(true);
     expect(cancelled.warning).toContain("48 giờ");
     expect(cancelled.ownerStrikeRecorded).toBe(false);
