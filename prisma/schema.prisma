@@ -99,6 +99,7 @@ model User {
   audits          AuditLog[]
   notifications   Notification[]
   rentalVouchers  RentalVoucher[]
+  savedSearchAlerts SavedSearchAlert[]
   conditionPhotoUploads ConditionPhotoUpload[] @relation("ConditionPhotoUploader")
   pickupPointsCreated   PickupPoint[]          @relation("PickupPointCreator")
 }
@@ -115,6 +116,7 @@ model Category {
 
   items          Item[]
   checklistItems ChecklistTemplateItem[]
+  savedSearchAlerts SavedSearchAlert[]
 }
 
 model ChecklistTemplateItem {
@@ -150,6 +152,7 @@ model Item {
   bookings      Booking[]
   notifications Notification[]
   pickupPoints  ItemPickupPoint[]
+  savedSearchAlertDeliveries SavedSearchAlertDelivery[]
 
   @@index([ownerId])
   @@index([categoryId, status])
@@ -431,12 +434,12 @@ model AuditLog {
   @@index([entity, entityId])
 }
 
-// Thông báo in-app MVP (Phụ lục B3: NTF-001..003, NTF-005..013; bỏ NTF-004).
+// Thông báo in-app MVP (Phụ lục B3: NTF-001..003, NTF-005..014; bỏ NTF-004).
 // Nội dung hiển thị dựng lúc đọc theo trạng thái booking/item hiện tại.
 model Notification {
   id        Int       @id @default(autoincrement())
   userId    Int
-  code      String // NTF-001..003, NTF-005..013 (SQL CHECK kiểm tra mã hợp lệ)
+  code      String // NTF-001..003, NTF-005..014 (SQL CHECK kiểm tra mã hợp lệ)
   bookingId Int?
   itemId    Int?
   readAt    DateTime? // NULL = chưa đọc; UTC khi đánh dấu đã đọc
@@ -445,8 +448,46 @@ model Notification {
   user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   item    Item?    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  savedSearchAlertDeliveries SavedSearchAlertDelivery[]
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
   @@index([bookingId])
+}
+
+// Cảnh báo tìm kiếm đã lưu riêng tư cho Renter (US-014, tuân thủ E-R6 opt-in).
+// Không lưu lịch sử tìm kiếm, vị trí hay giữ ngày trên CalendarDay.
+model SavedSearchAlert {
+  id                Int      @id @default(autoincrement())
+  renterId          Int
+  query             String?
+  categoryId        Int?
+  fromDate          DateTime @db.Date
+  toDate            DateTime @db.Date
+  consentAcceptedAt DateTime
+  createdAt         DateTime @default(now())
+
+  renter     User                       @relation(fields: [renterId], references: [id], onDelete: Restrict)
+  category   Category?                  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  deliveries SavedSearchAlertDelivery[]
+
+  @@index([renterId, createdAt])
+  @@index([categoryId, fromDate, toDate])
+}
+
+// Khóa chống trùng lặp gửi NTF-014: tối đa 1 thông báo cho mỗi cặp (alertId, itemId).
+// Xóa SavedSearchAlert sẽ cascade xóa tracking delivery, nhưng giữ nguyên Notification đã gửi.
+model SavedSearchAlertDelivery {
+  id             Int      @id @default(autoincrement())
+  alertId        Int
+  itemId         Int
+  notificationId Int?
+  deliveredAt    DateTime @default(now())
+
+  alert        SavedSearchAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  item         Item             @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  notification Notification?    @relation(fields: [notificationId], references: [id], onDelete: Restrict)
+
+  @@unique([alertId, itemId])
+  @@index([itemId])
 }

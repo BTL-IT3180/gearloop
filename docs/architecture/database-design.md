@@ -2,7 +2,7 @@
 
 **Diagrams:** [Index](./diagrams/README.md) · [Identity and catalog ERD](./diagrams/erd-identity-catalog.svg) · [Rental transaction ERD](./diagrams/erd-rental-transaction.svg) · [Handover and administration ERD](./diagrams/erd-handover-administration.svg).
 
-Tài liệu mô tả **22 bảng** (mốc `v1.0.0` có 19 bảng; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`, `PickupPoint` và `ItemPickupPoint` ở migration `20261219000000_add_pickup_points`), các cột nghiệp vụ chính, quan hệ giữa các bảng và
+Tài liệu mô tả **24 bảng** (mốc `v1.0.0` có 19 bảng; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`, `PickupPoint` và `ItemPickupPoint` ở migration `20261219000000_add_pickup_points`, `SavedSearchAlert` và `SavedSearchAlertDelivery` ở migration `20261219120000_add_saved_search_alerts`), các cột nghiệp vụ chính, quan hệ giữa các bảng và
 vòng đời dữ liệu. Danh sách field đầy đủ nằm trong schema Prisma.
 
 `prisma/schema.prisma` là nguồn đối chiếu cấu trúc model, field, enum và quan hệ.
@@ -28,14 +28,14 @@ rename riêng. DB đã áp dụng lịch sử cũ cần DB OWNER xử lý trư�
 
 ## 1. Bức tranh tổng thể
 
-GearLoop có **22 bảng** (mốc `v1.0.0`: 19 bảng), chia 4 nhóm:
+GearLoop có **24 bảng** (mốc `v1.0.0`: 19 bảng), chia 4 nhóm:
 
 | Nhóm | Bảng | Bản chất |
 | --- | --- | --- |
 | **Con người** | `User`, `RevokedAuthSession` | Tài khoản, vai trò và các phiên đã thu hồi |
 | **Danh mục** (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting`, `PickupPoint` | Cấu hình vận hành và danh mục điểm nhận đồ công khai do Admin quản lý |
 | **Tài sản** (nền kinh tế của app) | `Item`, `ItemPhoto`, `ItemPickupPoint`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, điểm nhận đồ gắn tin, giá theo ngày, % cọc, lịch ngày |
-| **Giao dịch** (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Lượt thuê, voucher một lần, biên bản & ảnh chứng cứ, vòng đời và sổ cọc |
+| **Giao dịch** (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification`, `SavedSearchAlert`, `SavedSearchAlertDelivery` | Lượt thuê, voucher một lần, biên bản & ảnh chứng cứ, vòng đời, sổ cọc và cảnh báo tìm kiếm riêng tư (US-014) |
 
 Hiểu nhanh bằng một câu:
 
@@ -493,11 +493,21 @@ stateDiagram-v2
   booking mới) và được trigger `check_booking_links()` khóa bất biến khi
   UPDATE (lỗi `23514`). Sửa điểm gốc sau đó không làm thay đổi snapshot của
   lượt thuê đã tạo.
-- `Notification`: bảng thông báo in-app MVP (chốt 30/11/2026) có CHECK
-  `Notification_code_valid_check` chỉ chấp nhận 12 mã B3 đang kích hoạt
-  (`NTF-001..003`, `NTF-005..013`), từ chối `NTF-004` và mã tùy ý; các khóa
-  ngoại `userId`, `bookingId`, `itemId` dùng `ON DELETE RESTRICT` để bảo toàn
-  lịch sử và có index `(userId, readAt)`, `(userId, createdAt)`, `(bookingId)`.
+- `Notification`: bảng thông báo in-app MVP có CHECK
+  `Notification_code_valid_check` chấp nhận 13 mã đang kích hoạt
+  (`NTF-001..003`, `NTF-005..014`; trong đó `NTF-014` bổ sung ở migration
+  `20261219120000_add_saved_search_alerts` cho US-014), từ chối `NTF-004` và
+  mã tùy ý; các khóa ngoại `userId`, `bookingId`, `itemId` dùng
+  `ON DELETE RESTRICT` để bảo toàn lịch sử và có index `(userId, readAt)`,
+  `(userId, createdAt)`, `(bookingId)`.
+- `SavedSearchAlert` và `SavedSearchAlertDelivery` (US-014, migration
+  `20261219120000_add_saved_search_alerts`): lưu bộ lọc riêng tư của `RENTER`
+  sau khi đồng ý rõ ràng (`consentAcceptedAt`), có CHECK
+  `SavedSearchAlert_date_range_check` (`"fromDate" <= "toDate"`). Bảng tracking
+  `SavedSearchAlertDelivery` có `UNIQUE("alertId", "itemId")` để chống gửi
+  trùng `NTF-014` khi thử lại hoặc chạy song song; FK `alertId` dùng
+  `ON DELETE CASCADE` để hủy đăng ký dọn bản ghi tracking trong khi vẫn giữ
+  nguyên `Notification` đã gửi (`notificationId` dùng `ON DELETE RESTRICT`).
 - ConditionReportEntry lưu labelSnapshot và requiredSnapshot, được trigger lấy
   từ template đúng category khi INSERT; caller không thể giả snapshot. Sửa mẫu
   sau đó không đổi nội dung lịch sử. Identity/snapshot của entry không được sửa.
