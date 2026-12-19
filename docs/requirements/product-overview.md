@@ -88,6 +88,13 @@ Theo `prod.md` cũ §3 (đã hợp nhất) và plan §7.1 A9:
 - Không giao hàng/vận chuyển — nhận trả trực tiếp.
 - Không nhiều chi nhánh/kho — mỗi item một chủ, một vị trí.
 - US-W1…US-W9 (watchlist) ngoài phạm vi kế hoạch (plan §1.1).
+  - **Ngoại lệ hẹp đề xuất (`US-014`, chưa phê duyệt):** cho phép `RENTER` chủ
+    động lưu tiêu chí tìm kiếm (từ khóa, danh mục, khung ngày) **chỉ sau khi
+    đồng ý rõ ràng (opt-in)** theo `E-R6` để nhận thông báo in-app (`NTF-014`)
+    khi có thiết bị phù hợp mới mở rảnh; không tự lưu lịch sử tìm kiếm/vị trí,
+    không ưu đãi hay giữ ngày, khi đặt thuê vẫn kiểm tra lại lịch rảnh; chờ
+    duyệt tại PR Contract `#308` (`E4-F8-T1`, parent `#264`,
+    [e4-f8-t1-saved-search-alert-contract.md](../planning/e4-f8-t1-saved-search-alert-contract.md)).
 - **Đánh giá hai chiều sau phiên (`US-015`) — Đề xuất P1 (chưa phê duyệt):**
   mở lại ở phạm vi đề xuất Sprint 4 (không phải bản sửa `US-001–013`), phụ
   thuộc `US-011` (trả đồ) và `US-012` (giải quyết tranh chấp), **chờ các bên

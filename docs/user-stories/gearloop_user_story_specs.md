@@ -1438,6 +1438,80 @@ Cung cấp khả năng cho Quản trị viên kiểm duyệt và can thiệp b�
 ---
 
 
+## US-014: Cảnh báo tìm kiếm đã lưu `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]`
+
+### 0. Khối thông tin định danh (Metadata)
+- **Mã User Story:** US-014
+- **Tên User Story:** Cảnh báo tìm kiếm đã lưu
+- **Vai trò chính:** Người thuê (Renter)
+- **Mức độ ưu tiên:** Đề xuất P1 (chưa phê duyệt) — ngoại lệ hẹp đối với quyết định loại watchlist
+- **Sprint dự kiến:** Sprint 4 (`E4-F8` `#264`: `#308` Contract → `#309` DB/API & dedup → `#310` giao diện & E2E)
+- **Trạng thái:** Đề xuất (chưa phê duyệt) — chỉ lập trình `#309`/`#310` khi toàn bộ issue P0 đã đóng và PR Contract `#308` được phê duyệt đầy đủ
+- **Quy tắc nghiệp vụ tham chiếu:** E-R1, E-R6, BR-014-01…BR-014-05; chi tiết hợp đồng: `docs/planning/e4-f8-t1-saved-search-alert-contract.md`
+
+### 1. Tiêu đề (Title)
+US-014: Renter chủ động lưu bộ lọc tìm kiếm (sau khi đồng ý opt-in theo E-R6), quản lý/hủy đăng ký cảnh báo riêng tư và nhận tối đa một thông báo in-app `NTF-014` khi có thiết bị phù hợp mới mở rảnh.
+
+### 2. Đang xây dựng khả năng gì?
+Cung cấp cơ chế lưu tiêu chí tìm kiếm có kiểm soát quyền riêng tư (`SavedSearchAlert`) dành riêng cho Renter: chỉ lưu ngày và bộ lọc do Renter chủ động chọn sau khi tích đồng ý rõ ràng (không tự lưu lịch sử tìm kiếm hay vị trí), phát thông báo in-app `NTF-014` có khử trùng lặp (`UNIQUE(alertId, itemId)`) khi xuất hiện thiết bị mới phù hợp, và cho phép hủy đăng ký tức thì (`Unsubscribe`). Không tạo ưu đãi hay giữ lịch; khi đặt thuê vẫn kiểm tra lại lịch trống (`E-R1`).
+
+### 3. User Story (Nguyên văn)
+> Là Renter, tôi muốn chủ động lưu bộ lọc và khung ngày tìm kiếm sau khi đồng ý rõ ràng, để nhận thông báo trong ứng dụng khi có thiết bị phù hợp mở rảnh và có thể hủy đăng ký bất cứ lúc nào mà không bị thu thập lịch sử tìm kiếm hay vị trí.
+
+### 4. Tiêu chí chấp nhận (Acceptance Criteria - AC) — `[Đề xuất (chưa phê duyệt)]`
+- **AC-014-01 (Happy Path — Lưu cảnh báo có đồng ý, kể cả khi 0 kết quả):**
+  - **Given:** Renter R đang hoạt động tìm kiếm trên `/items` với khung ngày hợp lệ (`fromDate >= hôm nay`, `fromDate <= toDate`), có thể đang trả về 0 kết quả;
+  - **When:** R tích xác nhận đồng ý lưu tiêu chí (`consentAccepted = true`) và bấm `Save alert` (`POST /api/saved-search-alerts`);
+  - **Then:** Trả `201`, lưu `SavedSearchAlert` với `consentAcceptedAt` khác null, không giữ ngày trên `CalendarDay` và không phát `NTF-014` giả khi chưa có thiết bị khớp (BR-014-01, BR-014-04, BR-014-05).
+- **AC-014-02 (Exception — Chưa đồng ý opt-in):**
+  - **Given:** Renter R chưa tích đồng ý (`consentAccepted = false` hoặc bỏ trống);
+  - **When:** Gửi `POST /api/saved-search-alerts`;
+  - **Then:** Trả `400 ERR-USR-005` ("Xác nhận đồng ý lưu tiêu chí tìm kiếm"), không tạo bản ghi nào trong DB (BR-014-01, E-R6).
+- **AC-014-03 (Khớp thiết bị mới & Khử trùng lặp `NTF-014`):**
+  - **Given:** R có cảnh báo A đang hoạt động cho `[fromDate, toDate]` và thiết bị I chuyển sang thỏa điều kiện (`ACTIVE`, khớp từ khóa/danh mục, đủ ngày `FREE`);
+  - **When:** Hệ thống chạy đối khớp cảnh báo (kể cả khi sự kiện lặp lại nhiều lần cho cùng thiết bị I);
+  - **Then:** Hệ thống ghi đúng **1** `SavedSearchAlertDelivery(alertId=A, itemId=I)` và phát đúng **1** thông báo `NTF-014` cho R (BR-014-03).
+- **AC-014-04 (Hủy đăng ký `Unsubscribe`):**
+  - **Given:** R có cảnh báo A thuộc sở hữu của mình;
+  - **When:** R bấm `Unsubscribe` (`DELETE /api/saved-search-alerts/:id`);
+  - **Then:** Trả `200`, xóa `SavedSearchAlert` A (và delivery tracking liên quan); từ thời điểm đó không phát thêm `NTF-014` cho A; các `NTF-014` đã nhận trước đó vẫn giữ nguyên (BR-014-05).
+- **AC-014-05 (RBAC & Riêng tư tuyệt đối):**
+  - **Given:** Người gọi chưa đăng nhập, tài khoản bị khóa, là `OWNER`/`ADMIN`, hoặc là `RENTER B` cố xem/xóa cảnh báo của `RENTER A`;
+  - **When:** Gọi `/api/saved-search-alerts` hoặc `DELETE /api/saved-search-alerts/:idOfA`;
+  - **Then:** Chưa đăng nhập nhận `401 ERR-SYS-003`; tài khoản bị khóa nhận `403 ERR-USR-011`; `OWNER`/`ADMIN` hoặc `RENTER B` cố xóa cảnh báo của `A` nhận `403 ERR-USR-008`; danh sách của `B` không bao giờ lộ cảnh báo của `A` (BR-014-02).
+- **AC-014-06 (Không giữ ngày — Kiểm tra lại lịch rảnh khi đặt thuê):**
+  - **Given:** R nhận `NTF-014` cho thiết bị I, nhưng trước khi R đặt thuê thì một Renter khác đã đặt chiếm ít nhất 1 ngày trong `[fromDate, toDate]`;
+  - **When:** R gửi `POST /api/bookings` cho thiết bị I với khung ngày đó;
+  - **Then:** Hệ thống từ chối bằng `409 ERR-USR-001` theo `E-R1` (BR-014-04).
+
+### 5. Quy tắc nghiệp vụ (Business Rules) — `[Đề xuất (chưa phê duyệt)]`
+- **BR-014-01 (Opt-in & E-R6):** Chỉ lưu `SavedSearchAlert` khi `consentAccepted = true`; chỉ lưu các tiêu chí người dùng chọn rõ ràng (`query`, `categoryId`, `fromDate`, `toDate`); không tự lưu lịch sử tìm kiếm hay vị trí.
+- **BR-014-02 (Riêng tư theo Renter):** Chỉ `RENTER` đang hoạt động (`isActive = true`) được tạo, liệt kê và xóa cảnh báo của chính mình.
+- **BR-014-03 (Khử trùng lặp 1 cảnh báo/thiết bị):** Tối đa một thông báo `NTF-014` cho mỗi cặp `(alertId, itemId)`, ép cứng ở DB bằng `UNIQUE(alertId, itemId)` trên `SavedSearchAlertDelivery`.
+- **BR-014-04 (Không giữ ngày, không ưu đãi):** Cảnh báo không giữ lịch `CalendarDay`, không tạo chiết khấu hay thứ tự ưu tiên; đặt thuê vẫn kiểm tra `E-R1`.
+- **BR-014-05 (Giới hạn & Hủy đăng ký tức thì):** `fromDate >= hôm nay`, `fromDate <= toDate`, tối đa `20` cảnh báo đang hoạt động mỗi Renter; `Unsubscribe` xóa ngay bản ghi `SavedSearchAlert` và ngừng phát `NTF-014` mới.
+
+### 6. Xác thực dữ liệu & Xử lý lỗi (Validation & Error Handling) — `[Đề xuất (chưa phê duyệt)]`
+- `consentAccepted !== true` → `400 ERR-USR-005` ("Xác nhận đồng ý lưu tiêu chí tìm kiếm").
+- `fromDate < hôm nay` → `400 ERR-USR-002`; `toDate < fromDate` → `400 ERR-USR-003`.
+- `query` vượt `100` ký tự, `categoryId` không tồn tại, hoặc vượt giới hạn `20` cảnh báo/Renter → `400 ERR-USR-005`.
+- Không tìm thấy cảnh báo → `404 ERR-USR-004`; truy cập/xóa cảnh báo của người khác hoặc sai vai → `403 ERR-USR-008`; chưa đăng nhập → `401 ERR-SYS-003`; tài khoản bị khóa → `403 ERR-USR-011`.
+
+### 7. Phân quyền & Điều kiện tiên quyết (Permissions & Preconditions) — `[Đề xuất (chưa phê duyệt)]`
+- **Phân quyền (RBAC):** Chỉ `RENTER` đang hoạt động (`User.isActive = true`, kiểm tra trong PostgreSQL). `OWNER` và `ADMIN` không có quyền xem hoặc quản lý cảnh báo của Renter.
+- **Điều kiện tiên quyết:** Đóng hết P0, kiểm thử `US-004` (tìm kiếm ngày rảnh) và `US-006` (thông báo in-app) đạt; DB Owner phê duyệt migration thêm `SavedSearchAlert`, `SavedSearchAlertDelivery` và cập nhật `Notification_code_valid_check` bổ sung `'NTF-014'`.
+
+### 8. Phụ thuộc & Tài liệu tham chiếu (Dependencies & References)
+- **Phụ thuộc story:** `US-001` (RBAC), `US-004` (tìm kiếm theo bộ lọc & ngày rảnh), `US-005` (kiểm tra lại lịch trống `E-R1` khi đặt thuê), `US-006` (hạ tầng thông báo in-app `Notification`).
+- **Tài liệu tham chiếu:** `docs/planning/e4-f8-t1-saved-search-alert-contract.md`, `docs/requirements/product-overview.md` §6, `docs/planning/gearloop_project_plan.md` §1.1, issues `#264`, `#308`, `#309`, `#310`.
+
+### 9. Ngoài phạm vi (Out of Scope)
+- Gửi email, SMS, hoặc push notification ngoài ứng dụng.
+- Tự động lưu lịch sử tìm kiếm, theo dõi vị trí hoặc gợi ý thiết bị bằng AI/ML.
+- Danh sách yêu thích/watchlist tổng quát (`US-W1…US-W9`), giữ ngày ưu tiên hoặc ưu đãi giá.
+
+---
+
 ## US-015: Đánh giá hai chiều sau quyết toán `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]`
 
 ### 0. Khối thông tin định danh (Metadata)
@@ -1786,6 +1860,7 @@ Cung cấp endpoint tải tệp CSV theo luồng (`GET /api/admin/audit-logs/exp
 | NTF-011 | Admin phân xử xong | Renter + Owner | US-012 |
 | NTF-012 | Admin khóa User | User bị khóa | US-013 |
 | NTF-013 | Admin ẩn Item | Owner | US-013 |
+| NTF-014 | Thiết bị mới khớp cảnh báo tìm kiếm đã lưu (tối đa 1 lần/cặp `(alertId, itemId)`) | Renter | US-014 *(đề xuất P1 — chờ duyệt #308)* |
 
 Thông báo đều in-app; NTF-001 chỉ được tiêu hóa ở US-006 (không phát lại ở US-006). Nếu trạng thái booking đổi trước khi Owner mở thông báo, nội dung phải phản ánh trạng thái hiện tại. NTF-004 chỉ phát nếu nhóm phê duyệt hết hạn 24h.
 
@@ -1902,6 +1977,11 @@ AC liệt kê dưới rule là AC có tham chiếu rule đó. `E-R` giữ nguyê
 | US-013 | BR-013-04 `[CẦN XÁC NHẬN]` | AC-013-06, AC-013-07 |
 | US-013 | BR-013-05 | AC-013-01, AC-013-03, AC-013-06, AC-013-07 *(thông báo quản trị `NTF-012`/`NTF-013` — khôi phục ngày 19/12/2026, E4-F6-T4 #299)* |
 | US-013 | BR-013-06 | AC-013-01, AC-013-02, AC-013-03, AC-013-04, AC-013-08 |
+| US-014 `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]` | BR-014-01, E-R6 | AC-014-01, AC-014-02 |
+| US-014 `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]` | BR-014-02 | AC-014-05 |
+| US-014 `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]` | BR-014-03 | AC-014-03 |
+| US-014 `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]` | BR-014-04, E-R1 | AC-014-01, AC-014-06 |
+| US-014 `[ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT]` | BR-014-05 | AC-014-01, AC-014-04 |
 | US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-01 | AC-015-01, AC-015-04 |
 | US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-02 | AC-015-01, AC-015-02, AC-015-03 |
 | US-015 `[ĐỀ XUẤT — CHƯA PHÊ DUYỆT]` | BR-015-03 | AC-015-01, AC-015-02, AC-015-05 |
@@ -2060,6 +2140,7 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | Q16 — US-017 | Chốt công thức thống kê mức độ sử dụng đồ (`BOOKED / (BOOKED + FREE)`, bỏ qua `BLOCKED`/chưa mở, tối đa 90 ngày quá khứ và 50 món/trang, không migration)? Chờ duyệt ở #317. | Chưa chốt công thức hoặc giới hạn truy vấn có thể báo sai tỷ lệ sử dụng hoặc làm lộ dữ liệu người thuê. |
 | Q17 — US-015 | Có phê duyệt mở lại đánh giá hai chiều (`US-015`, đề xuất P1) với `UNIQUE (bookingId, authorId)`, thêm `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, chỉ chấm khi `CLOSED`/`RESOLVED` đã quyết toán, và chỉ hiển thị điểm trung bình + số lượt ẩn danh cho người có quyền xem hồ sơ? Đồng thời chốt có nhúng điểm tổng hợp Owner trên trang chi tiết tin công khai `/items/[id]` cho khách chưa đăng nhập hay không? Chờ duyệt ở #311. | Chưa chốt mà sửa schema/API sẽ làm sai hợp đồng `Review`, có nguy cơ làm mất bản ghi cũ khi migration hoặc rò rỉ danh tính người đánh giá/chi tiết lượt thuê. |
 | Q18 — US-018 | Chốt danh sách trắng 7 cột (`id,created_at,action,entity_type,entity_id,actor_id,reason`), loại bỏ `detail` thô/PII, chuẩn RFC 4180 + chống formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`), giới hạn cửa sổ 90 ngày và streaming keyset theo lô 500 dòng cho xuất CSV `AuditLog`? Chờ duyệt ở #320. | Chưa chốt danh sách cột và cơ chế làm sạch ô có thể làm rò rỉ PII hoặc mở lỗ hổng CSV formula injection khi Admin mở tệp trên Excel/Sheets. |
+| Q19 — US-014 | Có phê duyệt ngoại lệ hẹp đối với quyết định loại watchlist (tuân thủ E-R6 opt-in, chỉ lưu tiêu chí khi Renter đồng ý, không giữ ngày/ưu đãi), thêm bảng `SavedSearchAlert` + `SavedSearchAlertDelivery` (`UNIQUE(alertId, itemId)`) và mã `NTF-014` vào `Notification_code_valid_check`? Chờ duyệt ở #308. | Chưa chốt mà triển khai sẽ vi phạm phạm vi loại watchlist hoặc E-R6 về quyền riêng tư, và thay đổi schema `Notification` chưa có phê duyệt DB Owner. |
 
 ## Mâu thuẫn / giới hạn đã phát hiện khi hợp nhất
 
