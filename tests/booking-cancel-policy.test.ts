@@ -346,7 +346,7 @@ describe("#295 · Admin hủy khẩn cấp (Q-A1)", () => {
 
     const created = await createBookingRequest(
       { id: voucherRenterId, role: "RENTER" },
-      { itemId, startDate: "2030-09-10", endDate: "2030-09-11" },
+      { itemId, startDate: "2030-09-10", endDate: "2030-09-11", voucherId: appliedVoucher.id },
       { db, todayUtc: TODAY },
     );
     await approveBookingRequest(owner(), created.id, { db });

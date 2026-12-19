@@ -579,8 +579,8 @@ describe("US-005 booking service PostgreSQL integration", () => {
     ]);
 
     const results = await Promise.allSettled([
-      createBookingRequest({ id: renter1Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-20", endDate: "2030-06-21" }, { db, todayUtc: TODAY }),
-      createBookingRequest({ id: renter2Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-21", endDate: "2030-06-22" }, { db, todayUtc: TODAY }),
+      createBookingRequest({ id: renter1Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-20", endDate: "2030-06-21", voucherId: voucher1.id }, { db, todayUtc: TODAY }),
+      createBookingRequest({ id: renter2Id, role: "RENTER" }, { itemId: activeItemId, startDate: "2030-06-21", endDate: "2030-06-22", voucherId: voucher2.id }, { db, todayUtc: TODAY }),
     ]);
     const fulfilled = results.filter((r) => r.status === "fulfilled");
     const rejected = results.filter((r) => r.status === "rejected");

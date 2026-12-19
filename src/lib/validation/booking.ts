@@ -13,6 +13,7 @@ export const createBookingInputSchema = z.object({
   itemId: z.coerce.number().int().positive(),
   startDate: calendarDateSchema,
   endDate: calendarDateSchema,
+  voucherId: z.number().int().positive().nullable().optional(),
   pickupPointId: z.coerce.number().int().positive().optional(),
 });
 
@@ -100,6 +101,28 @@ export function parseCreateBookingInput(
     throw new AppError("ERR-USR-003");
   }
 
+  let voucherId: number | null = null;
+  if (raw.voucherId !== undefined && raw.voucherId !== null) {
+    if (
+      typeof raw.voucherId === "number" &&
+      Number.isSafeInteger(raw.voucherId) &&
+      raw.voucherId >= 1
+    ) {
+      voucherId = raw.voucherId;
+    } else if (
+      typeof raw.voucherId === "string" &&
+      /^\d+$/.test(raw.voucherId.trim())
+    ) {
+      const parsedVoucherId = Number(raw.voucherId.trim());
+      if (!Number.isSafeInteger(parsedVoucherId) || parsedVoucherId < 1) {
+        throw new AppError("ERR-USR-005", ["Phiếu giảm giá"], 400);
+      }
+      voucherId = parsedVoucherId;
+    } else {
+      throw new AppError("ERR-USR-005", ["Phiếu giảm giá"], 400);
+    }
+  }
+
   let pickupPointId: number | undefined;
   if (
     raw.pickupPointId !== undefined &&
@@ -117,6 +140,7 @@ export function parseCreateBookingInput(
     itemId,
     startDate: startParsed.data,
     endDate: endParsed.data,
+    ...(voucherId !== null ? { voucherId } : {}),
     ...(pickupPointId !== undefined ? { pickupPointId } : {}),
   };
 }

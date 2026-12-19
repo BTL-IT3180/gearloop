@@ -29,6 +29,7 @@ export async function recordBookingCreatedEffects(
     depositPercent: number;
     totalVndBeforeVoucher: number;
     voucherDiscountVnd: number;
+    appliedVoucherId: number | null;
     totalVnd: number;
     depositVnd: number;
   },
@@ -47,6 +48,7 @@ export async function recordBookingCreatedEffects(
       depositPercent: params.depositPercent,
       totalVndBeforeVoucher: params.totalVndBeforeVoucher,
       voucherDiscountVnd: params.voucherDiscountVnd,
+      appliedVoucherId: params.appliedVoucherId,
       totalVnd: params.totalVnd,
       depositVnd: params.depositVnd,
       status: "DEPOSIT_HELD",
