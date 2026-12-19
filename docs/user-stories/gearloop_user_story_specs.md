@@ -1669,6 +1669,61 @@ Là Owner, tôi muốn xem mức độ sử dụng từng thiết bị của mì
 
 ---
 
+## US-018: Xuất nhật ký kiểm tra ra tệp CSV an toàn *(Đề xuất P2 — Chờ duyệt Contract #320)*
+
+### 0. Metadata block
+- **Story ID:** US-018
+- **Tên:** Xuất nhật ký kiểm tra ra tệp CSV an toàn
+- **Vai trò:** Admin
+- **Mức ưu tiên (MoSCoW):** Could *(Đề xuất P2)*
+- **Sprint dự kiến:** Sprint 4 (`E4-F12` `#268`: `#320`, `#321`, `#322`)
+- **Trạng thái:** Đề xuất — Chờ duyệt Contract `#320`
+- **Rule tham chiếu:** BR-018-01..04, BR-013-03, E-R7, E-R9; chi tiết hợp đồng: `docs/planning/e4-f12-t1-audit-csv-export-contract.md`
+
+### 1. Title
+Admin xuất danh sách nhật ký kiểm tra (`AuditLog`) đang lọc ra tệp CSV theo luồng an toàn
+
+### 2. Đang xây dựng khả năng gì?
+Cung cấp endpoint tải tệp CSV theo luồng (`GET /api/admin/audit-logs/export`) và nút "Xuất CSV" ngay trên màn hình nhật ký quản trị, tái sử dụng bộ lọc hiện có (`action`, `entityType`, `entityId`, `actorId`, `from`, `to`), chỉ xuất 7 cột danh sách trắng không chứa PII nhạy cảm hay JSON `detail` thô, và trung hòa công thức bảng tính (formula injection) trước khi trả tệp.
+
+### 3. User Story
+> Là Admin, tôi muốn xuất danh sách nhật ký kiểm tra theo bộ lọc đang chọn ra tệp CSV an toàn, để lưu trữ đối chiếu kiểm toán ngoại tuyến mà không làm lộ dữ liệu nhạy cảm hay gây lỗi khi mở trên bảng tính.
+
+### 4. Acceptance Criteria (AC)
+- **AC-018-01 (Happy Path — Xuất đúng bộ lọc & cấu trúc 7 cột):** *Gắn rule:* BR-018-01, BR-018-02. Admin đang hoạt động gọi `GET /api/admin/audit-logs/export` với bộ lọc hợp lệ nhận `200`, `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="audit-logs-YYYYMMDD-HHmmss.csv"`, `Cache-Control: no-store`; dòng tiêu đề gồm đúng 7 cột `id,created_at,action,entity_type,entity_id,actor_id,reason` và chỉ chứa các bản ghi khớp bộ lọc.
+- **AC-018-02 (Danh sách trắng & Không rò rỉ PII):** *Gắn rule:* BR-018-02. Tệp CSV tuyệt đối không chứa cột `detail` thô, không chứa `email`, `passwordHash`, `phone`, `token` hay dữ liệu nhạy cảm của người dùng; `reason` chỉ lấy từ trường lý do công khai và bị loại bỏ xuống dòng không hợp lệ nếu có.
+- **AC-018-03 (Chống CSV / Formula Injection & RFC 4180):** *Gắn rule:* BR-018-03. Ô chứa ký tự bắt đầu bằng `=`, `+`, `-`, `@`, `\t`, `\r` (kể cả sau khoảng trắng đầu chuỗi) được chèn tiền tố `'` trước khi bọc dấu ngoặc kép theo chuẩn RFC 4180; giá trị chứa dấu phẩy, ngoặc kép hoặc xuống dòng được escape đúng (`""`).
+- **AC-018-04 (Stream theo lô, không dồn toàn bộ vào RAM):** *Gắn rule:* BR-018-04. Endpoint đọc `AuditLog` theo keyset pagination `(createdAt DESC, id DESC)` cố định tại mốc `cutoff`, mỗi lô tối đa `500` dòng, ghi trực tiếp vào `ReadableStream`, và dừng đọc ngay khi client hủy kết nối (`request.signal.aborted`).
+- **AC-018-05 (Xác thực tham số trước khi mở luồng):** *Gắn rule:* BR-018-04. Tham số bộ lọc sai định dạng, `from > to` (`400 ERR-USR-003`), hoặc khoảng lọc vượt quá `90` ngày (`400 ERR-USR-005`) phải trả JSON lỗi chuẩn **trước khi** gửi header CSV.
+- **AC-018-06 (Phân quyền ADMIN chặt chẽ):** *Gắn rule:* BR-018-01. Người dùng chưa đăng nhập nhận `401 ERR-SYS-003`; tài khoản bị khóa nhận `403 ERR-USR-011`; `OWNER` hoặc `RENTER` nhận `403 ERR-USR-008` — không rò rỉ bất kỳ dòng nhật ký nào.
+
+### 5. Quy tắc nghiệp vụ (Business Rules)
+- **BR-018-01 (Phân quyền ADMIN):** Chỉ tài khoản `ADMIN` có `isActive = true` (đối chiếu PostgreSQL) được gọi xuất CSV `AuditLog`.
+- **BR-018-02 (Danh sách trắng 7 cột, không PII):** Chỉ xuất 7 cột `id`, `created_at`, `action`, `entity_type`, `entity_id`, `actor_id`, `reason`; loại bỏ cột `detail` thô và mọi trường PII (`email`, `passwordHash`, `phone`, `token`).
+- **BR-018-03 (Chuẩn RFC 4180 & Formula Injection Guard):** Bắt buộc trung hòa các giá trị bắt đầu bằng `=`, `+`, `-`, `@`, `\t`, `\r` (kể cả có khoảng trắng đầu dòng) bằng tiền tố `'` và escape chuẩn RFC 4180.
+- **BR-018-04 (Streaming keyset & giới hạn cửa sổ):** Đọc theo từng lô `≤ 500` bản ghi bằng keyset `(createdAt, id)` với mốc `cutoff` cố định, tôn trọng `AbortSignal`, và giới hạn cửa sổ lọc tối đa `90` ngày (kiểm tra trước khi mở luồng).
+
+### 6. Xác thực dữ liệu & Xử lý lỗi (Validation & Error Handling)
+- Kiểm tra toàn bộ tham số truy vấn (`action`, `entityType`, `entityId`, `actorId`, `from`, `to`) trước khi tạo stream.
+- `from > to` → `400 ERR-USR-003`.
+- Định dạng ngày sai, khoảng ngày vượt `90` ngày, `actorId`/`entityId` không hợp lệ → `400 ERR-USR-005`.
+- Chưa đăng nhập → `401 ERR-SYS-003`; tài khoản bị khóa → `403 ERR-USR-011`; vai trò không phải `ADMIN` → `403 ERR-USR-008`.
+
+### 7. Phân quyền & Điều kiện tiên quyết (Permissions & Preconditions)
+- **Phân quyền (RBAC):** Chỉ `ADMIN` còn hoạt động (`User.isActive = true`).
+- **Điều kiện tiên quyết:** Đã có bảng `AuditLog` append-only từ `US-012`/`US-013`; không cần migration DB mới.
+
+### 8. Phụ thuộc & Tài liệu tham chiếu (Dependencies & References)
+- **Phụ thuộc story:** `US-001` (RBAC), `US-012` & `US-013` (ghi nhận `AuditLog`).
+- **Tài liệu tham chiếu:** `docs/planning/e4-f12-t1-audit-csv-export-contract.md`, issue `#268`/`#320`/`#321`/`#322`.
+
+### 9. Ngoài phạm vi (Out of Scope)
+- Xuất định dạng Excel (`.xlsx`), PDF, hoặc lên lịch gửi email báo cáo định kỳ.
+- Cho phép `OWNER` hoặc `RENTER` xuất nhật ký.
+- Xuất cột `detail` JSON thô hay xuất toàn bộ lịch sử vượt quá cửa sổ `90` ngày trong một lần tải.
+
+---
+
 
 # Phụ lục A — Policy Benchmark Register
 
@@ -1980,6 +2035,7 @@ Bổ sung đối chiếu trực tiếp từ 13 User Story (`US-001`..`US-013`) s
 | Q15 — US-016 | Đổi từ tự áp dụng phiếu cũ nhất (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng; giữ không hết hạn? Chờ duyệt ở #314. | Chưa chốt mà đổi code sẽ làm Renter mất giảm giá họ đang được tự động nhận, hoặc tiêu thụ phiếu ngoài ý muốn. |
 | Q16 — US-017 | Chốt công thức thống kê mức độ sử dụng đồ (`BOOKED / (BOOKED + FREE)`, bỏ qua `BLOCKED`/chưa mở, tối đa 90 ngày quá khứ và 50 món/trang, không migration)? Chờ duyệt ở #317. | Chưa chốt công thức hoặc giới hạn truy vấn có thể báo sai tỷ lệ sử dụng hoặc làm lộ dữ liệu người thuê. |
 | Q17 — US-015 | Có phê duyệt mở lại đánh giá hai chiều (`US-015`, đề xuất P1) với `UNIQUE (bookingId, authorId)`, thêm `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, chỉ chấm khi `CLOSED`/`RESOLVED` đã quyết toán, và chỉ hiển thị điểm trung bình + số lượt ẩn danh cho người có quyền xem hồ sơ? Đồng thời chốt có nhúng điểm tổng hợp Owner trên trang chi tiết tin công khai `/items/[id]` cho khách chưa đăng nhập hay không? Chờ duyệt ở #311. | Chưa chốt mà sửa schema/API sẽ làm sai hợp đồng `Review`, có nguy cơ làm mất bản ghi cũ khi migration hoặc rò rỉ danh tính người đánh giá/chi tiết lượt thuê. |
+| Q18 — US-018 | Chốt danh sách trắng 7 cột (`id,created_at,action,entity_type,entity_id,actor_id,reason`), loại bỏ `detail` thô/PII, chuẩn RFC 4180 + chống formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`), giới hạn cửa sổ 90 ngày và streaming keyset theo lô 500 dòng cho xuất CSV `AuditLog`? Chờ duyệt ở #320. | Chưa chốt danh sách cột và cơ chế làm sạch ô có thể làm rò rỉ PII hoặc mở lỗ hổng CSV formula injection khi Admin mở tệp trên Excel/Sheets. |
 
 ## Mâu thuẫn / giới hạn đã phát hiện khi hợp nhất
 

@@ -139,6 +139,7 @@ E-R9). Quy tắc chi tiết: [./business-rules.md](./business-rules.md).
 | Xem điểm trung bình & số lượt tổng hợp trên hồ sơ (đề xuất US-015, chưa phê duyệt) | Có (chỉ người có quyền xem hồ sơ người nhận; không lộ người chấm/lượt thuê) | Có (chỉ người có quyền xem hồ sơ người nhận; không lộ người chấm/lượt thuê) | Có | ẩn danh tính người chấm và chi tiết lượt thuê |
 | Xem thống kê sử dụng đồ từ `CalendarDay` (đề xuất US-017) | Có (chỉ đồ của mình, không lộ dữ liệu Renter) | — | — | — |
 | Đọc toàn bộ audit log | — | — | Có | ghi vết tự động |
+| Xuất audit log đã lọc ra CSV (đề xuất US-018) | — | — | Có (chỉ cột whitelist, chống formula injection) | đọc từng đợt theo mốc chốt |
 
 Nguyên tắc ADR-007: Owner chỉ đụng item/booking của **mình**; Renter chỉ
 booking của **mình**; Admin toàn quyền đọc + quyền xét xử, **không đụng tay
