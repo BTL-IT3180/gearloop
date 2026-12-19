@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@prisma/client";
 import type { ItemSearchQuery } from "../../lib/validation/item-search";
 import { AppError } from "../errors";
 import {
@@ -103,8 +104,11 @@ export async function searchPublicItems(query: ItemSearchQuery): Promise<PublicI
   return { items: items.map(toCard), total, page: query.page, pageSize: query.pageSize };
 }
 
-export async function getPublicItemDetail(id: number): Promise<PublicItemDetail> {
-  const row = await findPublicItemById(id);
+export async function getPublicItemDetail(
+  id: number,
+  db?: PrismaClient,
+): Promise<PublicItemDetail> {
+  const row = await findPublicItemById(id, db);
   // Một lỗi duy nhất cho thiếu tin, tin đã ẩn/đình chỉ và chủ bị khóa: không tiết lộ lý do.
   if (!row || row.owner.isActive === false) throw new AppError("ERR-USR-004");
 

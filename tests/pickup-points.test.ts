@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppError } from "../src/server/errors";
+import { createBookingRequest } from "../src/server/services/booking.service";
+import { getBookingHandoverDetail } from "../src/server/services/condition-report.service";
+import { getPublicItemDetail } from "../src/server/services/public-item-service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
 const schema = `e4_f4_t3_${randomUUID().replaceAll("-", "")}`;
@@ -19,11 +22,6 @@ let itemNoPointId: number;
 let activePointAId: number;
 let inactivePointAId: number;
 let activePointBId: number;
-
-let getPublicItemDetail: typeof import("../src/server/services/public-item-service").getPublicItemDetail;
-let createBookingRequest: typeof import("../src/server/services/booking.service").createBookingRequest;
-let getBookingHandoverDetail: typeof import("../src/server/services/condition-report.service").getBookingHandoverDetail;
-let previousDatabaseUrl: string | undefined;
 
 function utcDate(dateStr: string): Date {
   return new Date(`${dateStr}T00:00:00.000Z`);
@@ -44,15 +42,6 @@ beforeAll(async () => {
   if (migration.status !== 0) {
     throw new Error(`migrate deploy failed: ${migration.stderr || migration.stdout}`);
   }
-
-  previousDatabaseUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = scopedUrl;
-  const globalWithPrisma = globalThis as unknown as { prisma?: PrismaClient };
-  delete globalWithPrisma.prisma;
-  vi.resetModules();
-  ({ getPublicItemDetail } = await import("../src/server/services/public-item-service"));
-  ({ createBookingRequest } = await import("../src/server/services/booking.service"));
-  ({ getBookingHandoverDetail } = await import("../src/server/services/condition-report.service"));
 
   db = new PrismaClient({ datasources: { db: { url: scopedUrl } } });
 
@@ -146,10 +135,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db?.$disconnect();
-  const globalWithPrisma = globalThis as unknown as { prisma?: PrismaClient };
-  delete globalWithPrisma.prisma;
-  if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-  else process.env.DATABASE_URL = previousDatabaseUrl;
   if (admin) {
     await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await admin.$disconnect();
@@ -158,7 +143,7 @@ afterAll(async () => {
 
 describe("E4-F4-T3 (#289): Chọn và lưu điểm nhận đồ công khai (PickupPoint)", () => {
   it("chi tiết tin chỉ trả điểm ACTIVE gắn với chính tin đó và chỉ gồm trường công khai", async () => {
-    const detail = await getPublicItemDetail(itemAId);
+    const detail = await getPublicItemDetail(itemAId, db);
     expect(detail.pickupPoints).toEqual([
       {
         id: activePointAId,

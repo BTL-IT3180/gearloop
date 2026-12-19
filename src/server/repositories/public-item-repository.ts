@@ -1,5 +1,5 @@
 import { prisma } from "../db/client";
-import { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import type { ItemSort } from "../../lib/validation/item-search";
 
 // Chặn trên payload của cửa sổ FREE: cửa sổ này chỉ phục vụ phần availability của trang chi tiết.
@@ -168,9 +168,12 @@ const itemDetailSelect = {
 
 export type PublicItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
 
-export async function findPublicItemById(id: number): Promise<PublicItemDetailRow | null> {
+export async function findPublicItemById(
+  id: number,
+  db: PrismaClient = prisma,
+): Promise<PublicItemDetailRow | null> {
   // Không lọc owner.isActive ở đây: service chịu trách nhiệm kiểm tra chủ bị khóa và chọn mã lỗi.
-  return prisma.item.findFirst({
+  return db.item.findFirst({
     where: { id, status: "ACTIVE" },
     select: itemDetailSelect,
   });
