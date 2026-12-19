@@ -871,63 +871,60 @@ describe("PickupPoint and booking snapshot invariants (#289)", () => {
     });
   });
 
-  it("rejects partial or whitespace-only pickup point snapshots on Booking", async () => {
-    await rollbackTest(async (tx) => {
-      const point = await createPickupPointFixture(tx);
+  it.each(["id-only", "text-only", "blank-name"] as const)(
+    "rejects partial or whitespace-only pickup point snapshot on Booking: %s",
+    async (mode) => {
+      await rollbackTest(async (tx) => {
+        const point = await createPickupPointFixture(tx);
+        const data =
+          mode === "id-only"
+            ? { pickupPointId: point.id }
+            : mode === "text-only"
+              ? {
+                  pickupPointName: point.name,
+                  pickupPointAddress: point.publicAddress,
+                  pickupPointArea: "Hai Bà Trưng, Hà Nội",
+                }
+              : {
+                  pickupPointId: point.id,
+                  pickupPointName: "   ",
+                  pickupPointAddress: point.publicAddress,
+                  pickupPointArea: "Hai Bà Trưng, Hà Nội",
+                };
 
-      await expect(
-        createBooking(tx, { pickupPointId: point.id }),
-      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+        await expect(createBooking(tx, data)).rejects.toThrow(/PostgresError \{ code: "23514"/);
+      });
+    },
+  );
 
-      await expect(
-        createBooking(tx, {
+  it.each(["rename", "clear-all"] as const)(
+    "locks pickup point snapshot columns as immutable on Booking UPDATE: %s",
+    async (mode) => {
+      await rollbackTest(async (tx) => {
+        const point = await createPickupPointFixture(tx);
+        const booking = await createBooking(tx, {
+          pickupPointId: point.id,
           pickupPointName: point.name,
           pickupPointAddress: point.publicAddress,
-          pickupPointArea: "Hai Bà Trưng, Hà Nội",
-        }),
-      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+          pickupPointArea: `${point.district}, ${point.city}`,
+        });
 
-      await expect(
-        createBooking(tx, {
-          pickupPointId: point.id,
-          pickupPointName: "   ",
-          pickupPointAddress: point.publicAddress,
-          pickupPointArea: "Hai Bà Trưng, Hà Nội",
-        }),
-      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
-    });
-  });
+        const updateData =
+          mode === "rename"
+            ? { pickupPointName: "Điểm giả mạo" }
+            : {
+                pickupPointId: null,
+                pickupPointName: null,
+                pickupPointAddress: null,
+                pickupPointArea: null,
+              };
 
-  it("locks pickup point snapshot columns as immutable on Booking UPDATE", async () => {
-    await rollbackTest(async (tx) => {
-      const point = await createPickupPointFixture(tx);
-      const booking = await createBooking(tx, {
-        pickupPointId: point.id,
-        pickupPointName: point.name,
-        pickupPointAddress: point.publicAddress,
-        pickupPointArea: `${point.district}, ${point.city}`,
+        await expect(
+          tx.booking.update({ where: { id: booking.id }, data: updateData }),
+        ).rejects.toThrow(/PostgresError \{ code: "23514"/);
       });
-
-      await expect(
-        tx.booking.update({
-          where: { id: booking.id },
-          data: { pickupPointName: "Điểm giả mạo" },
-        }),
-      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
-
-      await expect(
-        tx.booking.update({
-          where: { id: booking.id },
-          data: {
-            pickupPointId: null,
-            pickupPointName: null,
-            pickupPointAddress: null,
-            pickupPointArea: null,
-          },
-        }),
-      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
-    });
-  });
+    },
+  );
 
   it("restricts deleting a PickupPoint referenced by ItemPickupPoint or Booking", async () => {
     await rollbackTest(async (tx) => {
