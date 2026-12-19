@@ -306,6 +306,7 @@ sprint, chưa tồn tại.
 | `POST` | `/api/admin/items/:id/suspend` | Admin | ✅ | Tạm ẩn tin đăng vi phạm (`ACTIVE → SUSPENDED`), kiểm tra Q9/Q10 (`ERR-USR-020`/`ERR-USR-023`), ghi `AuditLog`, phát `NTF-013` |
 | `POST` | `/api/admin/items/:id/restore` | Admin | ✅ | Bỏ ẩn tin đăng (`SUSPENDED → ACTIVE`), kiểm tra Q10 (`ERR-USR-023`), ghi `AuditLog` (không phát thông báo) |
 | `GET` | `/api/admin/audit-logs` | Admin | ✅ | Nhật ký kiểm toán chỉ đọc (`AuditLog` append-only), hỗ trợ lọc `scope`, `entity`, `limit` (E3-F4-T3) |
+| `GET` | `/api/admin/audit-logs/export` | Admin | 🚧 | Xuất nhật ký kiểm toán ra tệp CSV theo luồng (`text/csv` streaming), 7 cột `id,created_at,action,entity_type,entity_id,actor_id,reason`, phân trang khóa `(createdAt, id)`, lọc tối đa 90 ngày, chống công thức và rò rỉ PII (US-018 / #321, chờ duyệt Contract #320) |
 | `POST` | `/api/admin/bookings/:id/cancel` | Admin | ✅ | Hủy khẩn cấp booking trước `PICKED_UP` vì lý do an toàn sàn (`ERR-USR-023`, hoàn cọc `RELEASE`, ghi `AuditLog`) |
 | `GET/POST` | `/api/items` | Owner | ✅ | Danh sách thiết bị của tôi & tạo tin mới (US-002) |
 | `GET` | `/api/notifications` | đã đăng nhập | ✅ | Danh sách thông báo in-app & số chưa đọc (US-006 / B3) |
