@@ -820,3 +820,121 @@ describe("claim settlement locking", () => {
     })).toEqual([ownerId, renterId].sort((a, b) => a - b).map((userId) => ({ userId })));
   });
 });
+
+describe("PickupPoint and booking snapshot invariants (#289)", () => {
+  async function createPickupPointFixture(tx: Prisma.TransactionClient) {
+    const creator = await tx.user.create({
+      data: {
+        email: `admin-${randomUUID()}@pickup.test`,
+        passwordHash: "unused-test-hash",
+        fullName: "Pickup Admin",
+        role: "ADMIN",
+      },
+    });
+    const point = await tx.pickupPoint.create({
+      data: {
+        name: "Cổng Parabol — ĐH Bách khoa",
+        publicAddress: "Số 1 Đại Cồ Việt",
+        district: "Hai Bà Trưng",
+        city: "Hà Nội",
+        note: "Gặp tại sảnh bảo vệ",
+        status: "ACTIVE",
+        createdById: creator.id,
+      },
+    });
+    await tx.itemPickupPoint.create({
+      data: { itemId, pickupPointId: point.id },
+    });
+    return point;
+  }
+
+  it("stores a public pickup point snapshot on Booking and keeps it unchanged when PickupPoint is edited", async () => {
+    await rollbackTest(async (tx) => {
+      const point = await createPickupPointFixture(tx);
+      const booking = await createBooking(tx, {
+        pickupPointId: point.id,
+        pickupPointName: point.name,
+        pickupPointAddress: point.publicAddress,
+        pickupPointArea: `${point.district}, ${point.city}`,
+      });
+
+      await tx.pickupPoint.update({
+        where: { id: point.id },
+        data: { name: "Tên mới sau khi đặt", status: "INACTIVE" },
+      });
+
+      const reloaded = await tx.booking.findUniqueOrThrow({ where: { id: booking.id } });
+      expect(reloaded.pickupPointId).toBe(point.id);
+      expect(reloaded.pickupPointName).toBe("Cổng Parabol — ĐH Bách khoa");
+      expect(reloaded.pickupPointAddress).toBe("Số 1 Đại Cồ Việt");
+      expect(reloaded.pickupPointArea).toBe("Hai Bà Trưng, Hà Nội");
+    });
+  });
+
+  it("rejects partial or whitespace-only pickup point snapshots on Booking", async () => {
+    await rollbackTest(async (tx) => {
+      const point = await createPickupPointFixture(tx);
+
+      await expect(
+        createBooking(tx, { pickupPointId: point.id }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+
+      await expect(
+        createBooking(tx, {
+          pickupPointName: point.name,
+          pickupPointAddress: point.publicAddress,
+          pickupPointArea: "Hai Bà Trưng, Hà Nội",
+        }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+
+      await expect(
+        createBooking(tx, {
+          pickupPointId: point.id,
+          pickupPointName: "   ",
+          pickupPointAddress: point.publicAddress,
+          pickupPointArea: "Hai Bà Trưng, Hà Nội",
+        }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+
+  it("locks pickup point snapshot columns as immutable on Booking UPDATE", async () => {
+    await rollbackTest(async (tx) => {
+      const point = await createPickupPointFixture(tx);
+      const booking = await createBooking(tx, {
+        pickupPointId: point.id,
+        pickupPointName: point.name,
+        pickupPointAddress: point.publicAddress,
+        pickupPointArea: `${point.district}, ${point.city}`,
+      });
+
+      await expect(
+        tx.booking.update({
+          where: { id: booking.id },
+          data: { pickupPointName: "Điểm giả mạo" },
+        }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+
+      await expect(
+        tx.booking.update({
+          where: { id: booking.id },
+          data: {
+            pickupPointId: null,
+            pickupPointName: null,
+            pickupPointAddress: null,
+            pickupPointArea: null,
+          },
+        }),
+      ).rejects.toThrow(/PostgresError \{ code: "23514"/);
+    });
+  });
+
+  it("restricts deleting a PickupPoint referenced by ItemPickupPoint or Booking", async () => {
+    await rollbackTest(async (tx) => {
+      const point = await createPickupPointFixture(tx);
+      await expect(
+        tx.$executeRaw`DELETE FROM "PickupPoint" WHERE id = ${point.id}`,
+      ).rejects.toMatchObject({ code: "P2010", meta: { code: "23503" } });
+    });
+  });
+});

@@ -2,7 +2,7 @@
 
 **Diagrams:** [Index](./diagrams/README.md) · [Identity and catalog ERD](./diagrams/erd-identity-catalog.svg) · [Rental transaction ERD](./diagrams/erd-rental-transaction.svg) · [Handover and administration ERD](./diagrams/erd-handover-administration.svg).
 
-Tài liệu mô tả **20 bảng** (mốc `v1.0.0` có 19 bảng; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`), các cột nghiệp vụ chính, quan hệ giữa các bảng và
+Tài liệu mô tả **22 bảng** (mốc `v1.0.0` có 19 bảng; bổ sung `ConditionPhotoUpload` ở migration `20261217000000_add_condition_photo_uploads`, `PickupPoint` và `ItemPickupPoint` ở migration `20261219000000_add_pickup_points`), các cột nghiệp vụ chính, quan hệ giữa các bảng và
 vòng đời dữ liệu. Danh sách field đầy đủ nằm trong schema Prisma.
 
 `prisma/schema.prisma` là nguồn đối chiếu cấu trúc model, field, enum và quan hệ.
@@ -28,13 +28,13 @@ rename riêng. DB đã áp dụng lịch sử cũ cần DB OWNER xử lý trư�
 
 ## 1. Bức tranh tổng thể
 
-GearLoop có **20 bảng** (mốc `v1.0.0`: 19 bảng), chia 4 nhóm:
+GearLoop có **22 bảng** (mốc `v1.0.0`: 19 bảng), chia 4 nhóm:
 
 | Nhóm | Bảng | Bản chất |
 | --- | --- | --- |
 | **Con người** | `User`, `RevokedAuthSession` | Tài khoản, vai trò và các phiên đã thu hồi |
-| **Danh mục** (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting` | Cấu hình vận hành, Admin khai một lần |
-| **Tài sản** (nền kinh tế của app) | `Item`, `ItemPhoto`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, giá theo ngày, % cọc, lịch ngày |
+| **Danh mục** (ít đổi) | `Category`, `ChecklistTemplateItem`, `PolicySetting`, `PickupPoint` | Cấu hình vận hành và danh mục điểm nhận đồ công khai do Admin quản lý |
+| **Tài sản** (nền kinh tế của app) | `Item`, `ItemPhoto`, `ItemPickupPoint`, `RateTier`, `DepositPolicy`, `CalendarDay` | Thiết bị, điểm nhận đồ gắn tin, giá theo ngày, % cọc, lịch ngày |
 | **Giao dịch** (đổi liên tục) | `Booking`, `RentalVoucher`, `ConditionReport`, `ConditionPhotoUpload`, `ConditionReportEntry`, `DamageClaim`, `DepositLedger`, `Review`, `AuditLog`, `Notification` | Lượt thuê, voucher một lần, biên bản & ảnh chứng cứ, vòng đời và sổ cọc |
 
 Hiểu nhanh bằng một câu:
@@ -457,6 +457,17 @@ stateDiagram-v2
 
 ### 6.1. Quy tắc DB đã bảo vệ
 
+- `PickupPoint` và `ItemPickupPoint` (#289, migration
+  `20261219000000_add_pickup_points`): chỉ lưu trường công khai (`name`,
+  `publicAddress`, `district`, `city`, `note`), có CHECK độ dài và không chứa
+  chuỗi toàn khoảng trắng; FK `PickupPoint.createdById`,
+  `ItemPickupPoint.pickupPointId` và `Booking.pickupPointId` dùng
+  `ON DELETE RESTRICT`. Trên `Booking`, 4 cột snapshot (`pickupPointId`,
+  `pickupPointName`, `pickupPointAddress`, `pickupPointArea`) có CHECK đồng
+  nhất NULL (cả 4 cùng NULL cho booking cũ hoặc cùng có giá trị không rỗng cho
+  booking mới) và được trigger `check_booking_links()` khóa bất biến khi
+  UPDATE (lỗi `23514`). Sửa điểm gốc sau đó không làm thay đổi snapshot của
+  lượt thuê đã tạo.
 - `Notification`: bảng thông báo in-app MVP (chốt 30/11/2026) có CHECK
   `Notification_code_valid_check` chỉ chấp nhận 12 mã B3 đang kích hoạt
   (`NTF-001..003`, `NTF-005..013`), từ chối `NTF-004` và mã tùy ý; các khóa
