@@ -3,7 +3,10 @@ import { Card, CardContent } from "@/components/ui";
 import { CreateItemForm } from "@/features/items/CreateItemForm";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
-import { listItemCategories } from "@/server/services/item.service";
+import {
+  listActivePickupPoints,
+  listItemCategories,
+} from "@/server/services/item.service";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +33,10 @@ export default async function NewItemPage() {
     );
   }
 
-  const categories = await listItemCategories();
+  const [categories, pickupPoints] = await Promise.all([
+    listItemCategories(),
+    listActivePickupPoints(),
+  ]);
 
   return (
     <div className="page-width py-6 md:py-10">
@@ -42,7 +48,7 @@ export default async function NewItemPage() {
           Tạo một tin công khai với giá thuê, tiền cọc và lịch rảnh rõ ràng.
         </p>
       </header>
-      <CreateItemForm categories={categories} />
+      <CreateItemForm categories={categories} pickupPoints={pickupPoints} />
     </div>
   );
 }

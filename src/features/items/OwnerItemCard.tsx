@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Badge, Card, CardContent, CardHeader, CardTitle, type BadgeVariant } from "@/components/ui";
 import { formatVnd } from "@/features/items/format";
+import type { PickupPointOption } from "@/features/items/CreateItemForm";
 import { type EditableOwnerItem, OwnerItemEditPanel } from "@/features/items/OwnerItemEditPanel";
 import { OwnerItemVisibilityControls } from "@/features/items/OwnerItemVisibilityControls";
 
@@ -32,9 +33,11 @@ const statusLabel: Record<
 export function OwnerItemCard({
   item,
   todayUtc,
+  pickupPoints = [],
 }: {
   readonly item: OwnerItemCardData;
   readonly todayUtc: string;
+  readonly pickupPoints?: readonly PickupPointOption[];
 }) {
   const [currentStatus, setCurrentStatus] = useState<OwnerItemStatus>(item.status);
 
@@ -104,6 +107,7 @@ export function OwnerItemCard({
             <div className="space-y-3">
               <OwnerItemEditPanel
                 todayUtc={todayUtc}
+                pickupPoints={pickupPoints}
                 item={{
                   id: item.id,
                   title: item.title,
@@ -113,6 +117,7 @@ export function OwnerItemCard({
                   depositPercent: item.depositPercent,
                   photos: item.photos,
                   rateTiers: item.rateTiers,
+                  pickupPointIds: item.pickupPointIds,
                 }}
               />
               <OwnerItemVisibilityControls

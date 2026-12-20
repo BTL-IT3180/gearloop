@@ -66,6 +66,30 @@ export const photoUrlSchema = z
   .max(MAX_ITEM_PHOTO_URL_LENGTH, "URL ảnh quá dài")
   .refine(isValidItemPhotoUrl, "URL ảnh thiết bị không hợp lệ");
 
+export function normalizePickupPointIds(rawIds: unknown): number[] {
+  if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+  }
+  const seen = new Set<number>();
+  const normalized: number[] = [];
+  for (const item of rawIds) {
+    const id =
+      typeof item === "number"
+        ? item
+        : typeof item === "string" && /^\d+$/.test(item.trim())
+          ? Number(item.trim())
+          : NaN;
+    if (!Number.isSafeInteger(id) || id < 1) {
+      throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      normalized.push(id);
+    }
+  }
+  return normalized;
+}
+
 export const createItemInputSchema = z.object({
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().min(1).max(4000),
@@ -76,6 +100,7 @@ export const createItemInputSchema = z.object({
   depositPercent: z.coerce.number().int(),
   photoUrls: z.array(photoUrlSchema).min(MIN_ITEM_PHOTOS).max(MAX_ITEM_PHOTOS),
   availabilityRanges: z.array(dateRangeSchema).min(1),
+  pickupPointIds: z.array(z.coerce.number().int().positive()).min(1).optional(),
 });
 
 export type CreateItemInput = z.infer<typeof createItemInputSchema>;
@@ -229,12 +254,20 @@ export function parseCreateItemInput(
   validateNumericFields(raw);
   validateAvailabilityRanges(raw.availabilityRanges as unknown[], todayUtc);
 
+  const pickupPointIds =
+    "pickupPointIds" in raw && raw.pickupPointIds !== undefined
+      ? normalizePickupPointIds(raw.pickupPointIds)
+      : undefined;
+
   const parsed = createItemInputSchema.safeParse(raw);
   if (!parsed.success) {
     throw new AppError("ERR-USR-005", ["Thông tin tin đăng"], 400);
   }
 
-  return parsed.data;
+  return {
+    ...parsed.data,
+    ...(pickupPointIds !== undefined ? { pickupPointIds } : {}),
+  };
 }
 
 /**
@@ -322,6 +355,7 @@ export const updateItemSchema = z.object({
     .optional(),
   availabilityRanges: z.array(dateRangeSchema).optional(),
   blockedRanges: z.array(dateRangeSchema).optional(),
+  pickupPointIds: z.array(z.coerce.number().int().positive()).min(1).optional(),
 });
 
 /**
@@ -454,12 +488,20 @@ export function parseUpdateItemInput(
     }
   }
 
+  const pickupPointIds =
+    "pickupPointIds" in raw && raw.pickupPointIds !== undefined
+      ? normalizePickupPointIds(raw.pickupPointIds)
+      : undefined;
+
   const parsed = updateItemSchema.safeParse(raw);
   if (!parsed.success) {
     throw new AppError("ERR-USR-005", ["Dữ liệu cập nhật"], 400);
   }
 
-  return parsed.data;
+  return {
+    ...parsed.data,
+    ...(pickupPointIds !== undefined ? { pickupPointIds } : {}),
+  };
 }
 
 export const itemIdParamSchema = z.object({

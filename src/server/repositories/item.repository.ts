@@ -17,6 +17,7 @@ export type CreateItemRecordInput = {
   depositPercent: number;
   photoUrls: readonly string[];
   calendarDates: readonly Date[];
+  pickupPointIds?: readonly number[];
 };
 
 export type ItemWithDetails = Prisma.ItemGetPayload<{
@@ -46,6 +47,7 @@ export interface UpdateItemRepoInput {
   }>;
   availabilityDates?: readonly Date[];
   blockedDates?: readonly Date[];
+  pickupPointIds?: readonly number[];
 }
 
 const itemSummaryInclude = {
@@ -59,6 +61,10 @@ const itemSummaryInclude = {
     orderBy: { minDays: "asc" as const },
   },
   depositPolicy: { select: { id: true, percent: true } },
+  pickupPoints: {
+    select: { pickupPointId: true },
+    orderBy: { pickupPointId: "asc" as const },
+  },
   calendarDays: {
     select: { date: true, kind: true },
     orderBy: { date: "asc" as const },
@@ -75,6 +81,31 @@ export class ItemRepository {
     return db.category.findMany({
       select: { id: true, name: true, description: true },
       orderBy: { id: "asc" },
+    });
+  }
+
+  async listActivePickupPoints(db: DbClient = prisma) {
+    return db.pickupPoint.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true,
+        name: true,
+        publicAddress: true,
+        district: true,
+        city: true,
+      },
+      orderBy: { id: "asc" },
+    });
+  }
+
+  async findActivePickupPointsByIds(
+    ids: readonly number[],
+    db: DbClient = prisma,
+  ) {
+    if (ids.length === 0) return [];
+    return db.pickupPoint.findMany({
+      where: { id: { in: [...ids] }, status: "ACTIVE" },
+      select: { id: true },
     });
   }
 
@@ -138,6 +169,17 @@ export class ItemRepository {
             })),
           },
         },
+        ...(data.pickupPointIds && data.pickupPointIds.length > 0
+          ? {
+              pickupPoints: {
+                createMany: {
+                  data: data.pickupPointIds.map((pickupPointId) => ({
+                    pickupPointId,
+                  })),
+                },
+              },
+            }
+          : {}),
       },
       include: itemSummaryInclude,
     });
@@ -269,6 +311,21 @@ export class ItemRepository {
         create: { itemId: id, percent: data.depositPercent },
         update: { percent: data.depositPercent },
       });
+    }
+
+    // Nếu có cập nhật điểm nhận đồ công khai
+    if (data.pickupPointIds !== undefined) {
+      await client.itemPickupPoint.deleteMany({
+        where: { itemId: id },
+      });
+      if (data.pickupPointIds.length > 0) {
+        await client.itemPickupPoint.createMany({
+          data: data.pickupPointIds.map((pickupPointId) => ({
+            itemId: id,
+            pickupPointId,
+          })),
+        });
+      }
     }
 
     // Nếu có cập nhật lịch cho thuê (FREE) hoặc lịch bảo trì (BLOCKED):
