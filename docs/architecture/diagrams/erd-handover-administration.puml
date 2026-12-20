@@ -1,5 +1,5 @@
 @startuml
-
+!pragma layout smetana
 skinparam monochrome true
 skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
@@ -17,12 +17,15 @@ skinparam note {
 }
 skinparam ArrowColor #555555
 hide circle
-left to right direction
+top to bottom direction
 
-title Handover and Administration - Entity-Relationship View
+title Handover and Administration - Entity-Relationship View (v1 & v2)
 
 note as ScopeNote
 Shaded tables show reference keys only.
+v2 adds ConditionPhotoUpload (#281/#282) and DB append-only
+triggers on ConditionReport, ConditionReportEntry, and
+attached ConditionPhotoUpload (#283).
 end note
 
 entity "User" as User #F2F2F2 {
@@ -43,6 +46,21 @@ entity "ConditionReport" as ConditionReport {
   * phase : ReportPhase [UK(bookingId,phase)]
   * reporterId : Int [FK]
   o note : String?
+  * createdAt : DateTime
+}
+
+entity "ConditionPhotoUpload" as ConditionPhotoUpload {
+  * id : Int [PK]
+  * filename : String [UK]
+  * uploaderId : Int [FK]
+  * bookingId : Int [FK]
+  * phase : ReportPhase
+  * mimeType : String
+  * sizeBytes : Int
+  * capturedAt : DateTime
+  o attachedReportId : Int? [FK]
+  o attachedAt : DateTime?
+  * expiresAt : DateTime
   * createdAt : DateTime
 }
 
@@ -80,31 +98,46 @@ entity "AuditLog" as AuditLog {
   * createdAt : DateTime
 }
 
-Booking ||--o{ ConditionReport
-User ||--o{ ConditionReport
-ConditionReport ||--o{ ConditionReportEntry
-ChecklistTemplateItem ||--o{ ConditionReportEntry
-Booking ||--o{ DamageClaim
-User ||--o{ DamageClaim : opens
-User |o--o{ DamageClaim : resolves
-User |o--o{ AuditLog
+Booking ||--o{ ConditionReport : "reports (bookingId)"
+User ||--o{ ConditionReport : "submits (reporterId)"
+ConditionReport ||--o{ ConditionReportEntry : "entries (reportId)"
+ChecklistTemplateItem ||--o{ ConditionReportEntry : "snapshots (checklistItemId)"
+User ||--o{ ConditionPhotoUpload : "uploads (uploaderId)"
+Booking ||--o{ ConditionPhotoUpload : "scoped to (bookingId)"
+ConditionReport |o--o{ ConditionPhotoUpload : "attaches (attachedReportId)"
+Booking ||--o{ DamageClaim : "claims (bookingId)"
+User ||--o{ DamageClaim : "opens (openedById)"
+User |o--o{ DamageClaim : "resolves (resolvedById)"
+User |o--o{ AuditLog : "performs (actorId)"
 
 note bottom of ConditionReport
 At most one PICKUP and one RETURN per booking.
+Append-only in v2 (#283): DB trigger blocks UPDATE/DELETE/TRUNCATE.
+end note
+
+note bottom of ConditionPhotoUpload
+Added in v2 (#281/#282, migration 20261217000000).
+Private auth-gated reads; pending uploads expire after 24h TTL
+and are cleaned up by script. Once attachedReportId IS NOT NULL,
+DB trigger (#283) makes the record immutable.
 end note
 
 note bottom of ConditionReportEntry
 State: OK | NOT_OK.
-Entry keys and template snapshots are immutable.
+labelSnapshot and requiredSnapshot are DB-populated on INSERT.
+Append-only in v2 (#283).
 end note
 
 note bottom of DamageClaim
 Status: OPEN | UNDER_REVIEW | RESOLVED.
+Resolution reason is stored in AuditLog (claim.resolve)
+and DepositLedger.reason.
 end note
 
 note bottom of AuditLog
-Append-only. A null actorId means a system action.
-entity and entityId are descriptive, not foreign keys.
+Append-only (DB trigger blocks UPDATE/DELETE).
+Null actorId means a system action (e.g. ledger.auto_release).
+Also stores v2 handover OTC hashes (booking.handover_otc.issue).
 end note
 
 @enduml
