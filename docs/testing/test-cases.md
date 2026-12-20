@@ -64,3 +64,32 @@ Số case kiểm kê tĩnh ngày **14/12/2026** trên nhánh `main` (`15d8051`):
 | Một file cụ thể | `npm test -- tests/<tên-file>.test.ts` | Ví dụ `tests/bookings-lifecycle.test.ts`, `tests/handover-lifecycle.test.ts` |
 | E2E | `npm run test:e2e` | Cần DB local đã migrate + seed và `npx playwright install chromium` |
 | Kiểm tra tĩnh | `npm run lint && npm run typecheck && npm run build` | Khớp cấu hình CI tại `.github/workflows/ci.yml` |
+
+---
+
+## 4. Đính chính có ngày 19/12/2026 (`E4-F6-T4 #299`) — Bảo toàn bản lưu `#255`
+
+> **Nguyên tắc bảo toàn lịch sử & không trộn phạm vi số liệu:** Các mục §1–§3 phía trên là bản lưu kiểm kê tĩnh của PR [#255](https://github.com/BTL-IT3180/gearloop/pull/255) (`74227ad`, đối chiếu `main` tại `15d8051`, CI Run [#49315019807](https://github.com/BTL-IT3180/gearloop/actions/runs/49315019807): `31` tệp / `401` ca Vitest và `11` tệp / `29` ca Playwright) và được giữ nguyên. Tuân thủ nguyên tắc tách bạch phạm vi tại [`test-execution-report.md`](./test-execution-report.md), không cộng gộp số liệu của mốc `15d8051` với `v1.0.0` hay `v2`.
+
+### 4.1 Liên kết các bộ kiểm thử bổ sung cho `US-012` (`#249`) và `US-013` (`#253`) tại mốc `v1.0.0` (`b328f68`)
+
+Hai khoảng trống nêu ở §2 (`15d8051`) đã được **viết mã kèm bộ kiểm thử tự động** ngay sau mốc `15d8051` và chạy xanh trên CI Run [#49340117992](https://github.com/BTL-IT3180/gearloop/actions/runs/49340117992) (`b328f68`, tag `v1.0.0` — job `unit`: `39` tệp / `451` ca Vitest; job `e2e`: `14` tệp / `42` ca Playwright; `verify`: PASS):
+
+- **`US-012` — PR [#249](https://github.com/BTL-IT3180/gearloop/pull/249)** (`feat(disputes): hoàn thiện US-012 (#161–164) (#249)`, SHA `b328f68`):
+  - Bổ sung kiểm thử Vitest: `tests/claim-access.test.ts`, `tests/claim-opening.test.ts`, `tests/claim-settlement.test.ts` (và mở rộng `tests/claim-review.test.ts`, `tests/schema-integrity.test.ts`).
+  - Bổ sung kiểm thử Playwright E2E: `e2e/claim-settlement.spec.ts`.
+  - **Phân biệt trạng thái:** **Đã viết mã** và vượt qua CI (`#49340117992`); **chưa nghiệm thu cuối v2** cho tới khi hoàn tất kiểm tra chéo độc lập `E4-F13`/`E4-F14`.
+- **`US-013` — PR [#253](https://github.com/BTL-IT3180/gearloop/pull/253)** (`feat(E3-F4): quản trị khóa/mở user, ẩn/bỏ ẩn tin đăng và nhật ký kiểm… (#253)`, SHA `48a6254`):
+  - Bổ sung kiểm thử Vitest: `tests/admin-user-moderation.test.ts`, `tests/admin-user-routes.test.ts`, `tests/admin-user-validation.test.ts`, `tests/admin-item-moderation.test.ts`, `tests/admin-item-and-audit-routes.test.ts`.
+  - Bổ sung kiểm thử Playwright E2E: `e2e/admin-user-lock.spec.ts`, `e2e/admin-item-moderation.spec.ts`.
+  - **Phân biệt trạng thái:** **Đã viết mã** và vượt qua CI (`#49340117992`); **chưa nghiệm thu cuối v2** cho tới khi hoàn tất kiểm tra chéo độc lập `E4-F13`/`E4-F14`.
+
+### 4.2 Các bộ kiểm thử bổ sung tiếp trong Sprint 4 (v2 — `main` @ `c59167c`)
+
+Tính đến ngày `19/12/2026` (`main` @ `c59167c`), kho mã có **51 tệp Vitest** (`5` tệp trong `src/` + `46` tệp trong `tests/`) và **16 tệp Playwright E2E** trong `e2e/`, đã bổ sung các suite v2 gồm:
+- Bảo mật, RBAC & kiểm duyệt: `src/server/middleware/route-access.test.ts`, `tests/moderation-concurrency.test.ts`, `tests/moderation-policy-and-sync.test.ts`, `e2e/route-guard.spec.ts` (`#346`, `#349`).
+- Biên bản, upload, OTC, `PickupPoint` & cọc nền: `tests/upload-cleanup.test.ts`, `tests/condition-report-immutability.test.ts`, `tests/deposit-cron-route.test.ts`, `tests/pickup-points.test.ts`, `tests/handover-otc.test.ts` (`#337`, `#338`, `#350`, `#353`, `#371`, `#375`, `#376`).
+- Tranh chấp & quản lý tin/hủy: `tests/claim-opening-concurrency.test.ts`, `tests/claim-settlement-concurrency.test.ts`, `tests/item-edit-archive-concurrency.test.ts`, `tests/booking-cancel-policy.test.ts`, `tests/admin-booking-cancel-route.test.ts` (`#352`, `#358`, `#359`, `#365`, `#370`).
+- Tính năng mở rộng v2: `tests/voucher-wallet.test.ts`, `tests/vouchers-route.test.ts` (`US-016`, `#377`); `tests/owner-utilization.test.ts`, `tests/owner-utilization-route.test.ts`, `e2e/owner-utilization.spec.ts` (`US-017`, `#381`, `#382`); `tests/mutual-review.test.ts`, `tests/mutual-review-routes.test.ts`, `e2e/mutual-review.spec.ts` (`US-015`, `#312`, `#313` — xem hướng dẫn và bảng đối chiếu AC tại [`mutual-review-ac-matrix.md`](./mutual-review-ac-matrix.md)).
+- **Lần chạy CI v2 gần nhất đã hoàn tất xanh toàn phần:** CI Run [#50473408809](https://github.com/BTL-IT3180/gearloop/actions/runs/50473408809) tại `3506de7` (`unit`, `e2e`, `e2e-release`, `verify` đều PASS). Số ca thực thi chính thức của bản phát hành v2 sẽ được công bố tại [`test-execution-report.md`](./test-execution-report.md) §2 sau khi chốt mã (`#332`), không tự suy đoán hoặc trộn với số liệu `401/29` (`15d8051`) hay `451/42` (`b328f68`).
+- Chuỗi truy vết chi tiết từng AC → bộ test → lần chạy CI: [`../planning/e4-f6-t4-traceability-reconciliation.md`](../planning/e4-f6-t4-traceability-reconciliation.md#4-chuỗi-truy-vết-đầy-đủ-us--br--ac--issue--pr--ca-kiểm-thử--lần-chạy).

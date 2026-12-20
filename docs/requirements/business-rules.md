@@ -168,6 +168,16 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-013-05 | Khóa tài khoản phát NTF-012 cho người bị khóa; ẩn tin phát NTF-013 cho Owner; mở khóa/bỏ ẩn không có sự kiện riêng | Đã chốt | specs §5 US-013 (dòng 1374) |
 | BR-013-06 | Chỉ ADMIN được khóa/mở khóa tài khoản và ẩn/bỏ ẩn tin; vai khác thao tác bị từ chối với ERR-USR-008 | Đã chốt | specs §5 US-013 (dòng 1375) |
 
+### US-014 — Cảnh báo tìm kiếm đã lưu (5) — `[ĐỀ XUẤT P1 — CHỜ DUYỆT #308]`
+
+| Mã | Tóm tắt | Trạng thái | Nguồn |
+| --- | --- | --- | --- |
+| BR-014-01 | Chỉ tạo `SavedSearchAlert` khi Renter chủ động gửi `consentAccepted = true` kèm bộ lọc cụ thể (`fromDate`, `toDate`, tùy chọn `query`, `categoryId`); không tự lưu lịch sử tìm kiếm hay vị trí (E-R6) | Đề xuất (chưa phê duyệt) | specs §5 US-014; [hợp đồng #308](../planning/e4-f8-t1-saved-search-alert-contract.md) |
+| BR-014-02 | Riêng tư tuyệt đối theo Renter: chỉ `RENTER` đang hoạt động được tạo, xem và xóa cảnh báo của chính mình; `OWNER`, `ADMIN` và `RENTER` khác bị chặn bằng `403 ERR-USR-008` | Đề xuất (chưa phê duyệt) | specs §5 US-014; [hợp đồng #308](../planning/e4-f8-t1-saved-search-alert-contract.md) |
+| BR-014-03 | Khử trùng lặp: mỗi cảnh báo phát tối đa một thông báo `NTF-014` cho một thiết bị phù hợp mới (`UNIQUE(alertId, itemId)` trên `SavedSearchAlertDelivery`) | Đề xuất (chưa phê duyệt) | specs §5 US-014; [hợp đồng #308](../planning/e4-f8-t1-saved-search-alert-contract.md) |
+| BR-014-04 | Không giữ ngày, không tạo ưu đãi hay quyền ưu tiên; khi đặt thuê phải kiểm tra lại lịch trống theo `E-R1` / `US-005` | Đề xuất (chưa phê duyệt) | specs §5 US-014; E-R1 |
+| BR-014-05 | `fromDate >= hôm nay`, `fromDate <= toDate`, tối đa 20 cảnh báo đang hoạt động mỗi Renter; bấm `Unsubscribe` xóa bản ghi `SavedSearchAlert` và dừng phát `NTF-014` mới ngay lập tức | Đề xuất (chưa phê duyệt) | specs §5 US-014; [hợp đồng #308](../planning/e4-f8-t1-saved-search-alert-contract.md) |
+
 ### US-015 — Đánh giá hai chiều sau quyết toán (6) — `[ĐỀ XUẤT — CHỜ DUYỆT #311]`
 
 | Mã | Tóm tắt | Trạng thái | Nguồn |
@@ -198,6 +208,15 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-017-03 | Khoảng ngày `from <= to`, giới hạn tối đa 90 ngày trong quá khứ; `from > to` trả `ERR-USR-003`, vượt giới hạn trả `ERR-USR-005` | Đề xuất | specs §5 US-017 |
 | BR-017-04 | Phân trang tối đa 50 món mỗi trang (`limit <= 50`), thứ tự ổn định theo `id` | Đề xuất | specs §5 US-017 |
 | BR-017-05 | Phản hồi và giao diện không được trả bất kỳ dữ liệu người thuê nào (`renterId`, tên, email, `bookingId`) | Đề xuất | specs §5 US-017 |
+
+### US-018 — Xuất nhật ký kiểm toán ra tệp CSV an toàn (4) — `[ĐỀ XUẤT — CHỜ DUYỆT #320]`
+
+| Mã | Tóm tắt | Trạng thái | Nguồn |
+| --- | --- | --- | --- |
+| BR-018-01 | Chỉ `ADMIN` đang hoạt động được xuất CSV; từ chối sai quyền (`ERR-USR-008`/`ERR-USR-011`) và khoảng ngày lỗi (`ERR-USR-003`) trước khi mở stream | Đề xuất | specs §5 US-018; [hợp đồng](../planning/e4-f12-t1-audit-csv-export-contract.md) §1 |
+| BR-018-02 | Đọc từng đợt theo con trỏ `(createdAt, id)` đến mốc chốt cố định `cutoff` để không bỏ sót hay lặp bản ghi; dừng đọc ngay khi client ngắt kết nối | Đề xuất | specs §5 US-018 |
+| BR-018-03 | Chỉ xuất 7 cột whitelist (`id`, `createdAtUtc`, `actorId`, `action`, `entity`, `entityId`, `summary`), loại bỏ `detail` JSON thô và mọi PII | Đề xuất | specs §5 US-018 |
+| BR-018-04 | Escape chuẩn RFC 4180 và thêm tiền tố `'` vô hiệu hóa công thức bảng tính (`=`, `+`, `-`, `@`, `\t`, `\r`), kể cả khi có khoảng trắng phía trước | Đề xuất | specs §5 US-018 |
 
 ## 3. Quy tắc nghiệp vụ sống còn
 
@@ -261,6 +280,7 @@ Phụ lục D. Theo dõi trạng thái chốt tại
 | Q15 | US-016: đổi tự áp dụng voucher (ADR-010) sang để Renter chọn 0 hoặc 1 phiếu, mặc định không dùng? (chờ duyệt ở #314) |
 | Q16 | US-017: chốt công thức & giới hạn thống kê sử dụng đồ cho Owner? (chờ duyệt ở #317) |
 | Q17 | US-015: mở lại đánh giá hai chiều (Owner ↔ Renter) sau quyết toán (`CLOSED`/`RESOLVED`), đổi unique `Review` sang `(bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)` và hiển thị điểm trung bình/số lượt ẩn danh trên hồ sơ? (Đề xuất — chờ duyệt ở #311) |
+| Q19 | US-014: phê duyệt ngoại lệ hẹp đối với quyết định loại watchlist (tuân thủ E-R6 opt-in, không giữ ngày/ưu đãi), thêm bảng `SavedSearchAlert` + `SavedSearchAlertDelivery` và mã `NTF-014` vào `Notification_code_valid_check`? (Đề xuất P1 — chờ duyệt ở #308) |
 
 ## 6. Liên kết liên quan
 

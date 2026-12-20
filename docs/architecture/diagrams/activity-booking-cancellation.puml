@@ -5,73 +5,68 @@ skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
 skinparam activityFontSize 14
 skinparam activityDiamondFontSize 13
-title GearLoop — Cancellation before pickup (US-008)
+title GearLoop — Pre-pickup cancellation & owner strike policy (US-008, v1 & v2)
 
 start
-:Request cancellation with an optional reason;
-if (Active Renter or Owner session?) then (no)
-  :Deny access;
+:Submit cancellation request\n(Renter/Owner: optional reason; v2 Admin emergency: reason >= 10 chars);
+if (Active Renter, Owner, or Admin session?) then (no)
+  :Deny access (401/403);
   stop
 endif
-:Begin a serializable transaction\nand load the booking and item;
-if (Booking found?) then (no)
-  :Return ERR-USR-004;
-  stop
-endif
-if (Caller role?) then (Renter)
-  :Check caller against Booking.renterId;
-else (Owner)
-  :Check caller against Item.ownerId;
-endif
-if (Identity matches?) then (no)
-  :Deny access (ERR-USR-008);
-  stop
-endif
-if (Pending or APPROVED?) then (no)
-  :Block cancellation at PICKED_UP\nor any other ineligible state (ERR-USR-007);
+:Begin Serializable transaction,\nacquire ordered locks (User -> Item -> Booking)\nand load booking and item;
+if (Booking found and actor authorized?) then (no)
+  :Return ERR-USR-004 or ERR-USR-008;
   stop
 endif
 note right
-  Pending: DEPOSIT_HELD or REQUESTED
-  (story REQUESTED).
-  APPROVED: story CONFIRMED.
+  Renter must match Booking.renterId.
+  Owner must match Item.ownerId.
+  v2 Admin (#295): POST /api/admin/bookings/:id/cancel
+  must not be renter or owner of the booking.
 end note
+if (Booking in pre-pickup cancellable state?) then (no)
+  :Block cancellation at PICKED_UP\nor ineligible state (ERR-USR-007);
+  stop
+endif
 if (Caller role?) then (Renter)
-  if (APPROVED and startDate − now ≤ 48 hours?) then (yes)
-    :Prepare a nonblocking late warning\n(rentalRefundPolicyVnd = 0);
-  elseif (APPROVED?) then (yes)
-    :Set rentalRefundPolicyVnd = totalVnd\n(100% simulated policy, >48h);
+  if (APPROVED and startDate - now > 48h?) then (yes)
+    :Set rentalRefundPolicyVnd = 100% totalVnd\n(simulated policy);
+  elseif (APPROVED and 0 < startDate - now <= 48h?) then (yes)
+    :Prepare non-blocking warning (ERR-USR-021);\nv2 (#295): rentalRefundPolicyVnd = 50% totalVnd\n(v1: 0% simulated);
+  elseif (APPROVED and startDate - now <= 0?) then (yes)
+    :Prepare non-blocking warning (ERR-USR-021);\nrentalRefundPolicyVnd = 0;
   endif
-else (Owner)
-  if (APPROVED?) then (no)
+elseif (Owner)
+  if (Status is APPROVED?) then (no)
     :Refuse cancellation (ERR-USR-009)\nPending requests use rejection instead;
     stop
   endif
-  :Set rentalRefundPolicyVnd = totalVnd\n(100% simulated policy);
+  :Set rentalRefundPolicyVnd = 100% totalVnd\n(simulated policy);
+else (Admin emergency - v2 #295)
+  :Validate reason >= 10 chars (ERR-USR-023),\nsafetyCategory and faultParty;\nIf APPROVED: rentalRefundPolicyVnd = 100% totalVnd;
 endif
-:Set CANCELLED only if the read status still matches;
+:Conditionally set CANCELLED if read status matches;
 if (Lost update or serialization conflict?) then (yes)
   :Roll back this attempt (ERR-SYS-002);
   stop
 endif
-:Set reserved days to FREE and clear bookingId;
-:Release the full remaining deposit\nby appending RELEASE if positive;
-note right
-  Per ADR-009, pre-pickup cancellation
-  appends RELEASE (not VOID).
-end note
-:Restore applied RentalVoucher\nif appliedVoucherId is present;
+:Set reserved CalendarDays to FREE and clear bookingId;
+:Append DepositLedger RELEASE for full\nremaining deposit if balance > 0 (ADR-009);
+:Restore applied RentalVoucher if appliedVoucherId is set;
 if (rentalRefundPolicyVnd > 0?) then (yes)
   :Update Booking.rentalRefundPolicyVnd\nand audit booking.rent_refund_policy;
 endif
-if (Caller role?) then (Renter)
-  :Audit booking.cancel_by_renter\nwith the within48h flag;
-  :Notify Owner (NTF-005);
-else (Owner)
-  :Issue one-time 10% RentalVoucher\n(GL-...) to Renter (ADR-010);
-  :Audit booking.cancel_by_owner and record\nowner.cancellation_strike in AuditLog\nwithout a cash penalty;
+if (Owner cancelled APPROVED\nor Admin faultParty = OWNER on APPROVED?) then (yes)
+  :Issue one-time 10% RentalVoucher (GL-...)\nto Renter (ADR-010);
+  :Audit cancellation and record\nowner.cancellation_strike in AuditLog\n(no cash penalty per Q6);
+  :v2 (#295): Count owner strikes in last 30 days\nagainst PolicySetting suspension_threshold (default 3);
+  if (Recent strikes >= threshold?) then (yes)
+    :Append AuditLog owner.suspension_review_required\n(flags for Admin review; no automatic lock);
+  endif
   :Notify Renter (NTF-006);
+else (Renter or non-owner-fault Admin cancel)
+  :Audit booking.cancel_by_renter / admin emergency\nand emit notification (NTF-005 / NTF-006);
 endif
-:Commit together and return booking,\nwarning, refund policy, voucher & strike flags;
+:Commit atomically and return booking,\nwarning, refund policy, voucher & strike flags;
 stop
 @enduml

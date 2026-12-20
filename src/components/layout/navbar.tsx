@@ -64,9 +64,12 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
             <div className="header-account-signed-in">
               <NotificationBell />
               <div className="header-account-meta">
-                <span className="account-identity">
+                <Link
+                  href={`/users/${user.id}`}
+                  className="account-identity underline-offset-2 hover:underline"
+                >
                   {user.name} · {labels[user.role]}
-                </span>
+                </Link>
                 <form action={signOutAndReload}>
                   <button className="logout-button" type="submit">
                     Đăng xuất <Icon name="logout" size={15} />
@@ -127,6 +130,10 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           {user && (
             <div className="drawer-section">
               <h3>Dành cho {labels[user.role].toLowerCase()}</h3>
+              <Link href={`/users/${user.id}`} onClick={close}>
+                Hồ sơ của tôi
+                <Icon name="arrow" size={16} />
+              </Link>
               <Link href="/notifications" onClick={close}>
                 Thông báo
                 <Icon name="arrow" size={16} />

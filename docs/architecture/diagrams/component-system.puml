@@ -1,24 +1,30 @@
 @startuml
-title GearLoop - System Components
+!pragma layout smetana
+title GearLoop - System Components (v1 & v2 verified)
 
 skinparam defaultFontName DejaVu Sans
 skinparam monochrome true
 skinparam shadowing false
 skinparam componentStyle uml2
 
-component "Next.js UI\nPages, forms and Server Actions" as UI
-component "API Routes\nInput validation and responses" as Routes
-component "Services\nRentals, handovers, claims\nand in-app notifications" as Services
-component "Repositories\nRental data, claims, audit logs,\nnotifications and revoked sessions" as Repositories
-component "Prisma Client\nQueries and transactions" as Prisma
+component "Next.js UI\nServer Components, Client Forms\nand Server Actions" as UI
+component "Route Middleware (v2 #279)\nsrc/middleware.ts (Node.js)\n/admin, /disputes, /api/admin" as Middleware
+component "API Routes (withApi + Zod)\nDomain endpoints + /api/health\n+ /api/cron/deposits (v2 #284)" as Routes
+component "Services\nRentals, handovers, claims,\nmoderation, uploads, notifications" as Services
+component "Repositories\nDomain queries, row locks,\naudit logs, revoked sessions" as Repositories
+component "Prisma Client\nSingleton queries & transactions" as Prisma
 database "PostgreSQL 16" as PostgreSQL
 
-component "Authorization\nRoles and ownership" as Authorization
-component "Server Session\nCurrent user and role" as Session
-component "Auth.js\nCredentials and JWT sessions" as Auth
+component "Authorization (Layer 2)\nrequireRole & requireOwnership\n+ DB assertActiveAccount" as Authorization
+component "Server Session\nsrc/lib/auth.ts" as Session
+component "Auth.js\nCredentials + JWT (8h)" as Auth
+folder "Condition Photo Storage\nv1: ephemeral .uploads/\nv2 (#282): persistent GEARLOOP_UPLOAD_DIR" as Storage
 
-UI ..> Routes
-Routes ..> Services
+UI ..> Middleware : Protected routes (v2)
+UI ..> Routes : Client HTTP / JSON
+UI ..> Services : Direct server-side calls\n(Server Components / Actions)
+Middleware ..> Auth : Verify JWT & DB role
+Routes ..> Services : Domain requests\n+ Cron settleDueDeposits()
 Services ..> Repositories
 Repositories ..> Prisma
 Prisma ..> PostgreSQL
@@ -26,7 +32,20 @@ Prisma ..> PostgreSQL
 Services .left.> Authorization
 Routes .right.> Session
 Session ..> Auth
-UI ..> Auth
-Auth ..> Repositories : Session revocation
-Auth ..> Prisma : User lookup
+UI ..> Auth : loginAction / logoutAction
+Auth ..> Repositories : RevokedAuthSession
+Services ..> Storage : UploadService\nprivate JPG/PNG I/O
+
+' Documented Prisma direct-query exceptions (no domain logic):
+Auth ..> Prisma : [Exception] User lookup\n(credentials.ts, session-token.ts)
+Routes ..> Prisma : [Exception] Health ping\n(GET /api/health -> SELECT 1)
+
+legend bottom
+  Architecture (ADR-006): Route -> Service -> Repository -> Prisma -> PostgreSQL.
+  - Server-side calls: Server Components and Server Actions may call Services directly on the server.
+  - Prisma direct-access exceptions: Auth.js (login & per-request user/role check) and GET /api/health (SELECT 1).
+  - Storage: v1 stored condition photos in ephemeral container disk; v2 (#281/#282) persists files under GEARLOOP_UPLOAD_DIR
+    with ConditionPhotoUpload metadata and private auth-gated reads.
+  - Auto-release: v1 reconciled on deposit-history read; v2 (#284) runs via scheduled GET /api/cron/deposits (Bearer CRON_SECRET).
+endlegend
 @enduml

@@ -10,28 +10,31 @@ skinparam nodesep 45
 skinparam ranksep 55
 hide circle
 hide empty members
-title GearLoop | Rental domain
+title GearLoop | Rental domain (conceptual roles vs persisted User.role)
 
-abstract class User {
+class User <<persisted entity>> {
   fullName : String
   email : String
+  role : Role {ADMIN | OWNER | RENTER}
   isActive : Boolean
   +markNotificationsRead()
 }
-class Administrator {
+class Administrator <<conceptual role>> {
   +lockAccount(user, reason)
   +unlockAccount(user, reason)
   +suspendItem(item, reason)
   +restoreItem(item, reason)
+  +emergencyCancel(booking, reason)
 }
-class Owner {
+class Owner <<conceptual role>> {
   +publishItem()
   +reviseTerms(item)
   +approve(booking)
   +reject(booking)
+  +cancelApproved(booking)
 }
-class Renter {
-  +requestBooking(item, start, end)
+class Renter <<conceptual role>> {
+  +requestBooking(item, start, end, pickupPoint, voucher)
   +cancelBeforePickup(booking)
 }
 User <|-- Administrator
@@ -41,8 +44,16 @@ User <|-- Renter
 class Category {
   name : String
 }
+class PickupPoint <<v2 #289>> {
+  name : String
+  publicAddress : String
+  district : String
+  city : String
+  status : PickupPointStatus
+}
 class Item {
   title : String
+  condition : String [0..1]
   replacementValueVnd : Integer
   status : ItemStatus
   +isAvailable(start, end) : Boolean
@@ -78,6 +89,7 @@ class Booking {
   depositVnd : Integer {readOnly}
   rentalRefundPolicyVnd : Integer
   voucherDiscountVnd : Integer {readOnly}
+  pickupPointSnapshot : String [0..1] {readOnly}
   returnedAt : DateTime [0..1]
   +rentalDays() : Integer
   +heldBalanceVnd() : Integer
@@ -90,7 +102,7 @@ class RentalVoucher {
   createdAt : DateTime
 }
 class DepositLedger <<append-only entry>> {
-  type : LedgerEntryType
+  type : LedgerEntryType {DEPOSIT_HELD | RELEASE | DEDUCT}
   amountVnd : Integer {positive}
   eventKey : String
   reason : String
@@ -107,6 +119,8 @@ class Notification {
 Owner "1" -- "0..*" Item : owns
 Renter "1" -- "0..*" Booking : requests
 Category "1" -right- "0..*" Item : classifies
+Item "0..*" -- "0..*" PickupPoint : offers via ItemPickupPoint
+PickupPoint "0..1" -- "0..*" Booking : pickup snapshot
 Item "1" -right- "0..*" Booking : rented through
 Item "1" *-- "0..*" RateTier
 Item "1" *-- "0..1" DepositPolicy
@@ -122,11 +136,13 @@ User "1" -- "0..*" Notification : receives
 Booking "0..1" -- "0..*" Notification : booking context
 Item "0..1" -- "0..*" Notification : item context
 DepositPolicy ..> PolicySetting : deposit_cap_percent
-Booking ..> PolicySetting : claim_window_hours
+Booking ..> PolicySetting : claim_window_hours / suspension_threshold
 
 legend bottom
-  User specializations represent mutually exclusive roles on one account.
+  Design vs persisted data: Administrator, Owner, and Renter are conceptual domain specializations
+  shown for role capabilities; PostgreSQL persists a single User table with a mutually exclusive Role enum
+  (ADMIN | OWNER | RENTER) — no subclass tables or runtime TypeScript subclasses exist.
   Rental dates are inclusive. Only BOOKED days reference a booking for the same item.
-  Rates may change, but rental and deposit totals are fixed at booking creation.
+  Rates and pickup points may change later, but booking money, voucher, and pickupPoint snapshots are immutable.
 endlegend
 @enduml

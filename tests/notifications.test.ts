@@ -74,8 +74,8 @@ const routeContext = (params: Record<string, string> = {}) => ({
 });
 
 describe("Notification formatter & B3 catalog", () => {
-  it("supports all 12 active B3 codes and excludes NTF-004", () => {
-    expect(ACTIVE_NOTIFICATION_CODES).toHaveLength(12);
+  it("supports all 13 active codes (12 B3 + NTF-014) and excludes NTF-004", () => {
+    expect(ACTIVE_NOTIFICATION_CODES).toHaveLength(13);
     expect(isActiveNotificationCode("NTF-004")).toBe(false);
     expect(isActiveNotificationCode("NTF-999")).toBe(false);
 
@@ -119,6 +119,36 @@ describe("Notification formatter & B3 catalog", () => {
     expect(view.isActionable).toBe(false);
     expect(view.href).toBe("/notifications?selected=101");
     expect(view.message).toContain("không còn quyền xử lý");
+  });
+
+  it("AC-014-03: formats NTF-014 dynamically from current item status", () => {
+    const activeView = formatNotification(
+      makeRecord({
+        code: "NTF-014",
+        bookingId: null,
+        booking: null,
+        itemId: 9,
+        item: { id: 9, title: "Sony A7 III", status: "ACTIVE" },
+      }),
+    );
+    expect(activeView.title).toContain("tìm kiếm đã lưu");
+    expect(activeView.message).toContain("Sony A7 III");
+    expect(activeView.message).toContain("Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.");
+    expect(activeView.href).toBe("/items/9");
+    expect(activeView.isActionable).toBe(true);
+
+    const hiddenView = formatNotification(
+      makeRecord({
+        code: "NTF-014",
+        bookingId: null,
+        booking: null,
+        itemId: 9,
+        item: { id: 9, title: "Sony A7 III", status: "SUSPENDED" },
+      }),
+    );
+    expect(hiddenView.message).toContain("Bị tạm khóa");
+    expect(hiddenView.href).toBe("/items/9");
+    expect(hiddenView.isActionable).toBe(false);
   });
 
   it("AC-006-03: dynamically reflects CANCELLED status when booking was cancelled before read", () => {

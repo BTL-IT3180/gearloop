@@ -1,5 +1,6 @@
 @startuml
-title GearLoop - Local Docker Compose Deployment
+!pragma layout smetana
+title GearLoop - Local Docker Compose Deployment & Scheduled Cron (v1 vs v2)
 
 left to right direction
 
@@ -32,13 +33,16 @@ skinparam database {
 }
 skinparam ArrowColor #333333
 
-node "Developer Host" as Host {
+node "Developer Host / Cloud Scheduler" as Host {
   component "Browser\nHost machine" as Browser
+  component "Scheduled Cron Trigger (v2 #284)\nCloud: Vercel Cron (vercel.json * * * * *)\nLocal: host cron / manual trigger" as Cron
 
   node "Docker Compose\nReproducible local environment\nPrivate Compose network" as Compose {
     node "app container\nNode 20 Alpine\nHost port 4300 -> container port 3000" as AppContainer {
-      artifact "Next.js 15 production server\nUI + API Route Handlers\nServices + Repositories + Prisma" as AppServer
+      artifact "Next.js 15 production server\nUI + Middleware (v2) + API Routes\nServices + Repositories + Prisma" as AppServer
     }
+
+    artifact "gearloop_uploads (v2 #282)\nDocker named volume\n/var/lib/gearloop/uploads\n(GEARLOOP_UPLOAD_DIR)" as UploadVol
 
     node "db container\npostgres:16-alpine\nHost port 55433 -> container port 5432" as DbContainer {
       database "PostgreSQL 16\nDatabase: gearloop\nService name: db" as PostgreSQL
@@ -49,9 +53,11 @@ node "Developer Host" as Host {
 }
 
 Browser -- AppServer : HTTP\nlocalhost:4300\nhost 4300 -> container 3000
+Cron -- AppServer : GET /api/cron/deposits\nAuthorization: Bearer CRON_SECRET\n(v2 scheduled deposit release)
+AppServer -- UploadVol : Persistent condition photos (v2)\n(v1: ephemeral .uploads/ lost on recreate)
 AppServer -- PostgreSQL : PostgreSQL\ndb:5432\nprivate Compose network
 PostgreSQL -- PgData : persistent database files
 
-caption Startup: prisma migrate deploy, idempotent db:seed, npm run start. App waits for database health check.
+caption Startup: prisma migrate deploy, idempotent db:seed, npm run start (app waits for DB health check).\nv1 vs v2: photo storage moved from ephemeral container disk to gearloop_uploads volume (#282); deposit release moved from read-time to scheduled /api/cron/deposits (#284).
 
 @enduml

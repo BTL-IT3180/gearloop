@@ -8,7 +8,7 @@
 
 ### 1.1 Mục tiêu & phạm vi
 - Hoàn thành sản phẩm GearLoop (CRUD MVP) đủ **13 user story nền** với hạ tầng chất lượng (CI, test tự động, seed, walking skeleton) và **demo cuối + nộp báo cáo 08/12/2026**.
-- Task được bóc từ **mục 4–5 của từng story** (Acceptance Criteria + Business Rules) trong `gearloop_user_story_specs.md`; **không bóc từ mục Out of Scope**. US-W1…US-W9 (watchlist) ngoài phạm vi kế hoạch này.
+- Task được bóc từ **mục 4–5 của từng story** (Acceptance Criteria + Business Rules) trong `gearloop_user_story_specs.md`; **không bóc từ mục Out of Scope**. US-W1…US-W9 (watchlist) ngoài phạm vi kế hoạch này *(ngoại lệ hẹp duy nhất đang chờ duyệt cho Sprint 4: `US-014` cảnh báo tìm kiếm đã lưu theo cơ chế opt-in `E-R6` tại `#308`, không tự lưu lịch sử/vị trí và không giữ ngày — xem §3.5 và [e4-f8-t1-saved-search-alert-contract.md](./e4-f8-t1-saved-search-alert-contract.md))*.
 - Một repo — một code base duy nhất: **Gate G0 “thống nhất code base” (03/11) phải sign-off trước khi chia việc theo user story**, để 8 người không mỗi người dựng một nền riêng.
 
 ### 1.2 Lịch & sprint
@@ -244,6 +244,28 @@ Phạm vi đề xuất P1 mở lại đánh giá hai chiều sau quyết toán (
 | Yes | L3 — Task | E4-F9-T2 | Migration `Review` hai chiều & API gửi/tổng hợp đánh giá (#312) | Review | P2 + DB OWNER (Lê Anh Dũng duyệt migration) | 5 | 19/12 | 20/12 | 2 | Not Started | AC-015-01…08 · `UNIQUE (bookingId, authorId)`, `targetId`, `CHECK (rating BETWEEN 1 AND 5)`, `ERR-USR-026/027`; phụ thuộc E4-F9-T1 (#311) được duyệt |
 | Yes | L3 — Task | E4-F9-T3 | Giao diện biểu mẫu đánh giá, tổng hợp hồ sơ & E2E (#313) | Review | P2 (Nguyễn Quốc Bảo + Trần Nguyên Hoàng) · QA chéo P4 (Phạm Trung Anh) | 3 | 20/12 | 21/12 | 1 | Not Started | AC-015-01/03/07 trên Playwright (desktop + mobile); phụ thuộc E4-F9-T2 (#312) |
 
+### 3.4 Bổ sung Sprint 4 — E4-F12 Xuất nhật ký kiểm tra ra CSV an toàn (đề xuất US-018, chưa phê duyệt)
+
+Phạm vi đề xuất P2 cho phép Admin xuất nhật ký kiểm tra (`AuditLog`) ra tệp CSV an toàn theo luồng, không thêm migration. AC/BR: specs mục `US-018`; hợp đồng chi tiết: [e4-f12-t1-audit-csv-export-contract.md](./e4-f12-t1-audit-csv-export-contract.md).
+
+| AT RISK | Level | Task ID (WBS) | TASK NAME | FEATURE TYPE | RESPONSIBLE | STORY POINTS | START | FINISH | DURATION (DAYS) | STATUS | COMMENTS |
+|---|---|---|---|---|---|---:|---|---|---:|---|---|
+| Yes | L2 — Feature | E4-F12 | Xuất nhật ký kiểm tra ra tệp CSV an toàn (#268) | Admin | P4 (Trần Tiến Đạt + Phạm Trung Anh) · QA chéo P3 (Vũ Đức Hiếu) | 8 | 19/12 | 21/12 | 3 | In Progress | 3 task · 8 SP · Đề xuất P2 (chưa phê duyệt); không migration; chỉ bắt đầu sau khi đóng P0 |
+| Yes | L3 — Task | E4-F12-T1 | Duyệt đặc tả xuất nhật ký kiểm tra ra tệp CSV an toàn (#320) | Admin | P4 (Trần Tiến Đạt + Phạm Trung Anh) | 2 | 19/12 | 19/12 | 1 | In Progress | US-018 · AC-018-01…06 · BR-018-01…04 · Q18 · PR Contract riêng, chưa viết mã triển khai |
+| Yes | L3 — Task | E4-F12-T2 | Xây API xuất nhật ký kiểm tra CSV theo luồng và kiểm thử (#321) | Admin | P4 (Trần Tiến Đạt + Phạm Trung Anh) | 3 | 19/12 | 20/12 | 2 | Not Started | `GET /api/admin/audit-logs/export` · keyset streaming · formula guard · không lộ PII; phụ thuộc #320 |
+| Yes | L3 — Task | E4-F12-T3 | Gắn nút xuất CSV trên giao diện nhật ký kiểm tra và kiểm thử E2E (#322) | Admin | P4 + QA chéo P3 (Vũ Đức Hiếu) | 3 | 20/12 | 21/12 | 1 | Not Started | Nút "Xuất CSV" theo bộ lọc đang chọn + E2E Playwright; phụ thuộc #321 |
+
+### 3.5 Bổ sung Sprint 4 — E4-F8 Cảnh báo tìm kiếm đã lưu (đề xuất US-014, chưa phê duyệt)
+
+Phạm vi đề xuất P1 (ngoại lệ hẹp đối với quyết định loại watchlist, tuân thủ E-R6 opt-in), phụ thuộc `US-004` (tìm kiếm ngày rảnh) và `US-006` (thông báo in-app). AC/BR: specs mục `US-014`; hợp đồng chi tiết: [e4-f8-t1-saved-search-alert-contract.md](./e4-f8-t1-saved-search-alert-contract.md).
+
+| AT RISK | Level | Task ID (WBS) | TASK NAME | FEATURE TYPE | RESPONSIBLE | STORY POINTS | START | FINISH | DURATION (DAYS) | STATUS | COMMENTS |
+|---|---|---|---|---|---|---:|---|---|---:|---|---|
+| Yes | L2 — Feature | E4-F8 | Lưu tìm kiếm và nhận thông báo khi thiết bị phù hợp rảnh (#264) | Notification | P4 (Phạm Trung Anh · Trần Tiến Đạt hướng dẫn) · DB OWNER (Lê Anh Dũng) duyệt schema | 8 | 19/12 | 21/12 | 3 | In Progress | 3 task · 8 SP · Đề xuất P1 (chưa phê duyệt); chỉ bắt đầu sau khi đóng hết P0 |
+| Yes | L3 — Task | E4-F8-T1 | Duyệt phạm vi và đặc tả cảnh báo tìm kiếm đã lưu (#308) | Notification | P4 (Phạm Trung Anh · Trần Tiến Đạt hướng dẫn) | 2 | 19/12 | 19/12 | 1 | In Progress | US-014 · AC-014-01…06 · BR-014-01…05 · Q19 · QA độc lập P3 (Nguyễn Quốc Anh); chưa viết mã |
+| Yes | L3 — Task | E4-F8-T2 | Lưu bộ lọc riêng tư, migration `SavedSearchAlert`/`NTF-014` và gửi 1 cảnh báo/kết quả mới (#309) | Notification | P4 + DB OWNER (Lê Anh Dũng duyệt migration) | 3 | 19/12 | 20/12 | 2 | Not Started | `POST/GET/DELETE /api/saved-search-alerts`, `UNIQUE(alertId, itemId)`, `NTF-014`; phụ thuộc #308 |
+| Yes | L3 — Task | E4-F8-T3 | Thêm nút `Save alert` / `Unsubscribe` và kiểm thử toàn bộ hành trình (#310) | Notification | P4 + QA chéo P3 (Nguyễn Quốc Anh) | 3 | 20/12 | 21/12 | 1 | Not Started | Opt-in UI, danh sách cảnh báo, `Unsubscribe` + E2E Playwright; phụ thuộc #309 |
+
 ## 4. Kiểm tra capacity (tổng SP chia theo tuần làm việc)
 
 **[ASSUMPTION]** Capacity ~40 SP/tuần cho 8 người (≈ 5 SP/người/tuần) → 6 tuần làm việc = **240 SP**. Kế hoạch: **217 SP** (≈ 90%), buffer **23 SP (~9%)** dùng để hấp thụ rủi ro chưa chốt (Q1–Q12) và slip 1–2 ngày trên đường găng.
@@ -384,6 +406,10 @@ Phạm vi đề xuất P1 mở lại đánh giá hai chiều sau quyết toán (
 **Sprint 4 — E4-F11 (finish→start):** đóng hết P0 E4-F2, E4-F3 → `E4-F11-T1` (#317 duyệt Contract) → `E4-F11-T2` (#318 API) → `E4-F11-T3` (#319 UI/E2E). Trễ thì US-017 giữ trạng thái đề xuất, không chặn phát hành v2.
 
 **Sprint 4 — E4-F9 (finish→start, đề xuất US-015 chưa phê duyệt):** `E3-F2` (US-011 trả đồ) + `E3-F3` (US-012 phân xử tranh chấp) → `E4-F9-T1` (#311 duyệt Contract & ký xác nhận DB OWNER) → `E4-F9-T2` (#312 migration `Review` + API) → `E4-F9-T3` (#313 giao diện + E2E). Chuỗi này không thuộc đường găng demo v1; nếu chưa được phê duyệt hoặc trễ thì `US-015` giữ trạng thái đề xuất, không ảnh hưởng `US-001–013`.
+
+**Sprint 4 — E4-F12 (finish→start, đề xuất US-018 chưa phê duyệt):** đóng hết P0 E4-F2, E4-F3 → `E4-F12-T1` (#320 duyệt Contract xuất CSV) → `E4-F12-T2` (#321 API stream CSV + kiểm thử) → `E4-F12-T3` (#322 nút Xuất CSV + E2E). Trễ hoặc chưa phê duyệt thì `US-018` giữ trạng thái đề xuất, không chặn phát hành v2.
+
+**Sprint 4 — E4-F8 (finish→start, đề xuất US-014 chưa phê duyệt):** đóng hết P0 + kiểm thử đạt `US-004`/`US-006` → `E4-F8-T1` (#308 duyệt Contract & ký xác nhận DB OWNER + QA độc lập) → `E4-F8-T2` (#309 migration `SavedSearchAlert`/`NTF-014` + API) → `E4-F8-T3` (#310 UI `Save alert`/`Unsubscribe` + E2E). Chuỗi này không thuộc đường găng demo v1; nếu chưa được phê duyệt hoặc trễ thì `US-014` giữ trạng thái đề xuất, không chặn phát hành v2.
 
 ### 5.1 Xác định đường găng (Slack = 0)
 
@@ -535,5 +561,7 @@ flowchart LR
 | Q15 | US-016: Renter tự chọn voucher thay cho tự áp dụng (ADR-010)? | E4-F10-T2, E4-F10-T3 | 19/12 | Giữ tự áp dụng phiếu cũ nhất như ADR-010; không làm ví |
 | Q16 | US-017: Chốt công thức & giới hạn thống kê sử dụng đồ cho Owner? | E4-F11-T2, E4-F11-T3 | 19/12 | Giữ US-017 là đề xuất ngoài bản phát hành v2 |
 | Q17 | US-015: Mở lại đánh giá hai chiều sau quyết toán (`CLOSED`/`RESOLVED`), đổi `Review` sang `UNIQUE (bookingId, authorId)` + `targetId` + `CHECK (rating BETWEEN 1 AND 5)` và hiển thị tổng hợp ẩn danh trên hồ sơ? | E4-F9-T2, E4-F9-T3 (#312, #313) | 19/12 | Giữ đánh giá hai chiều ngoài phạm vi MVP; không đổi schema `Review` |
+| Q18 | US-018: Chốt danh sách 7 cột trắng, bỏ cột `detail` thô (không PII/JSON mật), chuẩn RFC 4180 + chống formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) và stream keyset cho xuất CSV `AuditLog`? | E4-F12-T2, E4-F12-T3 (#321, #322) | 19/12 | Giữ US-018 là đề xuất ngoài bản phát hành v2; Admin tiếp tục xem nhật ký trên màn hình |
+| Q19 | US-014: Phê duyệt ngoại lệ hẹp đối với quyết định loại watchlist (tuân thủ E-R6 opt-in, không giữ ngày/ưu đãi), thêm `SavedSearchAlert` + `SavedSearchAlertDelivery` và mã `NTF-014` vào `Notification_code_valid_check`? | E4-F8-T2, E4-F8-T3 (#309, #310) | 19/12 | Giữ US-014 ngoài phạm vi v2; không thêm bảng cảnh báo và không sửa `Notification_code_valid_check` |
 
 *Q1–Q12 lấy từ `gearloop_user_story_specs.md` Phụ lục D; Q13–Q14 từ câu hỏi mở trong `gearloop_user_stories.md`. Không hạng mục nào gắn [ĐỀ XUẤT] được coi là acceptance contract cuối cho tới khi nhóm chốt.*

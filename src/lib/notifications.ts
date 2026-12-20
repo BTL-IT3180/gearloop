@@ -2,7 +2,7 @@ import type { BookingStatus, ClaimStatus, ItemStatus } from "@prisma/client";
 import { bookingListAnchor } from "./booking-anchors";
 
 /**
- * 12 mã sự kiện thông báo B3 đang kích hoạt (chốt 30/11/2026).
+ * 13 mã sự kiện thông báo đang kích hoạt (12 mã B3 + NTF-014 cho US-014).
  * NTF-004 bị loại theo Q3 (không triển khai trạng thái EXPIRED).
  */
 export const ACTIVE_NOTIFICATION_CODES = [
@@ -18,6 +18,7 @@ export const ACTIVE_NOTIFICATION_CODES = [
   "NTF-011",
   "NTF-012",
   "NTF-013",
+  "NTF-014",
 ] as const;
 
 export type NotificationCode = (typeof ACTIVE_NOTIFICATION_CODES)[number];
@@ -288,6 +289,22 @@ export function formatNotification(record: NotificationRecord): NotificationView
         ? `Tin đăng "${item.title}" hiện đang ở trạng thái ${ITEM_STATUS_LABELS[item.status]}.`
         : "Một tin đăng của bạn đã bị quản trị viên tạm ẩn.";
       href = "/my-items";
+      break;
+    }
+    case "NTF-014": {
+      title = "Thiết bị mới khớp tìm kiếm đã lưu";
+      if (item && item.status === "ACTIVE") {
+        message = `Có thiết bị phù hợp với tìm kiếm đã lưu của bạn: ${item.title}. Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.`;
+        href = `/items/${item.id}`;
+        isActionable = true;
+      } else if (item) {
+        message = `Thiết bị "${item.title}" từng khớp tìm kiếm đã lưu của bạn hiện đang ở trạng thái ${ITEM_STATUS_LABELS[item.status]}.`;
+        href = `/items/${item.id}`;
+      } else {
+        message =
+          "Có thiết bị phù hợp với tìm kiếm đã lưu của bạn. Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.";
+        href = "/items";
+      }
       break;
     }
   }

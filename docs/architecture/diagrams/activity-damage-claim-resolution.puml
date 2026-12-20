@@ -6,89 +6,81 @@ skinparam defaultFontName DejaVu Sans
 skinparam defaultFontSize 14
 skinparam activityBackgroundColor #F5F5F5
 skinparam activityDiamondBackgroundColor white
-title GearLoop | Damage claim and deposit settlement (US-012)
+title GearLoop | Damage claim lifecycle and deposit settlement (US-012, v1 & v2)
 
 start
-partition "Claim opening | Intended behavior" {
-  :Submit reason and requested VND amount;
-  if (Active session for booking Renter or item Owner?) then (no)
-    :Deny access without changes;
+partition "Claim opening | Renter or Owner (POST /api/claims)" {
+  :Submit bookingId, conditionReportEntryId,\namountRequestedVnd, and reason;
+  if (Active DB session for booking Renter or item Owner?) then (no)
+    :Deny access (401/403);
     stop
   endif
-  if (Booking RETURNED and still within\n48 hours of returnedAt?) then (no)
-    :Reject claim (ERR-USR-012 if late);
+  :Begin ReadCommitted tx (v2: with retry)\nand lock Booking hierarchy (User -> Item -> Booking);
+  if (Booking is RETURNED, 0 existing claims,\nand full deposit still held?) then (no)
+    :Reject claim (409 ERR-USR-018);
     stop
   endif
-  if (Reason cites a RETURN entry marked NOT_OK,\nvalid request amount and deposit still held?) then (no)
-    :Reject claim without changes;
+  if (Within claim_window_hours of returnedAt?) then (no)
+    :Reject expired window (400 ERR-USR-012);
     stop
   endif
-  :Create OPEN claim and notify the other party\nand Administrator (NTF-010);
+  if (Both PICKUP & RETURN reports present,\nreferenced entry is NOT_OK, and 0 < requested <= depositVnd?) then (no)
+    :Reject invalid evidence or amount\n(400 ERR-USR-013 or ERR-USR-005);
+    stop
+  endif
+  :Insert DamageClaim (status = OPEN),\nwrite AuditLog (claim.open), emit NTF-010\nto counterparty & active Admins, and commit;
   note right
     Booking stays RETURNED.
-    No automatic release while
-    OPEN or UNDER_REVIEW.
-    Prisma also defines DISPUTED;
-    this intended RETURNED → RESOLVED
-    flow does not traverse it.
+    Auto-release cron skips any booking
+    that has an associated DamageClaim.
   end note
 }
-partition "Administrator review" {
-  if (Valid ADMIN session?) then (no)
-    :Deny queue and review access;
+partition "Administrator review (optional: POST /api/admin/claims/:id/review)" {
+  if (Active ADMIN session verified in DB?) then (no)
+    :Deny queue and review access (401/403);
     stop
   endif
-  :Request review of a pending claim;
-  if (Conditional OPEN → UNDER_REVIEW succeeds?) then (yes)
-    :Append claim.start_review audit\nin the same transaction;
-  else (no)
-    if (Already UNDER_REVIEW?) then (yes)
-      :Resume without another audit;
+  :Compare PICKUP and RETURN reports side by side\n(checklist snapshots, notes, dated private photos);
+  if (Admin explicitly marks UNDER_REVIEW?) then (yes)
+    :Lock hierarchy + Claim; conditionally move OPEN -> UNDER_REVIEW;
+    if (Changed OPEN -> UNDER_REVIEW?) then (yes)
+      :Append AuditLog claim.start_review once;
+    elseif (Already UNDER_REVIEW?) then (yes)
+      :Idempotent success; no second audit;
     else (no)
-      :Reject stale claim (ERR-USR-018);
+      :Reject stale claim (409 ERR-USR-018);
       stop
     endif
   endif
-  if (Both reports present?) then (no)
-    :Block settlement and retain deposit;
-    stop
-  endif
-  :Compare PICKUP and RETURN side by side:\nchecklist snapshots, notes and dated photos;
 }
-partition "Administrator decision | Intended behavior" {
-  if (Evidence proves new damage?) then (yes)
-    :Choose award in VND;
-  else (no)
-    :Dismiss claim with a 0% award;
-  endif
-  :Submit award and written reason as ADMIN;
-  if (Trimmed reason at least 10 characters?) then (no)
-    :Reject reason (ERR-USR-023);
+partition "Administrator resolution (POST /api/admin/claims/:id/resolve)" {
+  :Submit integer amountAwardedVnd (0..depositVnd)\nand trimmed reason >= 10 chars;
+  if (Trimmed reason >= 10 chars?) then (no)
+    :Reject reason (400 ERR-USR-023);
     stop
   endif
-  if (Integer award from 0 to depositVnd inclusive?) then (no)
-    :Reject award (ERR-USR-019);
+  if (Integer award >= 0?) then (no)
+    :Reject award (400 ERR-USR-019);
     stop
   endif
-  :Begin settlement transaction and recheck\nRETURNED booking and full held balance;
-  if (Still eligible and first writer to change\nUNDER_REVIEW → RESOLVED?) then (no)
-    :Roll back stale decision (ERR-USR-018)\nNo duplicate entries or NTF-011;
+  :Begin ReadCommitted tx (v2: with retry);\nre-verify active ADMIN in DB; acquire ordered locks\n(v1: Booking FOR UPDATE; v2: User -> Item -> Booking -> Claim);
+  if (Booking in (RETURNED, DISPUTED),\nClaim in (OPEN, UNDER_REVIEW),\n2 reports present & full deposit held?) then (no)
+    :Roll back stale/incomplete settlement\n(409 ERR-USR-018 or 400 ERR-USR-013);
     stop
   endif
-  :Record award, resolver and time\nUse one stable ledger eventKey across retries;
-  if (Award > 0?) then (yes)
-    :Append DEDUCT for award;
+  if (0 <= amountAwardedVnd <= heldVnd?) then (no)
+    :Roll back invalid award (400 ERR-USR-019);
+    stop
   endif
-  if (Award < depositVnd?) then (yes)
-    :Append RELEASE for depositVnd minus award;
+  :Conditionally update Claim (OPEN|UNDER_REVIEW -> RESOLVED)\nrecording amountAwardedVnd, resolvedById, resolvedAt;
+  :Use shared eventKey = "claim:<id>:resolve";
+  if (amountAwardedVnd > 0?) then (yes)
+    :Append DepositLedger DEDUCT (amountAwardedVnd);
   endif
-  :Move booking RETURNED → RESOLVED\nAppend audit with administrator, time, reason,\naward and released amount;
-  :Notify Owner and Renter (NTF-011)\nand commit all changes together;
-  note right
-    Any failure rolls back this decision.
-    Only one entry per booking,
-    eventKey and type is allowed.
-  end note
+  if (heldVnd - amountAwardedVnd > 0?) then (yes)
+    :Append DepositLedger RELEASE (heldVnd - amountAwardedVnd);
+  endif
+  :Move Booking -> RESOLVED,\nappend AuditLog (claim.resolve with reason & amounts),\nemit NTF-011 to Owner & Renter, and commit;
 }
 stop
 @enduml

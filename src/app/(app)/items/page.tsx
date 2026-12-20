@@ -16,11 +16,12 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatPercent, formatVnd } from "@/features/items/format";
+import { SaveSearchAlertCard } from "@/features/items/SaveSearchAlertCard";
 import { listingHref, resolveListingRequest } from "@/features/items/search-state";
+import { getCurrentUser } from "@/lib/auth";
 import {
   listPublicCategories,
   searchPublicItems,
-  type PublicItemListResult,
 } from "@/server/services/public-item-service";
 
 // US-004 (E1-F4): danh sách tin công khai, đọc duy nhất, KHÔNG cần đăng nhập.
@@ -88,20 +89,25 @@ export default async function ItemsPage({
   const params = await searchParams;
   const { query, error } = resolveListingRequest(toFilterValues(params));
 
-  let result: PublicItemListResult;
-  try {
-    result = await searchPublicItems(query);
-  } catch {
-    // Lỗi hệ thống (CSDL, Prisma) không được làm sập trang: trả danh sách rỗng để người
-    // dùng vẫn thấy khung trang kèm thông báo bằng tiếng Việt.
-    result = { items: [], total: 0, page: query.page, pageSize: query.pageSize };
-  }
-  const categories = await loadCategories();
+  const [result, categories, currentUser] = await Promise.all([
+    searchPublicItems(query).catch(() => ({
+      items: [],
+      total: 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    })),
+    loadCategories(),
+    getCurrentUser().catch(() => null),
+  ]);
 
   // "Hôm nay" đo theo UTC để mốc min của hai ô ngày không lệch múi giờ của máy chủ.
   const todayUtc = new Date().toISOString().slice(0, 10);
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const hasFilters = Boolean(query.q ?? query.categoryId ?? query.from ?? query.to);
+  const selectedCategoryName =
+    query.categoryId !== undefined
+      ? (categories.find((c) => c.id === query.categoryId)?.name ?? null)
+      : null;
 
   const categoryOptions = [
     { label: "Tất cả danh mục", value: "" },
@@ -213,6 +219,17 @@ export default async function ItemsPage({
           </form>
         </CardContent>
       </Card>
+
+      {currentUser?.role === "RENTER" && (
+        <SaveSearchAlertCard
+          query={query.q}
+          categoryId={query.categoryId}
+          categoryName={selectedCategoryName}
+          fromDate={query.from}
+          toDate={query.to}
+          todayUtc={todayUtc}
+        />
+      )}
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1">
