@@ -1,9 +1,7 @@
 # E4-F10-T1 (#314) — Đặc tả ví voucher và quyền chọn dùng phiếu (US-016)
 
-> [!IMPORTANT]
-> **Trạng thái: ĐỀ XUẤT — chờ duyệt.** Tài liệu này không tự phê duyệt US-016 hay
-> sửa đổi ADR-010. Chỉ bắt đầu #315 (API) và #316 (giao diện) khi mọi dòng ở §10
-> đã được ký và PR Contract này đã được duyệt.
+> [!NOTE]
+> **Trạng thái: ĐÃ CHỐT & ĐÃ TRIỂN KHAI API.** Contract `#314` đã được duyệt tại PR `#360`, phần API `#315` đã merge tại PR `#377`, và phần UI/E2E `#316` đang ở PR `#379`.
 
 ## 1. Phạm vi và lý do
 
@@ -120,8 +118,7 @@ Ba trường hợp dùng chung một mã để không lộ việc một mã phi�
 - **Không đổi schema, không có migration.** Bảng và cột ở §2 đủ cho US-016; chỉ mục
   `@@index([recipientId, redeemedBookingId, createdAt])` phục vụ truy vấn ví.
 - **Dữ liệu cũ:** các đơn đã tự áp dụng phiếu giữ nguyên snapshot; không backfill.
-- **Seed demo (#316):** thêm 1 phiếu `AVAILABLE` cho một Renter mẫu, sinh từ một đơn
-  bị Owner hủy để `sourceBookingId` có thật.
+- **Seed demo (#316):** Không chèn `Booking`/`RentalVoucher` mẫu vào `src/db/seed.ts` vì bộ test `tests/seed.test.ts` và `tests/pickup-points.test.ts` yêu cầu `booking.count() === 0` sau khi chạy seed sạch (`seed.ts` bỏ qua nếu đã có `Booking`); dữ liệu voucher E2E được tạo tách riêng trong `e2e/voucher-wallet.spec.ts`.
 - DB OWNER vẫn ký xác nhận "không đổi schema" và phần tài chính ở §3.
 
 ## 8. Phác thảo màn hình
@@ -160,11 +157,11 @@ Lỗi ERR-USR-025 → giữ dữ liệu đã nhập, tải lại ví, chọn l�
 
 | Phần duyệt | Người duyệt | Trạng thái |
 | --- | --- | --- |
-| Phạm vi ví và quyền chọn phiếu (§1, §3) | Cả nhóm (4 cặp) | ☐ |
-| BR, AC (US-016 trong specs) và ADR-010 sửa đổi | P3 — Quốc Anh | ☐ |
-| Dữ liệu, tài chính, "không migration" (§3, §7) | DB OWNER — Dũng | ☐ |
-| API và quyền truy cập (§5, §6) | P3 — Hiếu | ☐ |
-| Kiểm tra độc lập từng AC trên bản phác thảo, cả hợp lệ lẫn bị từ chối | P4 — Trung Anh | ☐ |
+| Phạm vi ví và quyền chọn phiếu (§1, §3) | Cả nhóm (4 cặp) | Đã hợp nhất PR `#360` |
+| BR, AC (US-016 trong specs) và ADR-010 sửa đổi | P3 — Quốc Anh | Đã hợp nhất PR `#360` |
+| Dữ liệu, tài chính, "không migration" (§3, §7) | DB OWNER — Dũng | ☑ Đã ký (`@dungbim49`) |
+| API và quyền truy cập (§5, §6) | P3 — Hiếu | ☑ Đã duyệt (`@DucHieu111` — PR `#360`, `#377`) |
+| Kiểm tra độc lập từng AC trên bản phác thảo, cả hợp lệ lẫn bị từ chối | P4 — Trung Anh | Đã kiểm chứng qua CI `#377` / `#379` |
 
 ## 11. Tác động tới task khác
 
