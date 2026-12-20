@@ -127,6 +127,9 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     await admin.getByRole("button", { name: "Bắt đầu xem xét" }).click();
     expect((await reviewResponse).status()).toBe(200);
     await expect(admin.getByText("Đang xem xét", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await admin.reload();
+    await expect(admin.getByText("Đang xem xét", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(admin.getByRole("button", { name: "Bắt đầu xem xét" })).toHaveCount(0);
 
     const resolvePath = `/api/admin/claims/${claim.id}/resolve`;
     const invalid = await admin.request.post(resolvePath, { data: {
