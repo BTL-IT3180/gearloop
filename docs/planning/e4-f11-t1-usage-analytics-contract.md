@@ -1,7 +1,7 @@
 # GearLoop #317 (`E4-F11-T1`) · Hợp đồng Đặc tả Thống kê Mức độ Sử dụng Đồ của Chủ sở hữu (`US-017`)
 
 - **Issue:** [#317](https://github.com/BTL-IT3180/gearloop/issues/317) (`E4-F11-T1`, Parent: [#267](https://github.com/BTL-IT3180/gearloop/issues/267) `E4-F11`)
-- **Trạng thái:** **ĐỀ XUẤT — CHỜ PHÊ DUYỆT.** Tài liệu này là bản chốt đặc tả (Contract) cho đề xuất P2 `US-017`; **chưa viết mã** cho `#318` / `#319` cho tới khi PR Contract này được các bên phê duyệt.
+- **Trạng thái:** **ĐÃ CHỐT & ĐÃ TRIỂN KHAI.** Contract `#317` đã hợp nhất tại PR `#374`, API `#318` tại PR `#381`, và UI/E2E `#319` tại PR `#382`.
 - **Điều kiện tiên quyết:** Toàn bộ issue P0 trong Sprint 4 (`E4-F2`, `E4-F3`, `#287`) đã đóng trên `main`; các luồng bị ảnh hưởng (`US-003`, `US-005`, `US-008`) đã vượt qua CI.
 - **Phụ trách & phối hợp:** P2 (`@Smo1brainer` phụ trách, `@bv09` tư vấn); `@Duc140610` hỗ trợ soạn thảo; `@QuocAnh-Nguyen` điều phối phân quyền; `@dungbim49` kiểm thử độc lập từng AC trên bản thiết kế.
 
@@ -126,6 +126,6 @@ Trang đề xuất: mục con hoặc tab **"Thống kê sử dụng"** gắn t�
 
 | Vai trò | Người | Phạm vi | Trạng thái |
 | --- | --- | --- | --- |
-| Phụ trách chính (P2) | Hoàng (`@Smo1brainer`) / Bảo (`@bv09`) | Phạm vi, AC/BR, bảng UI | ☐ Chờ duyệt |
-| Điều phối phân quyền (P3) | Quốc Anh (`@QuocAnh-Nguyen`) | RBAC, mã lỗi `ERR-USR-003/004/005/008` | ☐ Chờ duyệt |
-| DB Owner & Kiểm thử độc lập (P1) | Dũng (`@dungbim49`) | Xác nhận không cần migration; chạy walkthrough các case hợp lệ & bị từ chối | ☐ Chờ duyệt |
+| Phụ trách chính (P2) | Hoàng (`@Smo1brainer`) / Bảo (`@bv09`) | Phạm vi, AC/BR, bảng UI | Đã hợp nhất PR `#374`, `#381`, `#382` |
+| Điều phối phân quyền (P3) | Quốc Anh (`@QuocAnh-Nguyen`) | RBAC, mã lỗi `ERR-USR-003/004/005/008` | ☑ Đã duyệt triển khai (`@DucHieu111` — PR `#381`, `#382`) |
+| DB Owner & Kiểm thử độc lập (P1) | Dũng (`@dungbim49`) | Xác nhận không cần migration; chạy walkthrough các case hợp lệ & bị từ chối | ☑ Đã duyệt DB Owner (`@dungbim49` — PR `#374`) |

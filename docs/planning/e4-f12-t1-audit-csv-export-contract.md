@@ -1,7 +1,7 @@
 # GearLoop #320 (`E4-F12-T1`) · Hợp đồng Đặc tả Xuất Nhật ký Kiểm toán ra Tệp CSV An toàn (`US-018`)
 
 - **Issue:** [#320](https://github.com/BTL-IT3180/gearloop/issues/320) (`E4-F12-T1`, Parent: [#268](https://github.com/BTL-IT3180/gearloop/issues/268) `E4-F12`)
-- **Trạng thái:** **ĐỀ XUẤT — CHỜ PHÊ DUYỆT.** Đây là PR Contract (đặc tả), **chưa có mã triển khai** cho `#321` / `#322`.
+- **Trạng thái:** **ĐÃ CHỐT & ĐÃ TRIỂN KHAI.** Contract `#320` đã hợp nhất tại PR `#383`, API `#321` tại PR `#390`, và UI/E2E `#322` tại PR `#392`.
 - **Phạm vi:** Chỉ xuất **nhật ký kiểm toán (`AuditLog`) đã lọc** ra tệp CSV cho quản trị viên (`ADMIN`), không làm báo cáo tổng hợp hay xuất dữ liệu người dùng thô.
 - **Điều kiện tiên quyết:** Toàn bộ issue P0 đã đóng; phân quyền `US-001` và bộ lọc nhật ký `US-013` đã sẵn sàng và vượt qua CI.
 - **Phụ trách & phối hợp:** P4 (`@tt-dat` phụ trách, `@trunganhpham19` hướng dẫn); `@Duc140610` hỗ trợ soạn thảo; P3 (`@DucHieu111` kiểm thử độc lập, `@QuocAnh-Nguyen` điều phối phân quyền).
@@ -96,6 +96,6 @@ Trên màn hình `M-16` (`/admin/audit-logs`), đặt nút **`Xuất CSV`** ngay
 
 | Vai trò | Người | Phạm vi | Trạng thái |
 | --- | --- | --- | --- |
-| Phụ trách chính (P4) | Đạt (`@tt-dat`) / Trung Anh (`@trunganhpham19`) | Phạm vi, AC/BR, keyset batching | ☐ Chờ duyệt |
-| Kiểm thử độc lập & Phân quyền (P3) | Hiếu (`@DucHieu111`) / Quốc Anh (`@QuocAnh-Nguyen`) | Xác nhận kịch bản kiểm thử (hợp lệ, sai quyền, công thức độc hại) & RBAC | ☐ Chờ duyệt |
-| DB Owner (P1) | Dũng (`@dungbim49`) | Xác nhận không cần migration DB | ☐ Chờ duyệt |
+| Phụ trách chính (P4) | Đạt (`@tt-dat`) / Trung Anh (`@trunganhpham19`) | Phạm vi, AC/BR, keyset batching | Đã hợp nhất PR `#383`, `#390`, `#392` |
+| Kiểm thử độc lập & Phân quyền (P3) | Hiếu (`@DucHieu111`) / Quốc Anh (`@QuocAnh-Nguyen`) | Xác nhận kịch bản kiểm thử (hợp lệ, sai quyền, công thức độc hại) & RBAC | ☑ Đã duyệt (`@DucHieu111` — PR `#383`) |
+| DB Owner (P1) | Dũng (`@dungbim49`) | Xác nhận không cần migration DB | ☑ Đã duyệt qua issue `#320` / `#331` |
