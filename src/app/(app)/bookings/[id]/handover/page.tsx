@@ -10,12 +10,17 @@ import {
 import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
 import { ConditionReportView } from "@/features/bookings/ConditionReportView";
 import { OpenClaimForm } from "@/features/disputes/OpenClaimForm";
+import { BookingReviewForm } from "@/features/reviews/BookingReviewForm";
 import { formatDayRange, formatVnd } from "@/features/items/format";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import { AppError } from "@/server/errors";
 import { getBookingHandoverDetail } from "@/server/services/condition-report.service";
+import {
+  getBookingReviewStatus,
+  type BookingReviewStatusView,
+} from "@/server/services/review.service";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +107,26 @@ export default async function BookingHandoverPage({
     handoverOtc,
     claim,
   } = detail;
+
+  let reviewStatus: BookingReviewStatusView | null = null;
+  const isBookingParticipant =
+    (user.role === "OWNER" || user.role === "RENTER") &&
+    (user.id === booking.renterId || user.id === booking.ownerId);
+  if (isBookingParticipant) {
+    try {
+      reviewStatus = await getBookingReviewStatus(user, booking.id);
+    } catch (error) {
+      if (!(error instanceof AppError)) {
+        throw error;
+      }
+    }
+  }
+  const counterpartyId =
+    user.id === booking.renterId ? booking.ownerId : booking.renterId;
+  const counterpartyRoleLabel =
+    user.id === booking.renterId ? "Chủ thiết bị" : "Người thuê";
+  const counterpartyName =
+    user.id === booking.renterId ? booking.ownerName : booking.renterName;
   const backHref =
     user.role === "OWNER"
       ? "/requests"
@@ -174,13 +199,23 @@ export default async function BookingHandoverPage({
             <div>
               Người thuê
               <strong className="mt-1 block text-[var(--color-navy)]">
-                {booking.renterName}
+                <Link
+                  href={`/users/${booking.renterId}`}
+                  className="underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-[var(--color-green)]"
+                >
+                  {booking.renterName}
+                </Link>
               </strong>
             </div>
             <div>
               Chủ thiết bị
               <strong className="mt-1 block text-[var(--color-navy)]">
-                {booking.ownerName}
+                <Link
+                  href={`/users/${booking.ownerId}`}
+                  className="underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-[var(--color-green)]"
+                >
+                  {booking.ownerName}
+                </Link>
               </strong>
             </div>
             <div>
@@ -305,6 +340,18 @@ export default async function BookingHandoverPage({
           bookingId={booking.id}
           depositVnd={booking.depositVnd}
           entries={returnReport.entries.filter(({ state }) => state === "NOT_OK")}
+        />
+      )}
+
+      {reviewStatus && (
+        <BookingReviewForm
+          bookingId={booking.id}
+          itemTitle={booking.itemTitle}
+          bookingStatus={booking.status}
+          counterpartyId={counterpartyId}
+          counterpartyRoleLabel={counterpartyRoleLabel}
+          counterpartyName={counterpartyName}
+          initialStatus={reviewStatus}
         />
       )}
     </div>

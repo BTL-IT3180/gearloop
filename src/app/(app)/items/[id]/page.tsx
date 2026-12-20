@@ -22,12 +22,17 @@ import {
   type BookingViewerState,
 } from "@/features/bookings/BookingRequestForm";
 import { formatDayRange, formatPercent, formatVnd } from "@/features/items/format";
+import { formatAverageRating } from "@/features/reviews/UserReviewSummaryCard";
 import { getCurrentUser } from "@/lib/auth";
 import { AppError } from "@/server/errors";
 import {
   getPublicItemDetail,
   type PublicItemDetail,
 } from "@/server/services/public-item-service";
+import {
+  getItemOwnerReviewSummary,
+  type UserReviewSummaryView,
+} from "@/server/services/review.service";
 
 // Tin công khai thay đổi liên tục (ẩn/khoá chủ, booking chiếm lịch) nên luôn dựng trang theo yêu cầu.
 export const dynamic = "force-dynamic";
@@ -211,18 +216,54 @@ function AvailabilityCard({
   );
 }
 
-function OwnerCard({ owner }: { owner: PublicItemDetail["owner"] }) {
+function OwnerCard({
+  owner,
+  reviewSummary,
+}: {
+  owner: PublicItemDetail["owner"];
+  reviewSummary: UserReviewSummaryView | null;
+}) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Chủ thiết bị</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         <p className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-main)]">
           <Icon name="user" size={18} className="text-[var(--color-text-muted)]" />
-          {owner.fullName}
+          {reviewSummary ? (
+            <Link
+              href={`/users/${reviewSummary.targetUserId}`}
+              className="underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-[var(--color-green)]"
+            >
+              {owner.fullName}
+            </Link>
+          ) : (
+            owner.fullName
+          )}
         </p>
-        <p className="mt-3 border-t border-[var(--color-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--color-text-muted)]">
+        {reviewSummary && (
+          <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-3 py-2.5 text-xs text-[var(--color-text-main)]">
+            {reviewSummary.reviewCount > 0 &&
+            reviewSummary.averageRating !== null ? (
+              <p className="font-semibold text-[var(--color-navy)] tabular-nums">
+                ★ {formatAverageRating(reviewSummary.averageRating)} / 5 ·{" "}
+                {reviewSummary.reviewCount} lượt đánh giá
+              </p>
+            ) : (
+              <p className="font-medium text-[var(--color-text-muted)]">
+                Chưa có đánh giá nào (0 lượt).
+              </p>
+            )}
+            <Link
+              href={`/users/${reviewSummary.targetUserId}`}
+              className="mt-1 inline-block font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+            >
+              Xem hồ sơ uy tín →
+            </Link>
+          </div>
+        )}
+        <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--color-text-muted)]">
           GearLoop chỉ hiển thị tên chủ thiết bị; không công khai email, số điện thoại và mọi
           thông tin liên hệ khác.
         </p>
@@ -253,6 +294,16 @@ export default async function ItemDetailPage({
   }
 
   const user = await getCurrentUser();
+  let ownerReviewSummary: UserReviewSummaryView | null = null;
+  if (user) {
+    try {
+      ownerReviewSummary = await getItemOwnerReviewSummary(user, detail.id);
+    } catch (error) {
+      if (!(error instanceof AppError)) {
+        throw error;
+      }
+    }
+  }
   const viewerState: BookingViewerState = !user
     ? "guest"
     : user.role === "RENTER"
@@ -358,7 +409,7 @@ export default async function ItemDetailPage({
               replacementValueVnd={detail.replacementValueVnd}
             />
             <AvailabilityCard availabilityWindows={detail.availabilityWindows} />
-            <OwnerCard owner={detail.owner} />
+            <OwnerCard owner={detail.owner} reviewSummary={ownerReviewSummary} />
           </aside>
         </div>
       </div>
