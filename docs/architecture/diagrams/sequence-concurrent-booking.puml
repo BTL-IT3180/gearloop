@@ -4,19 +4,20 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam sequenceMessageAlign left
 hide footbox
-title US-005  |  Two renters request the same available days
+title US-005  |  Concurrent booking requests, PickupPoint snapshot (v2) and RentalVoucher redemption
 actor "Renter A" as A
 actor "Renter B" as B
 boundary "Booking route\nwithApi" as H
-control "Booking service" as S
-entity "bookingRepository" as R
-entity "Ledger and notification\nrepositories" as N
+control "BookingService\ncreateBookingRequest" as S
+entity "bookingRepository &\nrowLockRepository" as R
+entity "Ledger & notification\nrepositories" as N
 participant "Prisma Client" as P
 database "PostgreSQL" as D
 
 note over A,H
-  Both clients send { itemId, startDate, endDate }.
-  US-005 also specifies a PickupPoint, absent from the current API and schema.
+  v1: { itemId, startDate, endDate }; oldest unused RentalVoucher auto-applied (ADR-010); no PickupPoint.
+  v2 (#289, #315): { itemId, startDate, endDate, pickupPointId?, voucherId? };
+  PickupPoint snapshot required when item has active pickup points; Renter selects 0 or 1 voucherId.
 end note
 par Independent request A
   A -> H : POST /api/bookings
@@ -26,83 +27,83 @@ else Independent request B
   H -> S : createBookingRequest(userB, body)
 end
 note over H,D
-  The following interaction runs independently for each request, not in a loop.
-  Each invocation has its own transaction. Either A or B can win.
+  Each invocation runs independently in its own Serializable transaction. Either A or B can win.
 end note
-S -> S : requireRole(RENTER)
-S -> R : findUserById(actor.id)
-R -> P : user.findUnique
-P -> D : Read role and isActive
-P --> R : Account
-R --> S : Current role and account state
-S -> S : Check active RENTER and item ID\nUTC today <= startDate <= endDate
-break Invalid session, role, account or input
+S -> S : assertActiveActor(RENTER) + parseCreateBookingInput\n(UTC today <= startDate <= endDate)
+break Invalid session, role, locked account or date range
   S --> H : AppError before transaction
-  H --> A : 401 / 403 / 400 if A failed
-  note over A,B : The same rejection applies independently to B.
+  H --> A : 401 / 403 / 400 (same applies independently to B)
 end
 
-group One Serializable transaction per valid request
+group One Serializable transaction per valid request (runSerializableTransaction)
   S -> P : $transaction(callback, Serializable)
-  P -> D : BEGIN SERIALIZABLE
+  P -> D : BEGIN ISOLATION LEVEL SERIALIZABLE
+  S -> R : lockCreateBookingParticipants(tx, itemId, renterId)
+  R -> P : Rank 1 User (FOR SHARE) -> Rank 2 Item (FOR SHARE)
+  P -> D : Acquire ordered row locks
   S -> R : findItemForBooking(tx, itemId)
-  R -> P : item.findUnique
-  P -> D : Read item, owner, rate tiers and deposit policy
-  R --> S : Item and pricing inputs
-  S -> S : Require ACTIVE item, active owner and a different renter
+  R -> P : item.findUnique (owner, rateTiers, depositPolicy)
+  P -> D : SELECT item & pricing inputs
+  S -> S : Require ACTIVE item, active owner, renterId != ownerId
   S -> R : findPolicyValue(tx, deposit_cap_percent)
-  R -> P : policySetting.findUnique
-  P -> D : Read cap
-  R --> S : Deposit cap
-  S -> S : Compute totalVnd from tier and inclusive days;\ndepositVnd from replacementValueVnd and capped policy
-  break Unavailable item, invalid pricing or self-booking
-    S -> P : Throw ERR-USR-004 or ERR-USR-022
-    P -> D : ROLLBACK
-    S --> H : 404 or 400 for this request
+  P -> D : SELECT deposit cap
+  S -> S : resolveBookingPricing (inclusive days, RateTier, capped DepositPolicy)
+  opt v2 PickupPoint validation (#289)
+    S -> R : findActiveItemPickupPoint(tx, itemId, pickupPointId)
+    P -> D : Verify active ItemPickupPoint; snapshot name/address/area
   end
-  S -> R : createBooking(tx, dates, totalVnd, depositVnd)
-  R -> P : booking.create
-  P -> D : INSERT Booking (REQUESTED)
-  R --> S : Provisional bookingId
-  S -> R : reserveFreeCalendarDays(tx, itemId, bookingId, dates)
-  R -> P : calendarDay.updateMany
-  P -> D : Set BOOKED and bookingId within range\nonly if FREE and bookingId IS NULL
-  alt Too few days updated
-    P --> R : count < inclusive days
-    R --> S : reservedCount
-    S -> P : Throw ERR-USR-001
-    P -> D : ROLLBACK including any reserved days
-    S --> H : AppError(ERR-USR-001)
-  else Serialization failure or deadlock during transaction
-    D --> P : 40001 or 40P01
+  opt RentalVoucher lookup (v1: oldest unused; v2 #315: selected voucherId)
+    S -> R : findVoucherByIdForRecipient(tx, voucherId, renterId)
+    P -> D : SELECT RentalVoucher WHERE recipientId = renterId
+    alt Voucher missing, not owned, or redeemedBookingId IS NOT NULL
+      S -> P : Throw ERR-USR-025
+      P -> D : ROLLBACK
+      S --> H : 400/409 ERR-USR-025
+    else Eligible unused voucher
+      S -> S : voucherDiscountVnd = floor(totalVnd * discountPercent / 100)\ntotalVnd = pricing.totalVnd - voucherDiscountVnd
+    end
+  end
+  break Unavailable item, invalid pricing, self-booking, or missing pickupPoint
+    S -> P : Throw ERR-USR-004 / ERR-USR-022 / ERR-USR-005
     P -> D : ROLLBACK
-    P --> S : Concurrency conflict (e.g. P2034)
-    S --> H : AppError(ERR-SYS-002)
-  else All days reserved and transaction succeeds
-    R --> S : reservedCount = inclusive days
+    S --> H : 404 or 400
+  end
+  S -> R : createBooking(tx, dates, totalVnd, depositVnd,\nvoucherDiscountVnd, appliedVoucherId, pickupPoint*)
+  R -> P : booking.create
+  P -> D : INSERT Booking (status = REQUESTED)
+  S -> R : reserveFreeCalendarDays(tx, itemId, bookingId, dates)
+  R -> P : calendarDay.updateMany (kind=FREE, bookingId IS NULL)
+  P -> D : Set kind=BOOKED, bookingId for inclusive range
+  alt Too few days updated
+    S -> R : findCalendarDaysInRange(tx)
+    S -> P : Throw ERR-USR-001 (if BOOKED conflict) or ERR-USR-005 (if BLOCKED/unopened)
+    P -> D : ROLLBACK including Booking & any reserved days
+    S --> H : 409 ERR-USR-001 or 400 ERR-USR-005
+  else Serialization failure or deadlock
+    D --> P : SQLSTATE 40001 or 40P01
+    P -> D : ROLLBACK
+    S --> H : 409 ERR-SYS-002
+  else All days reserved
+    opt voucherDiscountVnd > 0
+      S -> R : redeemVoucher(tx, voucherId, bookingId, now)
+      R -> P : rentalVoucher.updateMany (WHERE redeemedBookingId IS NULL)
+      P -> D : Mark voucher redeemed (require count = 1, else throw ERR-USR-025 & ROLLBACK)
+    end
     opt depositVnd > 0
       S -> S : appendDepositEntry(tx, DEPOSIT_HELD, depositVnd)
-      S -> N : Lock booking, check balance and insertDepositEntry(tx)
-      N -> P : Append with stable hold eventKey
+      S -> N : insertDepositEntry(tx, eventKey="booking:<id>:hold")
       P -> D : INSERT DepositLedger (DEPOSIT_HELD)
     end
-    S -> R : transitionBookingStatus(tx); createAuditLog(tx)
-    R -> P : Guarded update then audit insert
-    P -> D : REQUESTED to DEPOSIT_HELD (one row)\nAuditLog booking.create with rate and deposit percentage
-    S -> N : emitNotification via notificationRepository.create(tx)
-    N -> P : notification.create
-    P -> D : INSERT NTF-001 for Owner
+    S -> R : transitionBookingStatus(tx, REQUESTED -> DEPOSIT_HELD)
+    P -> D : Guarded UPDATE Booking (1 row)
+    S -> N : recordBookingCreatedEffects(tx): AuditLog (booking.create)\n+ Notification NTF-001 for Owner
+    P -> D : INSERT AuditLog & Notification
     S -> R : findBookingById(tx, bookingId)
-    R -> P : booking.findUnique
-    P -> D : Read detail with ledger
-    R --> S : Booking detail
-    S --> P : Complete callback
     P -> D : COMMIT
-    P --> S : Committed booking
     S --> H : BookingView (DEPOSIT_HELD)
   end
 end
-note over S,D : Any failed write rolls back this request. The loser leaves no booking,\nhold, calendar changes, audit or notification.
+note over S,D : Any failure rolls back the entire transaction. The loser leaves no booking,\nvoucher redemption, deposit hold, calendar change, audit or notification.
 == Responses for two eligible requests, in either order ==
 alt A wins
   H --> A : 200 { data: booking A }

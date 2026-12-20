@@ -5,53 +5,60 @@ skinparam shadowing false
 skinparam defaultFontName DejaVu Sans
 skinparam activityFontSize 14
 skinparam activityDiamondFontSize 13
-title GearLoop — Deposit reconciliation on read (US-009)
+title GearLoop — Deposit auto-release: v1 (on read) vs v2 (scheduled cron, race & idempotency)
 
 start
-:Open deposit history;
-if (Authenticated Owner or Renter?) then (no)
-  :Deny access without reconciliation;
-  stop
+if (Execution trigger?) then (v1: Owner/Renter reads /deposits)
+  :Authenticate active Owner or Renter\nand scope to participant's bookings;
+else (v2 #284: Scheduled GET /api/cron/deposits)
+  :Verify Authorization: Bearer CRON_SECRET\n(>= 32 chars, timingSafeEqual);
+  if (Secret valid?) then (no)
+    :Reject request (401 ERR-SYS-003 / 500 ERR-SYS-001);
+    stop
+  endif
+  note right
+    v2 (#284): GET /deposits (listUserDepositHistory)
+    is a pure RepeatableRead query with no mutations.
+    Cron runs every minute via vercel.json (* * * * *)
+    and calls settleDueDeposits() across all bookings.
+  end note
 endif
-:Scope by Item.ownerId for Owner\nor Booking.renterId for Renter;
-:Read claim_window_hours (default 48 hours);
-if (Valid positive hours and cutoff?) then (no)
-  :Fail the read (ERR-SYS-001);
-  stop
-endif
-:Select scoped RETURNED bookings where\nnow ≥ returnedAt + claim window\nand no DamageClaim exists;
-note right
-  Exclude early or closed bookings and
-  any claim, including OPEN,
-  UNDER_REVIEW and RESOLVED.
-end note
-while (Another eligible booking ID?) is (yes)
-  :Begin a Read Committed transaction\nand lock the RETURNED row FOR UPDATE;
-  if (Row locked and still in scope,\ndue and free of claims?) then (no)
-    :Skip without changes after a competing\nsettlement or eligibility change;
+:Read PolicySetting claim_window_hours (default 48h)\nand compute cutoff = now - claim_window_hours;
+:Query candidate RETURNED bookings where\nreturnedAt <= cutoff AND no DamageClaim exists;
+while (Another candidate booking ID?) is (yes)
+  :Begin ReadCommitted transaction (with retry)\nand acquire ordered row locks:\nRank 1 User (SHARE) -> Rank 2 Item (SHARE)\n-> Rank 3 Booking (FOR UPDATE);
+  :Re-query booking with status = RETURNED,\nreturnedAt <= cutoff AND claims: none;
+  if (Still eligible after acquiring lock?\n[Concurrent claim race check]) then (no)
+    :Skip without changes!\n(A concurrent openClaim won the lock\nor booking was already CLOSED by a prior run);
   else (yes)
-    :Calculate original hold and current balance;
-    if (Hold equals depositVnd\nand balance equals hold?) then (no)
-      :Skip incomplete or settled ledger;
-    else (yes)
-      if (Positive balance?) then (yes)
-        :Append RELEASE for the full balance\nwith a stable per-booking event key;
-      else (zero)
-        :Skip RELEASE and NTF-009 for a zero deposit;
-      endif
-      :Attempt RETURNED to CLOSED\nwith a conditional update;
-      if (Exactly one row changed?) then (no)
-        :Roll back this booking including any RELEASE\nand fail the read (ERR-SYS-001);
-        stop
-      endif
-      :Write AuditLog ledger.auto_release\nwith actorId = null;
-      if (Released a positive amount?) then (yes)
-        :Notify Renter and Owner (NTF-009);
-      endif
+    :Verify held ledger total == depositVnd\nand balance == held (checkFullDepositHeld);
+    if (Ledger consistent?) then (no)
+      :Roll back and throw ERR-SYS-001;
+      stop
+    endif
+    if (balanceVnd > 0?) then (yes)
+      :Append DepositLedger RELEASE for balanceVnd\nwith stable eventKey = "booking:<id>:auto-release";
+      note right
+        Idempotency guard:
+        UNIQUE(bookingId, eventKey, type) +
+        guarded RETURNED -> CLOSED update
+        guarantee re-running cron never releases twice.
+      end note
+    else (zero deposit)
+      :Skip RELEASE entry and NTF-009;
+    endif
+    :Conditionally update Booking RETURNED -> CLOSED;
+    if (Exactly 1 row updated?) then (no)
+      :Roll back this booking (including RELEASE)\nand throw ERR-SYS-001;
+      stop
+    endif
+    :Write AuditLog ledger.auto_release (actorId = null);
+    if (balanceVnd > 0?) then (yes)
+      :Notify Renter and Owner (NTF-009);
     endif
   endif
   :Commit this booking's transaction;
 endwhile (no)
-:Return scoped balances and ledger entries\nwith the latest entries first;
+:Return { examinedCount, settledCount } (v2 cron)\nor scoped deposit history (v1 read);
 stop
 @enduml

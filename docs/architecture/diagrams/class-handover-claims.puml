@@ -10,23 +10,26 @@ skinparam nodesep 45
 skinparam ranksep 55
 hide circle
 hide empty members
-title GearLoop | Handover evidence and damage claims
+title GearLoop | Handover evidence and damage claims (conceptual roles vs persisted User.role)
 
-abstract class User {
+class User <<persisted entity>> {
   fullName : String
+  role : Role {ADMIN | OWNER | RENTER}
   isActive : Boolean
 }
-class Renter {
-  +confirmPickup(booking, report)
-  +openClaim(booking, reason, amount)
+class Renter <<conceptual role>> {
+  +uploadConditionPhoto(booking, PICKUP)
+  +confirmPickup(booking, report, otcCode)
+  +openClaim(booking, entry, reason, amount)
 }
-class Owner {
-  +confirmReturn(booking, report)
-  +openClaim(booking, reason, amount)
+class Owner <<conceptual role>> {
+  +uploadConditionPhoto(booking, RETURN)
+  +confirmReturn(booking, report, otcCode)
+  +openClaim(booking, entry, reason, amount)
 }
-class Administrator {
+class Administrator <<conceptual role>> {
   +startReview(claim)
-  +resolve(claim, awardVnd, reason)
+  +resolve(claim, amountAwardedVnd, reason)
 }
 User <|-- Renter
 User <|-- Owner
@@ -35,22 +38,32 @@ User <|-- Administrator
 class Booking <<shared concept>> {
   status : BookingStatus
   depositVnd : Integer {readOnly}
+  pickupPointSnapshot : String [0..1] {readOnly}
   returnedAt : DateTime [0..1]
   +confirmPickup(report)
   +confirmReturn(report)
   +heldBalanceVnd() : Integer
   +resolveClaim(claim)
 }
-class ConditionReport <<immutable>> {
-  phase : ReportPhase
+class ConditionReport <<append-only>> {
+  phase : ReportPhase {PICKUP | RETURN}
   note : String [0..1]
   createdAt : DateTime
   +containsDamage() : Boolean
 }
-class ConditionReportEntry <<immutable>> {
+class ConditionPhotoUpload <<v2 #281/#282>> {
+  filename : String
+  phase : ReportPhase
+  mimeType : String
+  sizeBytes : Integer
+  capturedAt : DateTime
+  attachedAt : DateTime [0..1]
+  expiresAt : DateTime
+}
+class ConditionReportEntry <<append-only>> {
   labelSnapshot : String {readOnly}
   requiredSnapshot : Boolean {readOnly}
-  state : ReportItemState
+  state : ReportItemState {OK | NOT_OK}
   note : String [0..1]
   photoUrl : String [0..1]
 }
@@ -60,16 +73,16 @@ class ChecklistTemplateItem {
   +appliesTo(category) : Boolean
 }
 class DamageClaim {
-  status : ClaimStatus
+  status : ClaimStatus {OPEN | UNDER_REVIEW | RESOLVED}
   reason : String
   amountRequestedVnd : Integer
   amountAwardedVnd : Integer [0..1]
   resolvedAt : DateTime [0..1]
   +startReview()
-  +resolve(awardVnd, reason)
+  +resolve(amountAwardedVnd, reason)
 }
 class DepositLedger <<append-only entry>> {
-  type : LedgerEntryType
+  type : LedgerEntryType {DEPOSIT_HELD | RELEASE | DEDUCT}
   amountVnd : Integer {positive}
   eventKey : String
   reason : String
@@ -88,6 +101,9 @@ Booking "1" -- "0..2" ConditionReport : one per phase
 ConditionReport "1" *-- "0..*" ConditionReportEntry : evidence entries
 ChecklistTemplateItem "1" -- "0..*" ConditionReportEntry : templates
 User "1" -- "0..*" ConditionReport : submits
+User "1" -- "0..*" ConditionPhotoUpload : uploads
+Booking "1" -- "0..*" ConditionPhotoUpload : scoped to
+ConditionReport "0..1" -- "0..*" ConditionPhotoUpload : attaches
 Booking "1" -- "0..*" DamageClaim : concerns
 User "1" -- "0..*" DamageClaim : opens
 Administrator "0..1" -- "0..*" DamageClaim : resolves
@@ -98,9 +114,11 @@ DamageClaim ..> ConditionReport : uses both phases
 DamageClaim ..> DepositLedger : settlement entries
 
 legend bottom
-  Only the booking's Renter (PICKUP) and item's Owner (RETURN) report and may open a claim.
-  Each report has at most one entry per checklist template item and immutable snapshots.
-  Claim resolution changes RETURNED to RESOLVED and writes at most one DEDUCT and one RELEASE.
+  Design vs persisted data: Renter, Owner, and Administrator are conceptual role specializations;
+  PostgreSQL stores a single User table with a Role enum (ADMIN | OWNER | RENTER).
+  Only the booking's Renter (PICKUP) and item's Owner (RETURN) report (with v2 OTC #290) and may open a claim.
+  ConditionReport, ConditionReportEntry, and attached ConditionPhotoUpload are DB append-only (v2 #283).
+  Claim resolution changes RETURNED/DISPUTED to RESOLVED and writes at most one DEDUCT and one RELEASE.
   NULL creator or actor means an automatic system action; NULL resolver means unresolved.
 endlegend
 @enduml

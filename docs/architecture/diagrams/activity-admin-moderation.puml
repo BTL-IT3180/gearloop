@@ -6,56 +6,57 @@ skinparam defaultFontName DejaVu Sans
 skinparam defaultFontSize 14
 skinparam activityBackgroundColor #F5F5F5
 skinparam activityDiamondBackgroundColor white
-title GearLoop | Administrative moderation (US-013)
+title GearLoop | Administrative moderation and Q9 blocking rules (US-013, v1 & v2)
 
 start
-partition "Administrator | Intended behavior" {
-  :Select a User or Item and moderation action;
-  if (Valid ADMIN session?) then (no)
-    :Deny moderation (ERR-USR-008);
+partition "Administrator moderation (implemented #253; Q9 synced v2 #278/#280)" {
+  :Select User (lock/unlock) or Item (suspend/restore)\nand enter moderation reason;
+  if (Active ADMIN session verified in DB?) then (no)
+    :Deny moderation (401/403 ERR-USR-008);
     stop
   endif
-  if (Target exists?) then (no)
-    :Reject missing target;
+  if (Trimmed reason >= 10 characters?) then (no)
+    :Reject reason (400 ERR-USR-023);
     stop
   endif
-  if (Trimmed reason at least 10 characters?) then (no)
-    :Reject reason (ERR-USR-023);
+  :Begin transaction and acquire ordered row locks\n(v2 #280: User -> Item -> Booking -> DamageClaim);
+  if (Target exists and transition valid?\nCannot lock self or another ADMIN) then (no)
+    :Reject (ERR-USR-004, ERR-USR-008 or ERR-SYS-002);
     stop
   endif
-  :Check the current state against the selected action;
   note right
-    Lock: active account. Unlock: inactive account.
+    Lock: active non-ADMIN user. Unlock: inactive user.
     Suspend: ACTIVE item. Restore: SUSPENDED item.
-    ARCHIVED belongs to the Owner's workflow.
+    Owner cannot edit/reactivate SUSPENDED item (ERR-USR-008).
   end note
-  if (Valid transition?) then (no)
-    :Reject invalid source state;
-    stop
-  endif
-  if (Lock or suspend?) then (yes)
-    :Check bookings involving the target account or item;
-    if (Any DEPOSIT_HELD, APPROVED, PICKED_UP\nor RETURN_PENDING booking?) then (yes)
-      :Show blocking bookings and keep target unchanged\nLock: ERR-USR-024 / Suspend: ERR-USR-020;
+  if (Action type?) then (Lock user)
+    :Inspect bookings where user is Renter or Item Owner\n(Q9 Table a: A1-A9 in moderation-policy.service.ts);
+    if (Any in-progress booking [DEPOSIT_HELD, APPROVED, PICKED_UP]\nOR any unresolved claim [OPEN, UNDER_REVIEW]\nOR DISPUTED with deposit balance > 0\nOR RETURNED with balance > 0 & within claim_window_hours?) then (yes)
+      :Block user lock (409 ERR-USR-024)\nand keep account active;
       stop
     endif
-    if (Lock account?) then (yes)
-      :Set User.isActive to false\nBlock login and existing sessions;
-      :Notify the locked User (NTF-012);
-    else (suspend item)
-      :Move Item from ACTIVE to SUSPENDED\nHide listing and block new bookings;
-      :Notify the Owner (NTF-013);
+    note right
+      RETURNED past claim_window_hours with no
+      OPEN/UNDER_REVIEW claim does NOT block lock.
+    end note
+    :Set User.isActive = false (blocks login & live sessions)\nand emit NTF-012 to locked User;
+  elseif (Suspend item)
+    :Inspect bookings for target Item\n(Q9 Table b: B1-B7 in moderation-policy.service.ts);
+    if (Any in-progress booking\n[DEPOSIT_HELD, APPROVED, PICKED_UP]?) then (yes)
+      :Block item suspension (409 ERR-USR-020)\nand keep Item ACTIVE;
+      stop
     endif
-  else (unlock or restore)
-    if (Unlock account?) then (yes)
-      :Set User.isActive to true\nAllow login with existing role;
-    else (restore item)
-      :Move Item from SUSPENDED to ACTIVE\nApply normal visibility and booking rules;
-    endif
-    :Skip notification for either reversal;
+    note right
+      RETURNED bookings (even with open claims)
+      do NOT block suspending an item.
+    end note
+    :Set Item.status = SUSPENDED (hides listing & blocks bookings)\nand emit NTF-013 to Owner;
+  elseif (Unlock user)
+    :Set User.isActive = true (no notification);
+  else (Restore item)
+    :Set Item.status = ACTIVE (no notification);
   endif
-  :Append immutable AuditLog with administrator,\ntime, action, target, reason and before/after states;
-  :Commit together without deleting any history;
+  :Append immutable AuditLog (actor, reason, before/after state)\nand commit atomically without deleting history;
 }
 stop
 @enduml

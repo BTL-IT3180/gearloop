@@ -6,59 +6,65 @@ skinparam defaultFontName DejaVu Sans
 skinparam defaultFontSize 14
 skinparam activityBackgroundColor #F5F5F5
 skinparam activityDiamondBackgroundColor white
-title GearLoop | Pickup and return (US-010, US-011)
+title GearLoop | Pickup and return with PickupPoint & one-time OTC (US-010, US-011)
 
 start
-partition "Pickup at the agreed point | Renter" {
-  :Renter inspects the item, records existing defects\nand submits the PICKUP checklist and photos;
-  if (Active session for this booking's Renter?) then (no)
-    :Deny pickup without changes;
+:Booking APPROVED with immutable PickupPoint snapshot (v2 #289)\nand one-time OTC pair stored in AuditLog (v2 #290);
+partition "Pickup at the agreed PickupPoint | Renter" {
+  :Owner views pickup OTC on their session\nand shares it in person with Renter;
+  :Renter inspects item, uploads private condition photos\n(v2 ConditionPhotoUpload #281/#282) and submits\nPICKUP checklist + otcCode (+ optional idempotencyKey);
+  if (Active Renter session matching Booking.renterId?) then (no)
+    :Deny pickup (401/403 ERR-USR-008);
     stop
   endif
-  if (APPROVED and no PICKUP report?) then (no)
-    :Reject pickup (ERR-USR-016);
+  if (Replay with matching idempotencyKey & fingerprint?) then (yes)
+    :Return existing PICKED_UP handover view (idempotent);
     stop
   endif
-  :Check every category entry for OK or NOT_OK,\na note for each NOT_OK, 1–10 valid JPG/PNG\nphotos in total and a valid capturedAt;
-  if (Evidence complete?) then (no)
-    :Reject report (ERR-USR-013)\nKeep APPROVED;
+  if (Booking APPROVED and no PICKUP report yet?) then (no)
+    :Reject pickup (409 ERR-USR-016);
     stop
   endif
-  :Conditionally move APPROVED → PICKED_UP\nand save the read-only PICKUP report\nwith checklist snapshots;
-  :Append booking.pickup audit with capturedAt\nand notify Owner (NTF-007);
-  if (Serializable transaction committed?) then (no)
-    :Roll back this pickup attempt,\nincluding audit and notification;
+  if (v2 #290: Pickup OTC matches SHA-256 hash,\ncorrect phase, and unused?) then (no)
+    :Reject invalid/wrong-phase OTC (400 ERR-USR-005);
     stop
   endif
+  if (Complete category checklist, NOT_OK notes,\n1-10 valid JPG/PNG photos & valid capturedAt?) then (no)
+    :Reject report (400 ERR-USR-013); keep APPROVED;
+    stop
+  endif
+  :In Serializable tx (with ordered row locks):\nMove APPROVED -> PICKED_UP directly,\nsave append-only PICKUP report + attach photos (#283),\nlog booking.pickup (with otcCodeHash) & emit NTF-007;
 }
-partition "Return at the agreed point | Owner" {
-  :Owner inspects the returned item against PICKUP\nand submits the RETURN checklist and photos;
-  if (Active session for this item's Owner?) then (no)
-    :Deny return without changes;
+partition "Return at the agreed PickupPoint | Owner" {
+  :Renter views return OTC on their session\nand shares it in person with Owner;
+  :Owner inspects returned item against PICKUP report,\nuploads private condition photos and submits\nRETURN checklist + otcCode (+ optional idempotencyKey);
+  if (Active Owner session matching Item.ownerId?) then (no)
+    :Deny return (401/403 ERR-USR-008);
     stop
   endif
-  if (PICKED_UP and no RETURN report?) then (no)
-    :Reject return (ERR-USR-017);
+  if (Replay with matching idempotencyKey & fingerprint?) then (yes)
+    :Return existing RETURNED handover view (idempotent);
     stop
   endif
-  :Check every category entry for OK or NOT_OK,\na note for each NOT_OK, 1–10 valid JPG/PNG\nphotos in total and a valid capturedAt;
-  if (Evidence complete?) then (no)
-    :Reject report (ERR-USR-013)\nKeep PICKED_UP;
+  if (Booking PICKED_UP and no RETURN report yet?) then (no)
+    :Reject return (409 ERR-USR-017);
     stop
   endif
-  :Conditionally move PICKED_UP → RETURNED\nDatabase trigger sets returnedAt once in UTC;
-  :Save the read-only RETURN report with snapshots,\nappend booking.return audit with capturedAt\nand notify Renter (NTF-008);
-  if (Serializable transaction committed?) then (no)
-    :Roll back this return attempt,\nincluding audit and notification;
+  if (v2 #290: Return OTC matches SHA-256 hash,\ncorrect phase, and unused?) then (no)
+    :Reject invalid/wrong-phase OTC (400 ERR-USR-005);
     stop
   endif
+  if (Complete category checklist, NOT_OK notes,\n1-10 valid JPG/PNG photos & valid capturedAt?) then (no)
+    :Reject report (400 ERR-USR-013); keep PICKED_UP;
+    stop
+  endif
+  :In Serializable tx (with ordered row locks):\nMove PICKED_UP -> RETURNED directly\n(DB trigger sets Booking.returnedAt once in UTC),\nsave append-only RETURN report + attach photos (#283),\nlog booking.return (with otcCodeHash) & emit NTF-008;
 }
-:Use returnedAt + 48 hours as the claim deadline\nand earliest automatic release without a claim;
+:Set claim window deadline = returnedAt + claim_window_hours (default 48h);
 if (Any RETURN entry marked NOT_OK?) then (yes)
-  :Allow either party to request a claim\nwithin the window (US-012);
+  :Allow Renter or Owner to open a DamageClaim\nwithin the claim window (US-012);
 else (no)
-  :No damage claim is eligible;
+  :No damage claim eligible; scheduled cron (v2 #284)\nauto-releases deposit after claim window expires;
 endif
-:Keep the deposit held pending settlement (US-009);
 stop
 @enduml

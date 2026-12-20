@@ -4,135 +4,112 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam sequenceMessageAlign left
 hide footbox
-title US-012  |  Review and intended damage-claim resolution
-actor Admin as A
-boundary "Dispute page /\nadmin claim route" as H
-control "ClaimReviewService\n(implemented)" as R
-control "ClaimResolutionService\n(INTENDED, not implemented)" as S
-entity "claimRepository\n(resolution methods INTENDED)" as C
-entity "bookingRepository\nand intended ledger/audit/\nnotification repositories" as N
+title US-012  |  Damage claim opening, review, and settlement (v1 vs v2 verified)
+actor "Renter / Owner" as Party
+actor "Admin" as A
+boundary "Claims API &\nDispute page" as H
+control "ClaimReviewService\nopenClaim / startClaimReview /\nresolveClaim" as S
+entity "claimRepository &\nrowLockRepository" as C
+entity "bookingRepository,\nledger & notification repos" as N
 participant "Prisma Client" as P
 database "PostgreSQL" as D
 
-== Inspect pending claim and compare stored evidence (implemented) ==
-A -> H : GET /disputes/:id
-H -> R : getPendingClaim(admin, id)
-R -> R : requireRole(ADMIN); validate id
-R -> C : findPending(id)
-C -> P : damageClaim.findFirst
-P -> D : Read OPEN or UNDER_REVIEW claim,\nbooking and PICKUP / RETURN reports
-D --> C : Claim with both reports
-C --> R : Entries, notes and stored photo URLs
-R --> H : Claim detail
-H --> A : Compare PICKUP and RETURN side by side
-note over A,H : The Admin compares evidence manually; no automatic award or AI decision.
+== 1. Open claim (POST /api/claims — implemented in v1 #249 & hardened in v2 #285) ==
+Party -> H : POST /api/claims { bookingId, conditionReportEntryId, amountRequestedVnd, reason }
+H -> S : openClaim(actor, input)
+S -> P : ReadCommitted transaction (v2: runTransactionWithRetry)
+S -> C : Lock Booking hierarchy (v1: single Booking FOR UPDATE;\nv2: Rank 1 User -> Rank 2 Item -> Rank 3 Booking FOR NO KEY UPDATE)
+S -> C : Verify ownership, booking = RETURNED, 0 existing claims,\nnow < returnedAt + claim_window_hours (else 400 ERR-USR-012),\nPICKUP + RETURN reports present with NOT_OK entry (else ERR-USR-013),\nfull deposit held & 0 < amountRequestedVnd <= depositVnd
+S -> C : INSERT DamageClaim (status = OPEN) + AuditLog (claim.open)
+S -> N : emitNotifications (NTF-010 to counterparty & active Admins)
+P -> D : COMMIT
+H --> Party : 200 { data: claim (OPEN) } (Booking remains RETURNED)
 
-opt Start or repeat review
+== 2. Inspect evidence & optional start review (POST /api/admin/claims/:id/review) ==
+A -> H : GET /disputes/:id
+H -> S : getClaimDetail(admin, id) -> assertActiveAccount(ADMIN)
+S -> C : Read claim, booking, PICKUP & RETURN reports side by side
+H --> A : Manual evidence comparison (no AI / auto-award)
+
+opt Start or repeat review (OPEN -> UNDER_REVIEW)
   A -> H : POST /api/admin/claims/:id/review
-  H -> R : startClaimReview(admin, id)
-  R -> R : requireRole(ADMIN); validate id
-  R -> P : $transaction(startReview)
-  P -> D : BEGIN
-  R -> C : startReview(tx, id)
-  C -> P : damageClaim.updateMany
-  P -> D : Conditional OPEN to UNDER_REVIEW
-  alt One OPEN claim changed
-    R -> N : bookingRepository.createAuditLog(tx)
-    N -> P : auditLog.create
-    P -> D : INSERT claim.start_review once
+  H -> S : startClaimReview(admin, id)
+  S -> P : ReadCommitted transaction + ordered row locks (User -> Item -> Booking -> Claim)
+  S -> C : Conditional UPDATE OPEN -> UNDER_REVIEW
+  alt One OPEN claim updated
+    S -> N : INSERT AuditLog (claim.start_review)
   else Already UNDER_REVIEW
-    R -> C : findStatus(tx, id)
-    C -> P : damageClaim.findUnique
-    P -> D : Read UNDER_REVIEW
-    R --> R : Same result; no second audit
-  else Not pending
-    R -> P : Throw ERR-USR-018
-    P -> D : ROLLBACK
-    R --> H : 409 ERR-USR-018
+    S -> S : Idempotent; no second audit
+  else Not OPEN / UNDER_REVIEW
+    S -> P : Throw 409 ERR-USR-018 & ROLLBACK
   end
-  R --> P : Complete successful callback
   P -> D : COMMIT
-  R --> H : { id, status: UNDER_REVIEW }
-  H --> A : 200 { data: review }; deposit remains unchanged
+  H --> A : 200 { data: { id, status: UNDER_REVIEW } }
 end
 
-== Resolve one UNDER_REVIEW claim (INTENDED flow) ==
-note over H,S
-  POST /api/admin/claims/:id/resolve is documented but unimplemented.
-  ClaimResolutionService and its resolution repository methods are design roles,
-  not claims about concrete functions in the current source.
+== 3. Resolve claim (POST /api/admin/claims/:id/resolve — v1 #249 vs v2 #286) ==
+note over A,D
+  v1 (#249) vs v2 (#286) verified differences:
+  - Input: v1 accepted optional deductPercent (0..100%) alongside amountAwardedVnd;
+    v2 validates exact integer amountAwardedVnd (0 <= award <= heldVnd -> ERR-USR-019)
+    and trimmed reason >= 10 chars (ERR-USR-023), keeping deductPercent cross-check only if sent.
+  - Locking & Auth: v1 used single-row Booking FOR UPDATE under ReadCommitted without DB admin re-check;
+    v2 re-verifies active ADMIN in DB inside the tx (assertActiveAccount) and acquires ordered locks
+    under ReadCommitted + retry: Rank 1 User (SHARE) -> Rank 2 Item (SHARE) ->
+    Rank 3 Booking (NO KEY UPDATE) -> Rank 4 DamageClaim (NO KEY UPDATE).
 end note
-A -> H : POST /api/admin/claims/:id/resolve\n{ amountAwardedVnd, reason }
+
+A -> H : POST /api/admin/claims/:id/resolve { amountAwardedVnd, reason }
 H -> S : resolveClaim(admin, id, input)
-S -> S : requireRole(ADMIN); validate integer award >= 0;\nrequire trimmed reason of at least 10 characters
-break Invalid input or short/missing reason
-  S --> H : 400 ERR-USR-023 before transaction
+S -> S : requireClaimAdmin + parse claimDecisionSchema\n(integer amountAwardedVnd >= 0; trimmed reason >= 10 chars)
+break Invalid award or short/missing reason
+  S --> H : 400 ERR-USR-019 or 400 ERR-USR-023 before transaction
   H --> A : Validation failure; no side effects
 end
-S -> P : $transaction(callback, Serializable)
-P -> D : BEGIN SERIALIZABLE
-S -> C : findForResolution(tx, id)
-C -> P : Read claim, booking, parties and ledger
-P -> D : SELECT current claim and booking state
-C --> S : Resolution inputs
-alt Claim is not UNDER_REVIEW or booking is not RETURNED
-  S -> P : Throw ERR-USR-018
-  P -> D : ROLLBACK
-  S --> H : 409 ERR-USR-018
-else Award exceeds booking.depositVnd
-  S -> P : Throw ERR-USR-019
-  P -> D : ROLLBACK
-  S --> H : 400 ERR-USR-019
-else Concurrent decision, serialization or ledger conflict
-  D --> P : Conditional update fails, unique/ledger violation,\nor serialization/deadlock error
-  P -> D : ROLLBACK all resolution writes
-  P --> S : State or concurrency failure
-  S --> H : 409 ERR-USR-018 for an already-decided claim;\n409 ERR-SYS-002 for a concurrency conflict
-else Valid, current decision wins
-  S -> C : resolveUnderReview(tx, id, adminId, resolvedAt, award)
-  C -> P : damageClaim.updateMany
-  P -> D : UNDER_REVIEW to RESOLVED; record resolver,\nresolvedAt and amountAwardedVnd
-  alt award = 0
-    opt depositVnd > 0
-      S -> S : appendDepositEntry(tx, RELEASE, depositVnd, shared eventKey)
-      S -> N : Lock/check balance; insertDepositEntry(tx)
-      N -> P : depositLedger.create
-      P -> D : INSERT RELEASE full deposit; no DEDUCT
+
+group ReadCommitted transaction with ordered row locks (runTransactionWithRetry)
+  S -> P : $transaction(settle, ReadCommitted)
+  P -> D : BEGIN ISOLATION LEVEL READ COMMITTED
+  S -> S : v2: assertActiveAccount(actor, tx, ADMIN) against PostgreSQL
+  S -> C : findClaimLockScope(tx, id) -> lockBookingHierarchy(NO_KEY_UPDATE)\n+ lockClaimsByIds([id], NO_KEY_UPDATE)
+  P -> D : Lock User -> Item -> Booking -> DamageClaim in ascending ID order
+  S -> C : findSettlementTarget(tx, id)
+  alt Booking not in (RETURNED, DISPUTED) or Claim not in (OPEN, UNDER_REVIEW)
+    S -> P : Throw ERR-USR-018
+    P -> D : ROLLBACK
+    S --> H : 409 ERR-USR-018
+  else Missing PICKUP or RETURN report (conditionReports.length != 2)
+    S -> P : Throw ERR-USR-013
+    P -> D : ROLLBACK
+    S --> H : 400 ERR-USR-013
+  else Ledger balance inconsistent or amountAwardedVnd > heldVnd
+    S -> P : Throw ERR-USR-018 (ledger) or ERR-USR-019 (award > heldVnd)
+    P -> D : ROLLBACK
+    S --> H : 409 ERR-USR-018 or 400 ERR-USR-019
+  else Eligible claim and award valid
+    S -> C : claimRepository.resolve(tx, id, amountAwardedVnd, adminId, resolvedAt)
+    P -> D : Conditional UPDATE Claim (OPEN|UNDER_REVIEW -> RESOLVED; 1 row)
+    note right of S : Shared stable eventKey = "claim:<id>:resolve"
+    opt amountAwardedVnd > 0
+      S -> N : appendDepositEntry(tx, DEDUCT, amountAwardedVnd, eventKey)
+      P -> D : INSERT DepositLedger (DEDUCT)
     end
-  else 0 < award < depositVnd
-    S -> S : appendDepositEntry(tx, DEDUCT, award, shared eventKey)
-    S -> N : Lock/check balance; insertDepositEntry(tx)
-    N -> P : depositLedger.create
-    P -> D : INSERT DEDUCT award
-    S -> S : appendDepositEntry(tx, RELEASE, depositVnd - award, shared eventKey)
-    S -> N : Lock/check balance; insertDepositEntry(tx)
-    N -> P : depositLedger.create
-    P -> D : INSERT RELEASE remainder
-  else award = depositVnd and award > 0
-    S -> S : appendDepositEntry(tx, DEDUCT, depositVnd, shared eventKey)
-    S -> N : Lock/check balance; insertDepositEntry(tx)
-    N -> P : depositLedger.create
-    P -> D : INSERT full DEDUCT; no RELEASE
+    opt heldVnd - amountAwardedVnd > 0
+      S -> N : appendDepositEntry(tx, RELEASE, heldVnd - amountAwardedVnd, eventKey)
+      P -> D : INSERT DepositLedger (RELEASE)
+    end
+    S -> N : transitionBookingStatus(tx, booking.status -> RESOLVED)
+    P -> D : Conditional UPDATE Booking (1 row)
+    S -> N : createAuditLog(tx, claim.resolve: reason, award, release, outcome)
+    S -> N : emitNotifications(tx, NTF-011 for Owner and Renter)
+    P -> D : COMMIT
+    S --> H : { id, status: RESOLVED, amountAwardedVnd, amountReleasedVnd }
+    H --> A : 200 { data: resolution }
   end
-  S -> N : transitionBookingStatus(tx, RETURNED, RESOLVED)
-  N -> P : booking.updateMany with RETURNED guard
-  P -> D : Conditional booking transition (one row)
-  S -> N : bookingRepository.createAuditLog(tx, claim.resolve)
-  N -> P : auditLog.create
-  P -> D : INSERT Admin, timestamp, reason, award and remainder
-  S -> N : emitNotifications via notificationRepository.createMany(tx)
-  N -> P : notification.createMany
-  P -> D : INSERT NTF-011 for both Renter and Owner
-  S --> P : Complete callback only after all writes succeed
-  P -> D : COMMIT
-  P --> S : Atomic decision committed
-  S --> H : Resolved claim and allocation
-  H --> A : 200 { data: resolution }
 end
 note over S,D
-  Every failure leaves claim, booking, ledger, audit and notifications unchanged.
-  Ledger entries are positive and append-only; DEDUCT and RELEASE share one
-  stable eventKey, and no zero-valued entry is written. The decision reason is
-  kept in the audit because DamageClaim currently has no resolutionReason field.
+  Every failure rolls back all writes. DEDUCT and RELEASE share one eventKey
+  with distinct types; no zero-valued ledger entry is written.
+  Decision reason is stored in AuditLog (claim.resolve) and DepositLedger.reason.
 end note
 @enduml
