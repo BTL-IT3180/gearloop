@@ -261,7 +261,10 @@ test("prevents duplicate item creation on rapid double submit (#329)", async ({ 
     await page.getByLabel("Từ ngày (khung 1)").fill("2030-09-01");
     await page.getByLabel("Đến ngày (khung 1)").fill("2030-09-02");
 
-    await page.locator("form").evaluate((form) => {
+    const createForm = page.locator("form").filter({
+      has: page.getByRole("button", { name: "Xuất bản tin", exact: true }),
+    });
+    await createForm.evaluate((form) => {
       if (!(form instanceof HTMLFormElement)) {
         throw new Error("Expected form element");
       }
