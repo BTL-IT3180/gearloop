@@ -29,6 +29,8 @@ vi.mock("../src/server/db/client", () => ({
 vi.mock("../src/server/repositories/item.repository", () => ({
   itemRepository: {
     listCategories: vi.fn(),
+    listActivePickupPoints: vi.fn().mockResolvedValue([]),
+    findActivePickupPointsByIds: vi.fn().mockResolvedValue([]),
     findCategoryById: mocks.findCategoryById,
     findUserStatusById: mocks.findUserStatusById,
     findPolicyValue: mocks.findPolicyValue,
