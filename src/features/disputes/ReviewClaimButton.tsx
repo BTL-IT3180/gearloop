@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 import type { ApiFailure } from "@/lib/api-response";
 import { errorMessage } from "@/lib/error-catalog";
 
@@ -9,7 +10,9 @@ export function ReviewClaimButton({ claimId, openDetail = false }: {
   claimId: number;
   openDetail?: boolean;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function review() {
@@ -25,12 +28,17 @@ export function ReviewClaimButton({ claimId, openDetail = false }: {
         if (openDetail) {
           window.location.assign(`/disputes/${claimId}`);
         } else {
-          window.location.reload();
+          setStarted(true);
+          router.refresh();
         }
       } catch {
         setError(errorMessage("ERR-SYS-001"));
       }
     });
+  }
+
+  if (started) {
+    return <Badge variant="info">Đang xem xét</Badge>;
   }
 
   return (
