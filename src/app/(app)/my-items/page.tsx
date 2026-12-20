@@ -5,7 +5,10 @@ import { OwnerItemCard } from "@/features/items/OwnerItemCard";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { getTodayUtcDateString } from "@/lib/validation/item";
-import { listOwnerItems } from "@/server/services/item.service";
+import {
+  listActivePickupPoints,
+  listOwnerItems,
+} from "@/server/services/item.service";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +36,10 @@ export default async function MyItemsPage() {
     );
   }
 
-  const items = await listOwnerItems(user);
+  const [items, pickupPoints] = await Promise.all([
+    listOwnerItems(user),
+    listActivePickupPoints(),
+  ]);
   const todayUtc = getTodayUtcDateString();
 
   return (
@@ -91,6 +97,7 @@ export default async function MyItemsPage() {
               <OwnerItemCard
                 key={item.id}
                 todayUtc={todayUtc}
+                pickupPoints={pickupPoints}
                 item={{
                   id: item.id,
                   title: item.title,
@@ -103,6 +110,7 @@ export default async function MyItemsPage() {
                   basePrice,
                   photos: item.photos,
                   rateTiers: item.rateTiers,
+                  pickupPointIds: item.pickupPoints.map((point) => point.pickupPointId),
                   calendarSummary: {
                     total: item._count.calendarDays,
                     free: freeCount,

@@ -1,8 +1,6 @@
 # E4-F8-T1 · Hợp đồng đề xuất Cảnh báo tìm kiếm đã lưu (`US-014`)
 
-> **Trạng thái:** `ĐỀ XUẤT P1 — CHƯA PHÊ DUYỆT` (issue [#308](https://github.com/BTL-IT3180/gearloop/issues/308), feature [#264](https://github.com/BTL-IT3180/gearloop/issues/264)).
-> PR này **chỉ chứa tài liệu đặc tả & hợp đồng**, chưa có mã triển khai và chưa chạy migration DB.
-> Chỉ bắt đầu `#309` (`E4-F8-T2`) và `#310` (`E4-F8-T3`) khi toàn bộ issue P0 đã đóng, kiểm thử tìm kiếm (`US-004`) và thông báo (`US-006`) đều đạt, và các bên liên quan ký duyệt bảng ở §9.
+> **Trạng thái:** `ĐÃ CHỐT & ĐÃ TRIỂN KHAI` — Contract `#308` đã hợp nhất tại PR `#384`, API/migration `#309` tại PR `#389`, và UI/E2E `#310` tại PR `#391` + `#394`.
 
 ---
 
@@ -224,7 +222,7 @@ Người kiểm thử độc lập: **Nguyễn Quốc Anh (`QuocAnh-Nguyen`, c�
 
 | Hạng mục duyệt | Người / nhóm chịu trách nhiệm | Trạng thái |
 | --- | --- | --- |
-| Ngoại lệ hẹp Watchlist & BR (`E-R6`, `BR-014-01..05`) | P4 (`trunganhpham19`, `tt-dat`) & Toàn nhóm | Chờ duyệt |
-| Hợp đồng API & Phân quyền (`RENTER` riêng tư) | P4 (`tt-dat`) & P3 (`DucHieu111`) | Chờ duyệt |
-| Thiết kế DB & Kế hoạch Migration (`SavedSearchAlert`, `NTF-014` SQL CHECK) | DB Owner (`dungbim49`) | Chờ duyệt |
-| Phác thảo giao diện & Kế hoạch kiểm thử độc lập | QA chéo P3 (`QuocAnh-Nguyen`) | Chờ duyệt |
+| Ngoại lệ hẹp Watchlist & BR (`E-R6`, `BR-014-01..05`) | P4 (`trunganhpham19`, `tt-dat`) & Toàn nhóm | Đã hợp nhất PR `#384`, `#389`, `#391`, `#394` |
+| Hợp đồng API & Phân quyền (`RENTER` riêng tư) | P4 (`tt-dat`) & P3 (`DucHieu111`) | Đã duyệt (`@DucHieu111` — PR `#384`) |
+| Thiết kế DB & Kế hoạch Migration (`SavedSearchAlert`, `NTF-014` SQL CHECK) | DB Owner (`dungbim49`) | Đã duyệt DB Owner (`@dungbim49`) |
+| Phác thảo giao diện & Kế hoạch kiểm thử độc lập | QA chéo P3 (`QuocAnh-Nguyen`) | Đã kiểm chứng qua CI `#389`, `#391`, `#394` |

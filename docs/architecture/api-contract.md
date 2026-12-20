@@ -319,9 +319,9 @@ sprint, chưa tồn tại.
 | `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
 | `DELETE` | `/api/items/:id` | Owner | 🚧 S1 | Xóa mềm/lưu trữ nâng cao ngoài phạm vi `PATCH` (US-003 dùng `PATCH` status `ARCHIVED`) |
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
-| `GET` | `/api/vouchers` | Renter | 🚧 | Đề xuất — ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016, chờ duyệt #314) |
+| `GET` | `/api/vouchers` | Renter | ✅ | Ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016 #315, PR `#377`) |
 | `GET` | `/api/bookings/owner` | Owner | ✅ | Danh sách đơn thuê thuộc thiết bị của Owner (US-007) |
-| `GET` | `/api/owner/analytics/utilization` | Owner | 🚧 | Đề xuất — thống kê tỷ lệ sử dụng đồ theo `CalendarDay` (`from`/`to` ≤ 90 ngày, `limit` ≤ 50, không lộ dữ liệu Renter; US-017, chờ duyệt #317) |
+| `GET` | `/api/owner/analytics/utilization` | Owner | ✅ | Thống kê tỷ lệ sử dụng đồ theo `CalendarDay` (`from`/`to` ≤ 90 ngày, `limit` ≤ 50, không lộ dữ liệu Renter; US-017 #318/#319, PR `#381`/`#382`) |
 | `POST` | `/api/bookings/:id/approve` | Owner | ✅ | Duyệt yêu cầu thuê (`DEPOSIT_HELD` → `APPROVED` + `NTF-002`, US-007) |
 | `POST` | `/api/bookings/:id/reject` | Owner | ✅ | Từ chối yêu cầu thuê (`CANCELLED` + giải phóng lịch + `RELEASE` 100% cọc + `NTF-003`, US-007) |
 | `POST` | `/api/bookings/:id/cancel` | Renter/Owner | ✅ | Hủy trước `PICKED_UP` (`RELEASE` 100% cọc; ghi hoàn tiền thuê mô phỏng theo Q5/E-R5; Owner hủy cấp voucher 10% + strike; `NTF-005`/`NTF-006`) |
@@ -346,10 +346,7 @@ chỉ hỗ trợ `GET`, còn cập nhật/lưu trữ tin dùng `PATCH /api/items
 
 ### 8.1. Hạng mục chỉ có trong cấu trúc dữ liệu (schema) — chưa phát hành
 
-Các hạng mục sau mới chỉ tồn tại trong `prisma/schema.prisma`, **chưa có API hay giao diện
-đã phát hành** và không được mô tả như tính năng đã hoàn thành:
-
-- **Chặn ngày bảo trì (`CalendarDayKind.BLOCKED`):** enum `CalendarDayKind` đã có giá trị `BLOCKED` trong schema/migration, nhưng chưa phát hành API hay giao diện cho Owner tự chặn/mở ngày bảo trì.
+Không còn hạng mục `CalendarDayKind.BLOCKED` chưa phát hành: luồng Owner chặn/mở ngày bảo trì (`BLOCKED`) đã được triển khai qua `PATCH /api/items/:id` và `/my-items` (`#291` / PR `#372`).
 
 Quy tắc lọc và phân trang của `/api/items/search` (#292): tin chỉ vào kết quả khi tin
 `ACTIVE`, chủ đang hoạt động và, nếu có `from`/`to`, **mọi** ngày trong khoảng có dòng

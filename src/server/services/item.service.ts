@@ -29,18 +29,20 @@ type RbacSession = Pick<Session, "user"> | null | undefined;
 export async function createOwnerItem(
   actor: ServiceActor | null | undefined,
   rawInput: unknown,
+  options?: { db?: PrismaClient },
 ) {
   requireRole(toRbacSession(actor), "OWNER");
   const owner = actor as ServiceActor;
+  const db = options?.db ?? prisma;
 
-  const ownerRecord = await itemRepository.findUserStatusById(owner.id);
+  const ownerRecord = await itemRepository.findUserStatusById(owner.id, db);
   if (!ownerRecord) throw new AppError("ERR-SYS-003");
   if (!ownerRecord.isActive) throw new AppError("ERR-USR-011");
 
   const input = parseCreateItemInput(rawInput);
   const calendarDates = expandAvailabilityRanges(input.availabilityRanges);
 
-  return prisma.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     const category = await itemRepository.findCategoryById(input.categoryId, tx);
     if (!category) {
       throw new AppError("ERR-USR-005", ["Danh mục hợp lệ"], 400);
@@ -56,6 +58,21 @@ export async function createOwnerItem(
       throw new AppError("ERR-USR-014");
     }
 
+    let pickupPointIds: number[];
+    if (input.pickupPointIds !== undefined) {
+      const foundPoints = await itemRepository.findActivePickupPointsByIds(
+        input.pickupPointIds,
+        tx,
+      );
+      if (foundPoints.length !== input.pickupPointIds.length) {
+        throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+      }
+      pickupPointIds = input.pickupPointIds;
+    } else {
+      const activePoints = await itemRepository.listActivePickupPoints(tx);
+      pickupPointIds = activePoints[0] ? [activePoints[0].id] : [];
+    }
+
     const created = await itemRepository.createItemWithDetails(tx, {
       ownerId: owner.id,
       categoryId: input.categoryId,
@@ -67,6 +84,7 @@ export async function createOwnerItem(
       depositPercent: input.depositPercent,
       photoUrls: input.photoUrls,
       calendarDates,
+      pickupPointIds,
     });
 
     if (created.status === "ACTIVE") {
@@ -91,6 +109,10 @@ export async function listOwnerItems(actor: ServiceActor | null | undefined) {
  */
 export async function listItemCategories() {
   return itemRepository.listCategories();
+}
+
+export async function listActivePickupPoints() {
+  return itemRepository.listActivePickupPoints();
 }
 
 export class ItemService {
@@ -189,6 +211,16 @@ export class ItemService {
           ? expandAvailabilityRanges(validatedInput.blockedRanges)
           : undefined;
 
+        if (validatedInput.pickupPointIds !== undefined) {
+          const foundPoints = await itemRepository.findActivePickupPointsByIds(
+            validatedInput.pickupPointIds,
+            tx,
+          );
+          if (foundPoints.length !== validatedInput.pickupPointIds.length) {
+            throw new AppError("ERR-USR-005", ["Điểm nhận đồ"], 400);
+          }
+        }
+
         // 6. Thực hiện cập nhật trong cùng transaction (ADR-006), bảo toàn snapshot tiền của các booking cũ
         const updated = await itemRepository.update(
           id,
@@ -203,6 +235,7 @@ export class ItemService {
             photos: validatedInput.photos,
             availabilityDates,
             blockedDates,
+            pickupPointIds: validatedInput.pickupPointIds,
           },
           tx,
         );
