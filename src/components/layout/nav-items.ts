@@ -13,6 +13,7 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
     { label: "Tìm thiết bị", href: "/items", description: "Duyệt và tìm kiếm thiết bị cần thuê", enabled: true },
     { label: "Đơn thuê của tôi", href: "/bookings", description: "Theo dõi trạng thái đơn thuê và cọc", enabled: true },
     { label: "Tiền cọc", href: "/deposits", description: "Xem số dư và lịch sử cọc theo lượt thuê", enabled: true },
+    { label: "Ví voucher", href: "/vouchers", description: "Xem các phiếu giảm giá bồi thường khả dụng", enabled: true },
     { label: "Khiếu nại", href: "/claims", description: "Lịch sử khiếu nại và biên bản bàn giao" },
   ],
   OWNER: [
