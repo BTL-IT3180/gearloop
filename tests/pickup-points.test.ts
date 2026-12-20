@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppError } from "../src/server/errors";
 import { createBookingRequest } from "../src/server/services/booking.service";
 import { getBookingHandoverDetail } from "../src/server/services/condition-report.service";
+import { createOwnerItem, itemService } from "../src/server/services/item.service";
 import { getPublicItemDetail } from "../src/server/services/public-item-service";
 import { requireTestDatabaseUrl } from "./helpers/test-database";
 
@@ -242,5 +243,81 @@ describe("E4-F4-T3 (#289): Chọn và lưu điểm nhận đồ công khai (Pick
         { db, todayUtc: TODAY, requirePickupPoint: true },
       ),
     ).rejects.toMatchObject({ code: "ERR-USR-005", status: 400 });
+  });
+
+  it("createOwnerItem gắn pickupPointIds (hoặc tự gắn điểm ACTIVE mặc định) và itemService.updateItem cập nhật an toàn", async () => {
+    const category = await db.category.findFirstOrThrow({ select: { id: true } });
+
+    // Từ chối khi truyền điểm INACTIVE lúc tạo tin
+    await expect(
+      createOwnerItem(
+        { id: ownerId, role: "OWNER" },
+        {
+          title: "Item với điểm ngừng hoạt động",
+          description: "Mô tả hợp lệ",
+          condition: "Mới 95%",
+          categoryId: category.id,
+          replacementValueVnd: 5_000_000,
+          pricePerDayVnd: 200_000,
+          depositPercent: 30,
+          photoUrls: ["/images/camera.jpg"],
+          availabilityRanges: [{ startDate: "2030-12-01", endDate: "2030-12-03" }],
+          pickupPointIds: [inactivePointAId],
+        },
+        { db },
+      ),
+    ).rejects.toMatchObject({ code: "ERR-USR-005", status: 400 });
+
+    // Khi bỏ qua pickupPointIds, service tự gắn điểm ACTIVE đầu tiên để tin tạo xong đặt thuê được ngay
+    const createdAuto = await createOwnerItem(
+      { id: ownerId, role: "OWNER" },
+      {
+        title: "Item tự gắn điểm nhận đồ",
+        description: "Mô tả hợp lệ",
+        condition: "Mới 98%",
+        categoryId: category.id,
+        replacementValueVnd: 5_000_000,
+        pricePerDayVnd: 200_000,
+        depositPercent: 30,
+        photoUrls: ["/images/camera.jpg"],
+        availabilityRanges: [{ startDate: "2030-12-01", endDate: "2030-12-03" }],
+      },
+      { db },
+    );
+
+    const detailAuto = await getPublicItemDetail(createdAuto.id, db);
+    expect(detailAuto?.pickupPoints.length).toBeGreaterThanOrEqual(1);
+    const autoPointId = detailAuto!.pickupPoints[0].id;
+
+    const booking = await createBookingRequest(
+      { id: renterId, role: "RENTER" },
+      {
+        itemId: createdAuto.id,
+        startDate: "2030-12-01",
+        endDate: "2030-12-02",
+        pickupPointId: autoPointId,
+      },
+      { db, todayUtc: TODAY, requirePickupPoint: true },
+    );
+    expect(booking.pickupPoint?.id).toBe(autoPointId);
+
+    // updateItem từ chối điểm INACTIVE và cập nhật thành công khi truyền điểm ACTIVE
+    await expect(
+      itemService.updateItem(
+        createdAuto.id,
+        { pickupPointIds: [inactivePointAId] },
+        { user: { id: String(ownerId), role: "OWNER", email: "owner@pickup.test" } },
+        { db },
+      ),
+    ).rejects.toMatchObject({ code: "ERR-USR-005", status: 400 });
+
+    await itemService.updateItem(
+      createdAuto.id,
+      { pickupPointIds: [activePointAId] },
+      { user: { id: String(ownerId), role: "OWNER", email: "owner@pickup.test" } },
+      { db },
+    );
+    const updatedDetail = await getPublicItemDetail(createdAuto.id, db);
+    expect(updatedDetail?.pickupPoints.map((point) => point.id)).toEqual([activePointAId]);
   });
 });
