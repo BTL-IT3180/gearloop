@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui";
+import type { PickupPointOption } from "@/features/items/CreateItemForm";
 import type { ApiResponse } from "@/lib/api-response";
 
 type RateTierRow = {
@@ -24,14 +25,17 @@ export type EditableOwnerItem = {
     readonly maxDays: number | null;
     readonly pricePerDayVnd: number;
   }>;
+  readonly pickupPointIds?: readonly number[];
 };
 
 export function OwnerItemEditPanel({
   item,
   todayUtc,
+  pickupPoints = [],
 }: {
   readonly item: EditableOwnerItem;
   readonly todayUtc: string;
+  readonly pickupPoints?: readonly PickupPointOption[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -62,6 +66,17 @@ export function OwnerItemEditPanel({
   const [availEnd, setAvailEnd] = useState("");
   const [blockStart, setBlockStart] = useState("");
   const [blockEnd, setBlockEnd] = useState("");
+  const [selectedPickupPointIds, setSelectedPickupPointIds] = useState<number[]>(
+    () => [...(item.pickupPointIds ?? [])],
+  );
+
+  function togglePickupPoint(pointId: number) {
+    setSelectedPickupPointIds((prev) =>
+      prev.includes(pointId)
+        ? prev.filter((id) => id !== pointId)
+        : [...prev, pointId],
+    );
+  }
 
   function updateTier(index: number, field: keyof RateTierRow, value: string) {
     setTiers((prev) =>
@@ -108,6 +123,13 @@ export function OwnerItemEditPanel({
     }
     if (blockStart || blockEnd) {
       payload.blockedRanges = [{ startDate: blockStart, endDate: blockEnd }];
+    }
+    if (pickupPoints.length > 0) {
+      if (selectedPickupPointIds.length === 0) {
+        setError("Vui lòng chọn ít nhất một điểm nhận đồ công khai.");
+        return;
+      }
+      payload.pickupPointIds = selectedPickupPointIds;
     }
 
     startTransition(async () => {
@@ -315,6 +337,35 @@ export function OwnerItemEditPanel({
               />
             </div>
           </div>
+
+          {pickupPoints.length > 0 && (
+            <fieldset className="space-y-2 rounded-lg border border-[var(--color-border-subtle)] bg-white p-3">
+              <legend className="px-1 text-xs font-semibold text-[var(--color-text-main)]">
+                Điểm nhận đồ công khai
+              </legend>
+              <div className="space-y-1.5">
+                {pickupPoints.map((point) => (
+                  <label
+                    key={point.id}
+                    className="flex cursor-pointer items-start gap-2 text-xs text-[var(--color-text-main)]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedPickupPointIds.includes(point.id)}
+                      onChange={() => togglePickupPoint(point.id)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="font-medium">{point.name}</span>{" "}
+                      <span className="text-[var(--color-text-muted)]">
+                        — {point.publicAddress} ({point.district}, {point.city})
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           {error && (
             <p role="alert" className="text-sm font-medium text-[var(--color-status-error)]">

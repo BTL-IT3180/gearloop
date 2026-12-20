@@ -26,6 +26,14 @@ export interface CategoryOption {
   readonly name: string;
 }
 
+export interface PickupPointOption {
+  readonly id: number;
+  readonly name: string;
+  readonly publicAddress: string;
+  readonly district: string;
+  readonly city: string;
+}
+
 interface AvailabilityRangeField {
   startDate: string;
   endDate: string;
@@ -41,8 +49,10 @@ function formatUtcOffsetDate(offsetDays: number): string {
 
 export function CreateItemForm({
   categories,
+  pickupPoints = [],
 }: {
   readonly categories: readonly CategoryOption[];
+  readonly pickupPoints?: readonly PickupPointOption[];
 }) {
   const router = useRouter();
   const { success } = useToast();
@@ -60,6 +70,9 @@ export function CreateItemForm({
   const [availabilityRanges, setAvailabilityRanges] = useState<
     AvailabilityRangeField[]
   >([{ startDate: formatUtcOffsetDate(0), endDate: formatUtcOffsetDate(6) }]);
+  const [selectedPickupPointIds, setSelectedPickupPointIds] = useState<number[]>(() =>
+    pickupPoints[0] ? [pickupPoints[0].id] : [],
+  );
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -99,9 +112,23 @@ export function CreateItemForm({
     setAvailabilityRanges((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleTogglePickupPoint = (pointId: number) => {
+    setSelectedPickupPointIds((prev) =>
+      prev.includes(pointId)
+        ? prev.filter((id) => id !== pointId)
+        : [...prev, pointId],
+    );
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
+
+    if (pickupPoints.length > 0 && selectedPickupPointIds.length === 0) {
+      setErrorMessage("Vui lòng chọn ít nhất một điểm nhận đồ công khai.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -124,6 +151,9 @@ export function CreateItemForm({
           depositPercent.trim() === "" ? "" : Number(depositPercent),
         photoUrls: cleanedPhotos,
         availabilityRanges,
+        ...(selectedPickupPointIds.length > 0
+          ? { pickupPointIds: selectedPickupPointIds }
+          : {}),
       };
 
       let validatedBody: CreateItemInput;
@@ -392,6 +422,41 @@ export function CreateItemForm({
               ))}
             </div>
           </div>
+
+          {pickupPoints.length > 0 && (
+            <fieldset className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6">
+              <legend className="text-sm font-semibold text-[var(--color-text-main)]">
+                Điểm nhận đồ công khai{" "}
+                <span aria-hidden="true" className="text-red-600">*</span>
+              </legend>
+              <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
+                Chọn ít nhất một điểm công khai đã được hệ thống kiểm duyệt để người thuê chọn khi đặt lịch.
+              </p>
+              <div className="space-y-2">
+                {pickupPoints.map((point) => (
+                  <label
+                    key={point.id}
+                    className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm text-[var(--color-text-main)]"
+                  >
+                    <input
+                      type="checkbox"
+                      name="pickupPointIds"
+                      value={String(point.id)}
+                      checked={selectedPickupPointIds.includes(point.id)}
+                      onChange={() => handleTogglePickupPoint(point.id)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="font-semibold">{point.name}</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">
+                        {point.publicAddress} ({point.district}, {point.city})
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           {errorMessage && (
             <p
