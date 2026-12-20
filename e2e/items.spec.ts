@@ -228,3 +228,64 @@ test("OWNER cannot archive an item with an APPROVED booking and sees why (#287)"
     await prisma.$disconnect();
   }
 });
+
+test("prevents duplicate item creation on rapid double submit (#329)", async ({ page }) => {
+  const uniqueTitle = `E2E NoDup ${randomUUID().slice(0, 8)}`;
+  const prisma = new PrismaClient();
+  let postCount = 0;
+
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/items"
+    ) {
+      postCount += 1;
+    }
+  });
+
+  try {
+    await signIn(page, "mai@gearloop.local");
+    await page.goto("/items/new");
+
+    await page.getByLabel("Tiêu đề thiết bị").fill(uniqueTitle);
+    await page
+      .getByLabel(/Mô tả chi tiết/)
+      .fill("Thiết bị kiểm thử chống gửi trùng khi bấm đúp.");
+    await page
+      .getByLabel(/Tình trạng thiết bị/)
+      .fill("Mới 99%, hoạt động đầy đủ chức năng.");
+    await page.getByLabel("Giá thuê / ngày (VND)").fill("200000");
+    await page.getByLabel("Giá trị thay thế (VND)").fill("10000000");
+    await page.getByLabel("Mức cọc (%)").fill("30");
+    await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
+    await page.getByLabel("Từ ngày (khung 1)").fill("2030-09-01");
+    await page.getByLabel("Đến ngày (khung 1)").fill("2030-09-02");
+
+    await page.locator("form").evaluate((form) => {
+      if (!(form instanceof HTMLFormElement)) {
+        throw new Error("Expected form element");
+      }
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+
+    await expect(page).toHaveURL(/\/my-items/, { timeout: 15_000 });
+    expect(postCount).toBe(1);
+    expect(await prisma.item.count({ where: { title: uniqueTitle } })).toBe(1);
+  } finally {
+    const createdItems = await prisma.item.findMany({
+      where: { title: uniqueTitle },
+      select: { id: true },
+    });
+    const itemIds = createdItems.map((item) => item.id);
+    if (itemIds.length > 0) {
+      await prisma.itemPickupPoint.deleteMany({ where: { itemId: { in: itemIds } } });
+      await prisma.calendarDay.deleteMany({ where: { itemId: { in: itemIds } } });
+      await prisma.depositPolicy.deleteMany({ where: { itemId: { in: itemIds } } });
+      await prisma.rateTier.deleteMany({ where: { itemId: { in: itemIds } } });
+      await prisma.itemPhoto.deleteMany({ where: { itemId: { in: itemIds } } });
+      await prisma.item.deleteMany({ where: { id: { in: itemIds } } });
+    }
+    await prisma.$disconnect();
+  }
+});

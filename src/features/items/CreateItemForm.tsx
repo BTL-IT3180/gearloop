@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Button,
@@ -76,6 +76,7 @@ export function CreateItemForm({
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const handlePhotoChange = (index: number, value: string) => {
     setPhotoUrls((prev) => prev.map((item, i) => (i === index ? value : item)));
@@ -122,6 +123,7 @@ export function CreateItemForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     setErrorMessage(null);
 
     if (pickupPoints.length > 0 && selectedPickupPointIds.length === 0) {
@@ -129,7 +131,9 @@ export function CreateItemForm({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
+    let succeeded = false;
 
     try {
       const cleanedPhotos = photoUrls
@@ -184,6 +188,7 @@ export function CreateItemForm({
         return;
       }
 
+      succeeded = true;
       success(
         "Thiết bị của bạn đã được công khai trên GearLoop.",
         "Đăng tin thành công",
@@ -193,7 +198,10 @@ export function CreateItemForm({
     } catch {
       setErrorMessage("Không thể kết nối máy chủ. Vui lòng thử lại.");
     } finally {
-      setSubmitting(false);
+      if (!succeeded) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   };
 
