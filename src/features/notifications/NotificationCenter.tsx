@@ -380,6 +380,14 @@ export function NotificationCenter({
                         Mở danh sách thiết bị của tôi
                       </Link>
                     )}
+                    {selected.code === "NTF-014" && (
+                      <Link
+                        href={selected.href}
+                        className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
+                      >
+                        Xem thiết bị & kiểm tra lịch rảnh
+                      </Link>
+                    )}
                   </div>
                 )}
               </CardContent>
