@@ -170,6 +170,8 @@ export function BookingRequestForm({
       }
 
       setCreatedBooking(payload.data);
+      setSelectedVoucherId(null);
+      void loadVouchers();
       router.refresh();
     } catch {
       setError("Không thể kết nối máy chủ. Vui lòng thử lại sau.");
@@ -254,7 +256,11 @@ export function BookingRequestForm({
               </Link>
               <button
                 type="button"
-                onClick={() => setCreatedBooking(null)}
+                onClick={() => {
+                  setCreatedBooking(null);
+                  setSelectedVoucherId(null);
+                  void loadVouchers();
+                }}
                 className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#ccdbd1] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50"
               >
                 Đặt khung ngày khác

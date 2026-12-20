@@ -118,6 +118,9 @@ test.describe("Voucher wallet and booking selection journey", () => {
 
       await expect(page.getByText(/Đã gửi yêu cầu đặt thuê #/)).toBeVisible();
 
+      await page.getByRole("button", { name: "Đặt khung ngày khác" }).click();
+      await expect(voucherRadio).toHaveCount(0);
+
       const createdBooking = await prisma.booking.findFirstOrThrow({
         where: {
           itemId: item.id,
