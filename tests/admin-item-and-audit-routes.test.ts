@@ -198,9 +198,13 @@ describe("/api/admin/items and /api/admin/audit-logs routes", () => {
     );
   });
 
-  it("GET /api/admin/audit-logs forwards query params and returns { data }", async () => {
+  it("GET /api/admin/audit-logs forwards query params and returns paginated { data }", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 1, role: "ADMIN" });
-    mocks.listAdminAuditLogs.mockResolvedValue([sampleAudit]);
+    mocks.listAdminAuditLogs.mockResolvedValue({
+      logs: [sampleAudit],
+      hasMore: false,
+      nextCursor: null,
+    });
 
     const res = await auditLogsGET(
       new Request(
@@ -209,7 +213,9 @@ describe("/api/admin/items and /api/admin/audit-logs routes", () => {
       emptyContext(),
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: [sampleAudit] });
+    expect(await res.json()).toEqual({
+      data: { logs: [sampleAudit], hasMore: false, nextCursor: null },
+    });
     expect(mocks.listAdminAuditLogs).toHaveBeenCalledWith(
       { id: 1, role: "ADMIN" },
       { scope: "moderation", entity: "Item", limit: 25 },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, CardContent, EmptyState, Input } from "@/components/ui";
 import { formatDateTimeWithSeconds } from "@/lib/format";
 import type { AdminAuditLogView } from "@/server/services/admin-audit.service";
@@ -44,10 +44,16 @@ function actionVariant(
   return "default";
 }
 
+const DEFAULT_PAGE_LIMIT = 50;
+
 export function AdminAuditLogViewer({
   initialLogs,
+  initialHasMore,
+  initialCursor,
 }: {
   readonly initialLogs: readonly AdminAuditLogView[];
+  readonly initialHasMore: boolean;
+  readonly initialCursor: { createdAt: string; id: number } | null;
 }) {
   const [scope, setScope] = useState<ScopeFilter>("ALL");
   const [entityFilter, setEntityFilter] = useState<EntityFilter>("ALL");
@@ -55,18 +61,31 @@ export function AdminAuditLogViewer({
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [actionFilter, setActionFilter] = useState("");
+  const [logs, setLogs] = useState<AdminAuditLogView[]>([...initialLogs]);
+  const [cursor, setCursor] = useState<{ createdAt: string; id: number } | null>(
+    initialCursor,
+  );
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const mounted = useRef(false);
 
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return initialLogs.filter((entry) => {
+    const from = fromDate ? new Date(`${fromDate}T00:00:00.000Z`) : null;
+    const to = toDate ? new Date(`${toDate}T23:59:59.999Z`) : null;
+    return logs.filter((entry) => {
       if (scope === "MODERATION" && !MODERATION_ACTIONS.has(entry.action)) {
         return false;
       }
       if (entityFilter !== "ALL" && entry.entity !== entityFilter) {
         return false;
       }
+      const entryDate = new Date(entry.createdAt);
+      if (from && entryDate < from) return false;
+      if (to && entryDate > to) return false;
+      if (actionFilter && entry.action !== actionFilter) return false;
       if (!q) return true;
       return (
         entry.action.toLowerCase().includes(q) ||
@@ -77,7 +96,65 @@ export function AdminAuditLogViewer({
         (entry.reason ?? "").toLowerCase().includes(q)
       );
     });
-  }, [initialLogs, scope, entityFilter, searchQuery]);
+  }, [
+    logs,
+    scope,
+    entityFilter,
+    fromDate,
+    toDate,
+    actionFilter,
+    searchQuery,
+  ]);
+
+  const fetchPage = useCallback(
+    async (reset: boolean) => {
+      setLoading(true);
+      setExportError(null);
+      try {
+        const params = new URLSearchParams();
+        if (scope !== "ALL") params.set("scope", "moderation");
+        if (entityFilter !== "ALL") params.set("entity", entityFilter);
+        params.set("limit", String(DEFAULT_PAGE_LIMIT));
+        if (fromDate) params.set("from", fromDate);
+        if (toDate) params.set("to", toDate);
+        if (actionFilter) params.set("action", actionFilter);
+        if (!reset && cursor) {
+          params.set("cursor", JSON.stringify(cursor));
+        }
+
+        const res = await fetch(`/api/admin/audit-logs?${params.toString()}`);
+        const payload = await res.json();
+        if (!res.ok) {
+          const body = (payload as { error?: string }) ?? {};
+          setExportError(body.error || `Lỗi ${res.status}.`);
+          return;
+        }
+        const data = (payload as {
+          data?: { logs: AdminAuditLogView[]; hasMore: boolean; nextCursor: { createdAt: string; id: number } | null };
+        }).data;
+        if (!data) throw new Error("Phản hồi không hợp lệ.");
+        setLogs((prev) => (reset ? data.logs : [...prev, ...data.logs]));
+        setCursor(data.nextCursor);
+        setHasMore(data.hasMore);
+      } catch {
+        setExportError("Không thể tải nhật ký. Vui lòng thử lại.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cursor, scope, entityFilter, fromDate, toDate, actionFilter],
+  );
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    setLogs([]);
+    setCursor(null);
+    setHasMore(true);
+    void fetchPage(true);
+  }, [scope, entityFilter, fromDate, toDate, actionFilter, fetchPage]);
 
   async function handleExport() {
     setExportError(null);
@@ -180,32 +257,23 @@ export function AdminAuditLogViewer({
         </div>
       </div>
 
-      {exportError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-surface)] px-3 py-2 text-sm text-[var(--color-status-error)]"
-        >
-          {exportError}
-        </div>
-      )}
-
       <div className="flex flex-wrap items-center gap-3">
         <Input
-          id="audit-log-export-from"
+          id="audit-log-from"
           label="Từ ngày"
           type="date"
           value={fromDate}
           onChange={(event) => setFromDate(event.target.value)}
         />
         <Input
-          id="audit-log-export-to"
+          id="audit-log-to"
           label="Đến ngày"
           type="date"
           value={toDate}
           onChange={(event) => setToDate(event.target.value)}
         />
         <Input
-          id="audit-log-export-action"
+          id="audit-log-action"
           label="Hành động"
           value={actionFilter}
           onChange={(event) => setActionFilter(event.target.value)}
@@ -223,10 +291,36 @@ export function AdminAuditLogViewer({
         </Button>
       </div>
 
+      {exportError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-surface)] px-3 py-2 text-sm text-[var(--color-status-error)]"
+        >
+          {exportError}
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
+        <span>
+          Đang hiển thị {filteredLogs.length} bản ghi
+          {hasMore ? " · có bản ghi cũ hơn" : "."}
+        </span>
+        {hasMore && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={loading}
+            onClick={() => void fetchPage(false)}
+          >
+            {loading ? "Đang tải..." : "Xem thêm"}
+          </Button>
+        )}
+      </div>
+
       {filteredLogs.length === 0 ? (
         <EmptyState
           title="Chưa có bản ghi kiểm toán phù hợp"
-          description="Thử chuyển sang 'Tất cả sự kiện' hoặc thay đổi từ khóa lọc."
+          description="Thử chuyển sang 'Tất cả sự kiện' hoặc thay đổi từ khóa, khoảng ngày và hành động lọc."
         />
       ) : (
         <ul className="space-y-3">

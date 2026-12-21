@@ -6,7 +6,11 @@ type DbClient = PrismaClient | Prisma.TransactionClient;
 export type AuditLogQueryParams = {
   actions?: readonly string[];
   entity?: string;
+  fromDate?: Date;
+  toDate?: Date;
+  action?: string;
   limit: number;
+  cursor?: AuditLogCursor;
 };
 
 export type AuditLogCursor = {
@@ -25,18 +29,46 @@ export const adminAuditRepository = {
     params: AuditLogQueryParams,
     db: DbClient = prisma,
   ) {
+    const {
+      actions,
+      entity,
+      fromDate,
+      toDate,
+      action,
+      limit,
+      cursor,
+    } = params;
+
     const where: Prisma.AuditLogWhereInput = {};
-    if (params.actions && params.actions.length > 0) {
-      where.action = { in: [...params.actions] };
+    if (actions && actions.length > 0) {
+      where.action = { in: [...actions] };
     }
-    if (params.entity) {
-      where.entity = params.entity;
+    if (action) {
+      where.action = action;
+    }
+    if (entity) {
+      where.entity = entity;
+    }
+    if (fromDate || toDate) {
+      where.createdAt = {};
+      if (fromDate) where.createdAt.gte = fromDate;
+      if (toDate) where.createdAt.lte = toDate;
+    }
+
+    const conditions: Prisma.AuditLogWhereInput[] = [where];
+    if (cursor) {
+      conditions.push({
+        OR: [
+          { createdAt: { lt: cursor.createdAt } },
+          { createdAt: { equals: cursor.createdAt }, id: { lt: cursor.id } },
+        ],
+      });
     }
 
     return db.auditLog.findMany({
-      where,
+      where: { AND: conditions },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: params.limit,
+      take: limit,
       select: {
         id: true,
         actorId: true,

@@ -12,7 +12,10 @@ export default async function AdminAuditLogsPage() {
   if (!user) redirect("/login");
   if (user.role !== "ADMIN") return <ForbiddenState />;
 
-  const logs = await listAdminAuditLogs(user, { scope: "all", limit: 100 });
+  const { logs, hasMore, nextCursor } = await listAdminAuditLogs(user, {
+    scope: "all",
+    limit: 50,
+  });
 
   return (
     <div className="page-width max-w-5xl space-y-6 py-8">
@@ -28,7 +31,11 @@ export default async function AdminAuditLogsPage() {
         <AdminSectionNav active="audit-logs" />
       </div>
 
-      <AdminAuditLogViewer initialLogs={logs} />
+      <AdminAuditLogViewer
+        initialLogs={logs}
+        initialHasMore={hasMore}
+        initialCursor={nextCursor}
+      />
     </div>
   );
 }
