@@ -1,9 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NotificationView } from "@/lib/notifications";
+import {
+  applyNotificationRead,
+  MARK_ALL_READ_LABEL,
+  markNotificationsRead,
+  onNotificationRead,
+} from "@/lib/notification-events";
+import { formatShortDateTime as formatTimeLabel } from "@/lib/format";
 import { Icon } from "@/components/ui/icon";
 
 type ApiNotificationsResponse = {
@@ -13,48 +20,58 @@ type ApiNotificationsResponse = {
   };
 };
 
-function formatTimeLabel(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
-
 export function NotificationBell() {
   const router = useRouter();
+  const pathname = usePathname();
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<NotificationView[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const request = useRef<AbortController | null>(null);
 
   const loadNotifications = useCallback(async () => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     try {
       const response = await fetch("/api/notifications?limit=8", {
         cache: "no-store",
+        signal: controller.signal,
       });
       if (!response.ok) return;
       const body = (await response.json()) as ApiNotificationsResponse;
-      if (body.data) {
+      if (body.data && !controller.signal.aborted) {
         setItems(body.data.items);
         setUnreadCount(body.data.unreadCount);
       }
     } catch {
       // Bỏ qua lỗi mạng tạm thời trên chuông header để không phá thanh điều hướng.
     } finally {
-      setLoading(false);
+      if (request.current === controller) {
+        request.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadNotifications();
-  }, [loadNotifications]);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [loadNotifications, pathname]);
+
+  useEffect(() => onNotificationRead((update) => {
+    request.current?.abort();
+    request.current = null;
+    setLoading(false);
+    setUnreadCount(update.unreadCount);
+    setItems((prev) => applyNotificationRead(prev, update));
+  }), []);
 
   useEffect(() => {
     if (!open) return;
@@ -87,48 +104,18 @@ export function NotificationBell() {
 
   async function handleOpenItem(item: NotificationView) {
     if (!item.isRead) {
-      try {
-        const res = await fetch(`/api/notifications/${item.id}/read`, {
-          method: "POST",
-        });
-        if (res.ok) {
-          const body = (await res.json()) as {
-            data?: { notification: NotificationView; unreadCount: number };
-          };
-          if (body.data) {
-            setUnreadCount(body.data.unreadCount);
-            setItems((prev) =>
-              prev.map((entry) =>
-                entry.id === item.id ? body.data!.notification : entry,
-              ),
-            );
-          }
-        }
-      } catch {
-        // Vẫn điều hướng ngay cả khi đánh dấu đọc gặp lỗi tạm thời.
-      }
+      setBusy(true);
+      await markNotificationsRead(item.id);
+      setBusy(false);
     }
     setOpen(false);
     router.push(item.href);
   }
 
   async function handleMarkAllRead() {
-    try {
-      const res = await fetch("/api/notifications/read-all", {
-        method: "POST",
-      });
-      if (!res.ok) return;
-      setUnreadCount(0);
-      setItems((prev) =>
-        prev.map((entry) => ({
-          ...entry,
-          isRead: true,
-          readAt: entry.readAt ?? new Date().toISOString(),
-        })),
-      );
-    } catch {
-      // Giữ trạng thái hiện tại nếu lỗi mạng.
-    }
+    setBusy(true);
+    await markNotificationsRead("all");
+    setBusy(false);
   }
 
   const badgeText = unreadCount > 99 ? "99+" : String(unreadCount);
@@ -144,7 +131,6 @@ export function NotificationBell() {
             : "Thông báo"
         }
         aria-expanded={open}
-        aria-haspopup="menu"
         onClick={() => void handleToggle()}
       >
         <Icon name="bell" size={19} />
@@ -167,9 +153,10 @@ export function NotificationBell() {
               <button
                 type="button"
                 className="notification-bell-mark-all"
+                disabled={busy || loading}
                 onClick={() => void handleMarkAllRead()}
               >
-                Đọc tất cả
+                {MARK_ALL_READ_LABEL}
               </button>
             )}
           </div>
@@ -187,6 +174,7 @@ export function NotificationBell() {
                   key={item.id}
                   type="button"
                   className={`notification-bell-item${item.isRead ? "" : " is-unread"}`}
+                  disabled={busy || loading}
                   onClick={() => void handleOpenItem(item)}
                 >
                   <span className="notification-bell-item-top">

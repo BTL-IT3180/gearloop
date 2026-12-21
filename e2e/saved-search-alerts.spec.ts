@@ -56,6 +56,9 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     });
     expect(ownerApiRes.status()).toBe(403);
     expect((await ownerApiRes.json()).code).toBe("ERR-USR-008");
+    await ownerPage.goto("/notifications#saved-alerts");
+    await expect(ownerPage.getByRole("heading", { name: "Trung tâm thông báo" })).toBeVisible();
+    await expect(ownerPage.getByRole("tab", { name: "Tìm kiếm đang theo dõi" })).toHaveCount(0);
     await ownerContext.close();
 
     // 2. RENTER A searches (0 results) -> no auto-save (E-R6)
@@ -87,9 +90,15 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     // 4. AC-014-01: Check consent and save alert
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: /Save alert/i }).click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Đã lưu cảnh báo tìm kiếm" }),
-    ).toBeVisible();
+    const savedNotice = page.getByRole("status").filter({
+      hasText: "Đã đăng ký theo dõi tìm kiếm cho ngày thuê",
+    });
+    await expect(savedNotice).toBeVisible();
+    await expect(savedNotice).not.toContainText(/#\d+/);
+    await expect(savedNotice.getByRole("link", { name: "Quản lý cảnh báo đã lưu" })).toHaveAttribute(
+      "href",
+      "/notifications#saved-alerts",
+    );
 
     const savedAlert = await prisma.savedSearchAlert.findFirstOrThrow({
       where: { renterId: renterA.id, query: keyword },
@@ -102,6 +111,8 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     const renterBPage = await renterBContext.newPage();
     await signIn(renterBPage, "linh@gearloop.local");
     await renterBPage.goto("/notifications");
+    await renterBPage.getByRole("tab", { name: "Tìm kiếm đang theo dõi" }).click();
+    await expect(renterBPage.getByRole("tabpanel", { name: "Tìm kiếm đang theo dõi" })).toBeVisible();
     await expect(renterBPage.getByText(keyword)).toHaveCount(0);
     const forbiddenDel = await renterBPage.request.delete(
       `/api/saved-search-alerts/${savedAlert.id}`,
@@ -178,23 +189,43 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
 
     // Check UI notifications shows exactly 1 NTF-014 for this item and links to /items/:id
     await page.goto("/notifications");
-    const ntfButton = page
-      .locator("button", { hasText: "Thiết bị mới khớp tìm kiếm đã lưu" })
-      .filter({ hasText: matchingItem.title });
-    await expect(ntfButton).toHaveCount(1);
-    await ntfButton.click();
-    await expect(page.getByRole("link", { name: "Xem thiết bị & kiểm tra lịch rảnh" })).toHaveAttribute(
+    const inboxTab = page.getByRole("tab", { name: "Thông báo" });
+    const searchesTab = page.getByRole("tab", { name: "Tìm kiếm đang theo dõi" });
+    await expect(inboxTab).toHaveAttribute("aria-selected", "true");
+    const notification = page.getByRole("option", { name: matchingItem.title });
+    await expect(notification).toHaveCount(1);
+    await notification.click();
+    await expect(page.getByRole("link", { name: "Xem thiết bị", exact: true })).toHaveAttribute(
       "href",
       `/items/${matchingItem.id}`,
     );
 
     // 8. AC-014-04: Unsubscribe removes alert and stops future notifications
+    await inboxTab.press("ArrowRight");
+    await expect(searchesTab).toBeFocused();
+    await expect(searchesTab).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/#saved-alerts$/);
     const alertRow = page.getByTestId(`saved-alert-${savedAlert.id}`);
     await expect(alertRow).toBeVisible();
-    await alertRow.getByRole("button", { name: /Unsubscribe/i }).click();
+    const unsubscribe = alertRow.getByRole("button", { name: "Hủy đăng ký" });
+    const confirm = alertRow.getByRole("button", { name: "Xác nhận hủy" });
+    await unsubscribe.click();
+    await expect(confirm).toBeVisible();
+    await alertRow.getByRole("button", { name: "Giữ lại" }).click();
+    await expect(confirm).toHaveCount(0);
+    expect(await prisma.savedSearchAlert.count({ where: { id: savedAlert.id } })).toBe(1);
+    await unsubscribe.click();
+    await confirm.click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã hủy đăng ký cảnh báo tìm kiếm" }),
+      page.getByRole("status").filter({ hasText: "Đã hủy đăng ký theo dõi tìm kiếm" }),
     ).toBeVisible();
+    await expect(alertRow).toHaveCount(0);
+    await searchesTab.press("ArrowLeft");
+    await expect(inboxTab).toBeFocused();
+    await expect(inboxTab).toHaveAttribute("aria-selected", "true");
+    await expect(page).not.toHaveURL(/#saved-alerts$/);
+    await searchesTab.click();
+    await expect(searchesTab).toHaveAttribute("aria-selected", "true");
     await expect(alertRow).toHaveCount(0);
 
     const afterUnsubItem = await makeItem("AfterUnsub", "ACTIVE", [

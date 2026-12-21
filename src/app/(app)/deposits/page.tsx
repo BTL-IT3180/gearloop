@@ -1,9 +1,22 @@
-import type { BookingStatus, LedgerEntryType } from "@prisma/client";
+import type { LedgerEntryType } from "@prisma/client";
 import { redirect } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
-import { formatVnd } from "@/features/items/format";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
+import { formatDateTime, formatVnd } from "@/lib/format";
+import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import { listUserDepositHistory } from "@/server/services/deposit-history.service";
 
 export const dynamic = "force-dynamic";
@@ -14,25 +27,6 @@ const labels: Record<LedgerEntryType, string> = {
   DEDUCT: "Khấu trừ",
   VOID: "Hủy giữ cọc",
 };
-
-const statusLabels: Record<BookingStatus, string> = {
-  REQUESTED: "Chờ xử lý",
-  DEPOSIT_HELD: "Đã giữ cọc",
-  APPROVED: "Đã duyệt",
-  PICKED_UP: "Đang thuê",
-  RETURN_PENDING: "Chờ xác nhận trả",
-  RETURNED: "Đã trả",
-  CLOSED: "Đã tất toán",
-  DISPUTED: "Đang tranh chấp",
-  RESOLVED: "Đã phân xử",
-  CANCELLED: "Đã hủy",
-};
-
-const formatTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
 
 export default async function DepositsPage() {
   const user = await getCurrentUser();
@@ -67,7 +61,7 @@ export default async function DepositsPage() {
                 <div className="space-y-1">
                   <CardTitle>{itemTitle}</CardTitle>
                   <p className="text-sm text-[var(--color-text-muted)]">
-                    Lượt thuê #{bookingId} · {statusLabels[status]}
+                    Lượt thuê #{bookingId} · {BOOKING_STATUS_LABELS[status]}
                   </p>
                 </div>
                 <div>
@@ -82,36 +76,34 @@ export default async function DepositsPage() {
               {entries.length === 0 ? (
                 <p className="text-sm text-[var(--color-text-muted)]">Chưa có giao dịch cọc.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table
-                    aria-label={`Lịch sử cọc của lượt thuê #${bookingId}`}
-                    className="w-full min-w-80 text-sm"
-                  >
-                    <thead className="border-b border-[var(--color-border-subtle)] text-left text-[var(--color-text-muted)]">
-                      <tr>
-                        <th scope="col" className="py-2 pr-4 font-medium">Giao dịch</th>
-                        <th scope="col" className="py-2 pr-4 font-medium">Thời điểm</th>
-                        <th scope="col" className="py-2 text-right font-medium">Số tiền</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--color-border-subtle)]">
-                      {entries.map(({ id, type, amountVnd, reason, createdAt }) => (
-                        <tr key={id}>
-                          <td className="py-3 pr-4 text-[var(--color-text-main)]">
-                            <p className="font-medium">{labels[type]}</p>
-                            <p className="mt-1 text-[var(--color-text-muted)]">{reason}</p>
-                          </td>
-                          <td className="whitespace-nowrap py-3 pr-4 text-[var(--color-text-muted)]">
-                            <time dateTime={createdAt.toISOString()}>{formatTime.format(createdAt)}</time>
-                          </td>
-                          <td className="whitespace-nowrap py-3 text-right tabular-nums text-[var(--color-text-main)]">
-                            {formatVnd(amountVnd)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table
+                  aria-label={`Lịch sử cọc của lượt thuê #${bookingId}`}
+                  className="min-w-80"
+                >
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col">Giao dịch</TableHead>
+                      <TableHead scope="col">Thời điểm</TableHead>
+                      <TableHead scope="col" className="text-right">Số tiền</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entries.map(({ id, type, amountVnd, reason, createdAt }) => (
+                      <TableRow key={id}>
+                        <TableCell className="text-[var(--color-text-main)]">
+                          <p className="font-medium">{labels[type]}</p>
+                          <p className="mt-1 text-[var(--color-text-muted)]">{reason}</p>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-[var(--color-text-muted)]">
+                          <time dateTime={createdAt.toISOString()}>{formatDateTime(createdAt)}</time>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right tabular-nums text-[var(--color-text-main)]">
+                          {formatVnd(amountVnd)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               )}
             </CardContent>
           </Card>

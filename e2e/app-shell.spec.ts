@@ -152,6 +152,7 @@ test("keeps the landing guide, deposit explanation and browse destination live",
   await expect(page.locator("#tien-coc")).toBeVisible();
 
   await page
+    .locator("#noi-dung")
     .getByRole("link", { name: "Khám phá thiết bị", exact: true })
     .click();
   await expect(page).toHaveURL("/items");
@@ -212,11 +213,18 @@ for (const viewport of [
     await bookingLink.scrollIntoViewIfNeeded();
     await expect(bookingLink).toBeInViewport({ ratio: 1 });
 
-    const { menu, dialog } = await openMenuDrawer(page);
-    await expectNoHorizontalOverflow(page);
-    await page.keyboard.press("Escape");
-    await expect(dialog).not.toBeVisible();
-    await expect(menu).toBeFocused();
+    if (viewport.width >= 1024) {
+      await expect(
+        page.getByRole("button", { name: "Mở menu", exact: true }),
+      ).not.toBeVisible();
+      await expect(page.locator("nav.header-desktop-nav")).toBeVisible();
+    } else {
+      const { menu, dialog } = await openMenuDrawer(page);
+      await expectNoHorizontalOverflow(page);
+      await page.keyboard.press("Escape");
+      await expect(dialog).not.toBeVisible();
+      await expect(menu).toBeFocused();
+    }
   });
 }
 
@@ -232,6 +240,7 @@ test("ignores role preview cookies without a real login", async ({
       path: "/",
     },
   ]);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const { dialog } = await openMenuDrawer(page);
   await expect(

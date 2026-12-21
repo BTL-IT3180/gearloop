@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardHeader,
@@ -133,7 +134,7 @@ export function OwnerBookingList({
           className={`rounded-lg border px-4 py-3 text-sm font-medium ${
             feedback.type === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-[#ccdbd1] bg-[#edf4ef] text-[var(--color-green)]"
+              : "border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] text-[var(--color-green)]"
           }`}
         >
           {feedback.message}
@@ -270,15 +271,25 @@ export function OwnerBookingList({
                         <p className="text-xs leading-5 text-amber-800">
                           Lưu ý (Q6): Hủy đơn đã duyệt sẽ hoàn 100% cọc, giải phóng lịch và ghi nhận 1 strike (không thu phạt tiền mặt).
                         </p>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          className="min-h-10 w-full sm:w-auto"
-                          isLoading={isBusy}
-                          onClick={() => runAction(booking.id, "cancel")}
-                        >
-                          Hủy đơn đã duyệt
-                        </Button>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                          <ButtonLink
+                            href={`/bookings/${booking.id}/handover`}
+                            variant="primary"
+                            size="sm"
+                            className="w-full sm:w-auto"
+                          >
+                            Xem mã OTC &amp; biên bản giao nhận
+                          </ButtonLink>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            className="min-h-10 w-full sm:w-auto"
+                            isLoading={isBusy}
+                            onClick={() => runAction(booking.id, "cancel")}
+                          >
+                            Hủy đơn đã duyệt
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -286,31 +297,37 @@ export function OwnerBookingList({
 
                 {isPickedUp && (
                   <div className="border-t border-[var(--color-border-subtle)] pt-4">
-                    <Link
+                    <ButtonLink
                       href={`/bookings/${booking.id}/handover`}
-                      className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                      variant="primary"
+                      size="sm"
+                      className="w-full sm:w-auto"
                     >
                       Xác nhận trả đồ
-                    </Link>
+                    </ButtonLink>
                   </div>
                 )}
 
                 {canViewHandover && (
                   <div className="flex flex-col gap-2 border-t border-[var(--color-border-subtle)] pt-4 sm:flex-row sm:flex-wrap">
-                    <Link
+                    <ButtonLink
                       href={`/bookings/${booking.id}/handover`}
-                      className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-bg-base)] sm:w-auto"
+                      variant="outline"
+                      size="sm"
+                      className="w-full sm:w-auto"
                     >
                       Xem biên bản giao nhận
-                    </Link>
+                    </ButtonLink>
                     {(booking.status === "CLOSED" ||
                       booking.status === "RESOLVED") && (
-                      <Link
+                      <ButtonLink
                         href={`/bookings/${booking.id}/handover#danh-gia`}
-                        className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                        variant="primary"
+                        size="sm"
+                        className="w-full sm:w-auto"
                       >
                         Đánh giá lượt thuê
-                      </Link>
+                      </ButtonLink>
                     )}
                   </div>
                 )}

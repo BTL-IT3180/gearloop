@@ -1,6 +1,7 @@
 import { unlinkSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 import { PrismaClient } from "@prisma/client";
 
 // PNG 1x1 hợp lệ
@@ -63,6 +64,36 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     });
     bookingId = booking.id;
 
+    // 0. Owner mở /requests -> bấm link trên đơn APPROVED để xem mã xác thực nhận đồ (OTC)
+    await signIn(page, "mai@gearloop.local");
+    await page.goto("/requests");
+    await page
+      .locator(`#booking-${bookingId}`)
+      .getByRole("link", {
+        name: "Xem mã OTC & biên bản giao nhận",
+        exact: true,
+      })
+      .click();
+    await expect(page).toHaveURL(`/bookings/${bookingId}/handover`);
+    const pickupOtcRegion = page.getByRole("region", {
+      name: "Mã xác thực nhận đồ (OTC)",
+    });
+    await expect(pickupOtcRegion).toBeVisible();
+    const otcIssueLog = await prisma.auditLog.findFirstOrThrow({
+      where: {
+        entity: "Booking",
+        entityId: String(bookingId),
+        action: "booking.handover_otc.issue",
+      },
+    });
+    const otcPair = otcIssueLog.detail as {
+      pickup: { code: string };
+      return: { code: string };
+    };
+    await expect(pickupOtcRegion).toContainText(otcPair.pickup.code);
+    await signOutViaAccountMenu(page);
+    await expect(page).toHaveURL("/");
+
     // 1. Renter mở /bookings -> đi tới /bookings/:id/handover
     await signIn(page, "an@gearloop.local");
     await page.goto("/bookings");
@@ -91,18 +122,6 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
       "Vui lòng hoàn thành biên bản tình trạng thiết bị trước khi tiếp tục.",
     );
 
-    // Đọc cặp mã OTC được cấp tự động cho lượt thuê để nhập ở 2 giai đoạn
-    const otcIssueLog = await prisma.auditLog.findFirstOrThrow({
-      where: {
-        entity: "Booking",
-        entityId: String(bookingId),
-        action: "booking.handover_otc.issue",
-      },
-    });
-    const otcPair = otcIssueLog.detail as {
-      pickup: { code: string };
-      return: { code: string };
-    };
     await pickupForm
       .getByLabel("Mã xác thực nhận đồ (OTC)")
       .fill(otcPair.pickup.code);
@@ -149,7 +168,7 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     await expect(page.getByText("Đang thuê", { exact: true })).toBeVisible();
 
     // 2. Owner đăng xuất/đăng nhập -> /requests -> Xác nhận trả đồ
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
     await signIn(page, "mai@gearloop.local");
     await page.goto("/requests");

@@ -1,5 +1,6 @@
 import type { BookingStatus, ClaimStatus, ItemStatus } from "@prisma/client";
 import { bookingListAnchor } from "./booking-anchors";
+import { formatDay, formatVnd } from "./format";
 
 /**
  * 13 mã sự kiện thông báo đang kích hoạt (12 mã B3 + NTF-014 cho US-014).
@@ -125,14 +126,7 @@ function toIsoString(value: Date | string): string {
 }
 
 function toUtcDateLabel(value: Date | string): string {
-  const iso = toIsoString(value).slice(0, 10);
-  const [year, month, day] = iso.split("-");
-  if (!year || !month || !day) return iso;
-  return `${day}/${month}/${year}`;
-}
-
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString("vi-VN")} ₫`;
+  return formatDay(toIsoString(value));
 }
 
 function isPendingOwnerReview(status: BookingStatus): boolean {
@@ -158,9 +152,6 @@ export function formatNotification(record: NotificationRecord): NotificationView
   const dateRange = booking
     ? `${toUtcDateLabel(booking.startDate)} – ${toUtcDateLabel(booking.endDate)}`
     : null;
-  const financeNote = booking
-    ? `Tổng thuê ${formatVnd(booking.totalVnd)} · Cọc ${formatVnd(booking.depositVnd)}`
-    : null;
 
   let title = "Thông báo từ GearLoop";
   let message = "Bạn có một cập nhật mới trên GearLoop.";
@@ -175,16 +166,16 @@ export function formatNotification(record: NotificationRecord): NotificationView
         record.userId === booking.item.ownerId;
       if (booking && isPendingOwnerReview(booking.status) && isOwner) {
         title = "Yêu cầu thuê mới · Chờ duyệt";
-        message = `${booking.renter.fullName} muốn thuê "${itemTitle}" (${dateRange}). ${financeNote}. Trạng thái hiện tại: ${bookingStatusLabel}.`;
+        message = `${booking.renter.fullName} muốn thuê "${itemTitle}" (${dateRange}). Tiền thuê: ${formatVnd(booking.totalVnd)}. Tiền cọc: ${formatVnd(booking.depositVnd)}.`;
         isActionable = true;
         href = `/requests#${bookingListAnchor(booking.id)}`;
       } else if (booking && !isOwner) {
         title = `Yêu cầu thuê (${bookingStatusLabel})`;
-        message = `Bạn không còn quyền xử lý yêu cầu thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`;
+        message = `Bạn không còn quyền xử lý yêu cầu thuê "${itemTitle}" (${dateRange}).`;
         isActionable = false;
       } else if (booking) {
         title = `Yêu cầu thuê (${bookingStatusLabel})`;
-        message = `Yêu cầu thuê "${itemTitle}" (${dateRange}) của ${booking.renter.fullName} hiện đã chuyển sang trạng thái ${bookingStatusLabel} — không cần phản hồi thêm.`;
+        message = `Đơn thuê "${itemTitle}" (${dateRange}) của ${booking.renter.fullName}: ${bookingStatusLabel}. Bạn không cần phản hồi thêm.`;
         isActionable = false;
       } else {
         title = "Yêu cầu thuê mới";
@@ -193,59 +184,67 @@ export function formatNotification(record: NotificationRecord): NotificationView
       break;
     }
     case "NTF-002": {
-      title = "Yêu cầu thuê đã được duyệt";
+      title = "Chủ thiết bị đã duyệt đơn thuê";
       message = booking
-        ? `Chủ thiết bị đã duyệt lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Yêu cầu thuê "${itemTitle}" của bạn đã được duyệt.`;
+        ? `Chủ thiết bị đã duyệt đơn thuê "${itemTitle}" (${dateRange}).`
+        : `Chủ thiết bị đã duyệt đơn thuê "${itemTitle}" của bạn.`;
       break;
     }
     case "NTF-003": {
-      title = "Yêu cầu thuê bị từ chối";
+      title = "Chủ thiết bị đã từ chối đơn thuê";
       message = booking
-        ? `Chủ thiết bị đã từ chối yêu cầu thuê "${itemTitle}" (${dateRange}). Tiền cọc được giải phóng theo quy định. Trạng thái: ${bookingStatusLabel}.`
-        : `Yêu cầu thuê "${itemTitle}" đã bị từ chối.`;
+        ? `Chủ thiết bị đã từ chối đơn thuê "${itemTitle}" (${dateRange}).`
+        : `Chủ thiết bị đã từ chối đơn thuê "${itemTitle}" của bạn.`;
+      if (booking && booking.depositVnd > 0) {
+        message += " GearLoop đã hoàn lại tiền cọc cho bạn.";
+      }
       break;
     }
     case "NTF-005": {
-      title = "Người thuê đã hủy lượt thuê";
+      title = "Người thuê đã hủy đơn thuê";
       message = booking
-        ? `${booking.renter.fullName} đã hủy lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Người thuê đã hủy lượt thuê "${itemTitle}".`;
+        ? `${booking.renter.fullName} đã hủy đơn thuê "${itemTitle}" (${dateRange}).`
+        : `Người thuê đã hủy đơn thuê "${itemTitle}".`;
       break;
     }
     case "NTF-006": {
-      title = "Chủ thiết bị đã hủy lượt thuê";
+      title = "Chủ thiết bị đã hủy đơn thuê";
       message = booking
-        ? `Chủ thiết bị đã hủy lượt thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Voucher 10% cho lượt kế tiếp đã được cấp. Trạng thái: ${bookingStatusLabel}.`
-        : `Chủ thiết bị đã hủy lượt thuê "${itemTitle}".`;
+        ? `Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Bạn đã nhận Voucher 10% cho đơn thuê tiếp theo.`
+        : `Chủ thiết bị đã hủy đơn thuê "${itemTitle}".`;
       break;
     }
     case "NTF-007": {
-      title = "Người thuê đã xác nhận nhận đồ";
+      title = "Người thuê đã nhận thiết bị";
       message = booking
-        ? `${booking.renter.fullName} đã xác nhận nhận "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Lượt thuê "${itemTitle}" đã được xác nhận nhận đồ.`;
+        ? `${booking.renter.fullName} đã nhận "${itemTitle}" (${dateRange}).`
+        : `Người thuê đã nhận "${itemTitle}".`;
       break;
     }
     case "NTF-008": {
       title = "Chủ thiết bị đã xác nhận trả đồ";
       message = booking
-        ? `Chủ thiết bị đã xác nhận trả "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Thiết bị "${itemTitle}" đã được xác nhận trả.`;
+        ? `Chủ thiết bị đã xác nhận bạn trả "${itemTitle}" (${dateRange}).`
+        : `Chủ thiết bị đã xác nhận bạn trả "${itemTitle}".`;
       break;
     }
     case "NTF-009": {
-      title = "Hệ thống đã tự động nhả cọc";
+      if (booking?.depositVnd === 0) {
+        title = "Đã hết hạn khiếu nại";
+        message = `Đơn thuê "${itemTitle}" (${dateRange}) không yêu cầu đặt cọc.`;
+        break;
+      }
+      title = "GearLoop đã hoàn lại tiền cọc";
       message = booking
-        ? `Khoản cọc ${formatVnd(booking.depositVnd)} của lượt thuê "${itemTitle}" (${dateRange}) đã được tự động nhả sau 48 giờ. Trạng thái: ${bookingStatusLabel}.`
-        : `Khoản cọc của lượt thuê "${itemTitle}" đã được tự động nhả.`;
+        ? `Khi hết hạn khiếu nại, GearLoop đã tự động hoàn lại tiền cọc ${formatVnd(booking.depositVnd)} cho đơn thuê "${itemTitle}" (${dateRange}).`
+        : `GearLoop đã tự động hoàn lại tiền cọc cho đơn thuê "${itemTitle}".`;
       break;
     }
     case "NTF-010": {
-      title = "Khiếu nại hư hỏng mới được mở";
+      title = "Có khiếu nại về hư hỏng thiết bị";
       message = booking
-        ? `Có khiếu nại liên quan đến lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Có khiếu nại hư hỏng mới cần xem xét.`;
+        ? `Chủ thiết bị đã gửi khiếu nại về hư hỏng của "${itemTitle}" (${dateRange}).`
+        : `Có khiếu nại mới về hư hỏng thiết bị.`;
       const claim = booking?.claims?.[0];
       isActionable = claim?.status === "OPEN" || claim?.status === "UNDER_REVIEW";
       if (booking && claim) {
@@ -257,12 +256,14 @@ export function formatNotification(record: NotificationRecord): NotificationView
     case "NTF-011": {
       title = "Khiếu nại đã được phân xử";
       message = booking
-        ? `Quản trị viên đã hoàn tất phân xử cho lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
+        ? "Quản trị viên đã phân xử khiếu nại về đơn thuê này."
+        : `Quản trị viên đã phân xử khiếu nại về "${itemTitle}".`;
       const claim = booking?.claims?.[0];
       const award = claim?.amountAwardedVnd;
       if (booking && claim && award != null) {
-        message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
+        message = booking.depositVnd === 0
+          ? `Đơn thuê không yêu cầu đặt cọc. Tiền bồi thường: ${formatVnd(award)}. Tiền cọc còn lại: ${formatVnd(booking.depositVnd - award)}.`
+          : `Trừ cọc ${formatVnd(award)}, hoàn lại tiền cọc ${formatVnd(booking.depositVnd - award)}.`;
         href = `/bookings/${booking.id}/handover`;
       }
       // Lý do lưu ở dòng sổ cọc của phán quyết (#359); thiếu thì lấy từ AuditLog claim.resolve (#294).
@@ -278,27 +279,26 @@ export function formatNotification(record: NotificationRecord): NotificationView
       break;
     }
     case "NTF-012": {
-      title = "Tài khoản đã bị tạm khóa";
-      message =
-        "Tài khoản của bạn đã bị quản trị viên tạm khóa. Vui lòng liên hệ quản trị viên để biết thêm chi tiết.";
+      title = "Quản trị viên đã tạm khóa tài khoản của bạn";
+      message = "Vui lòng liên hệ quản trị viên để biết lý do tạm khóa tài khoản.";
       break;
     }
     case "NTF-013": {
-      title = "Tin đăng đã bị tạm ẩn bởi quản trị viên";
+      title = "Quản trị viên đã tạm ẩn tin đăng";
       message = item
-        ? `Tin đăng "${item.title}" hiện đang ở trạng thái ${ITEM_STATUS_LABELS[item.status]}.`
-        : "Một tin đăng của bạn đã bị quản trị viên tạm ẩn.";
+        ? `Tin đăng "${item.title}": ${ITEM_STATUS_LABELS[item.status]}.`
+        : "Quản trị viên đã tạm ẩn một tin đăng của bạn.";
       href = "/my-items";
       break;
     }
     case "NTF-014": {
-      title = "Thiết bị mới khớp tìm kiếm đã lưu";
+      title = "Thiết bị mới khớp với tìm kiếm đã lưu";
       if (item && item.status === "ACTIVE") {
-        message = `Có thiết bị phù hợp với tìm kiếm đã lưu của bạn: ${item.title}. Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.`;
+        message = `"${item.title}" khớp với tìm kiếm đã lưu của bạn. Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.`;
         href = `/items/${item.id}`;
         isActionable = true;
       } else if (item) {
-        message = `Thiết bị "${item.title}" từng khớp tìm kiếm đã lưu của bạn hiện đang ở trạng thái ${ITEM_STATUS_LABELS[item.status]}.`;
+        message = `"${item.title}" từng khớp với tìm kiếm đã lưu của bạn. Trạng thái tin đăng: ${ITEM_STATUS_LABELS[item.status]}.`;
         href = `/items/${item.id}`;
       } else {
         message =
@@ -345,4 +345,15 @@ export function formatNotification(record: NotificationRecord): NotificationView
         }
       : null,
   };
+}
+
+export const NOTIFICATIONS_UPDATED_EVENT = "gearloop:notifications-updated";
+
+export function dispatchNotificationsUpdated(unreadCount: number): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<{ unreadCount: number }>(NOTIFICATIONS_UPDATED_EVENT, {
+      detail: { unreadCount },
+    }),
+  );
 }

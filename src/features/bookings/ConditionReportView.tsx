@@ -6,29 +6,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
+import { formatDateTime as formatVnDateTime } from "@/lib/format";
 import type { ConditionReportView as ConditionReportData } from "@/server/services/condition-report.service";
 import { isValidConditionPhotoUrl } from "@/lib/validation/condition-report";
-
-const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
 
 /** Chỉ hiển thị ảnh do hệ thống lưu (#281); URL ngoài của biên bản cũ không được tải vào trình duyệt. */
 function photoSource(value: string | null): string | null {
   return value && isValidConditionPhotoUrl(value) ? value : null;
-}
-
-function formatVnDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return dateTimeFormatter.format(date);
 }
 
 export function ConditionReportView({

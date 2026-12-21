@@ -3,17 +3,11 @@ import { redirect } from "next/navigation";
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, EmptyState } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
-import { formatVnd } from "@/features/items/format";
+import { formatDateTime, formatVnd } from "@/lib/format";
 import { getCurrentUser } from "@/lib/auth";
 import { listPendingClaims, listResolvedClaims } from "@/server/services/claim-review.service";
 
 export const dynamic = "force-dynamic";
-
-const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
 
 export default async function DisputesPage() {
   const user = await getCurrentUser();
@@ -86,7 +80,7 @@ export default async function DisputesPage() {
                         Trừ cọc <strong>{formatVnd(awardedVnd)}</strong> · Hoàn lại{" "}
                         <strong>{formatVnd(refundedVnd)}</strong>
                         {claim.resolvedAt && (
-                          <> · Lúc {vnDateTimeFormatter.format(claim.resolvedAt)}</>
+                          <> · Lúc {formatDateTime(claim.resolvedAt)}</>
                         )}
                       </p>
                       <p className="whitespace-pre-wrap break-words">
