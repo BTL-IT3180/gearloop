@@ -91,12 +91,12 @@ export default async function DepositsPage() {
               ) : (
                 <Table
                   aria-label={`Lịch sử cọc của đơn thuê #${bookingId}`}
-                  className="min-w-80"
+                  className="min-w-0"
                 >
                   <TableHeader>
                     <TableRow>
                       <TableHead scope="col">Giao dịch</TableHead>
-                      <TableHead scope="col">Thời điểm</TableHead>
+                      <TableHead scope="col" className="hidden sm:table-cell">Thời điểm</TableHead>
                       <TableHead scope="col" className="text-right">Thay đổi cọc</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -107,9 +107,15 @@ export default async function DepositsPage() {
                         <TableRow key={id}>
                           <TableCell className="text-[var(--color-text-main)]">
                             <p className="font-medium">{labels[type]}</p>
-                            <p className="mt-1 text-[var(--color-text-muted)]">{reason}</p>
+                            <p className="mt-1 break-words text-[var(--color-text-muted)]">{reason}</p>
+                            <time
+                              className="mt-1 block text-xs text-[var(--color-text-muted)] sm:hidden"
+                              dateTime={createdAt.toISOString()}
+                            >
+                              {formatDateTime(createdAt)}
+                            </time>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap text-[var(--color-text-muted)]">
+                          <TableCell className="hidden whitespace-nowrap text-[var(--color-text-muted)] sm:table-cell">
                             <time dateTime={createdAt.toISOString()}>{formatDateTime(createdAt)}</time>
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-right tabular-nums text-[var(--color-text-main)]">
