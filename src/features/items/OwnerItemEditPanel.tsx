@@ -13,6 +13,7 @@ import {
 import { Button, Input } from "@/components/ui";
 import { ConfirmLeaveDialog } from "@/features/items/ConfirmLeaveDialog";
 import type { PickupPointOption } from "@/features/items/CreateItemForm";
+import { ItemPhotoUploader } from "@/features/items/ItemPhotoUploader";
 import {
   clearEditItemDraft,
   DRAFT_AUTOSAVE_DEBOUNCE_MS,
@@ -790,35 +791,20 @@ export function OwnerItemEditPanel({
             ))}
           </div>
 
-          <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">
-            <span>Danh sách URL ảnh (1–10 ảnh, mỗi dòng 1 URL)</span>
-            <textarea
-              name="photos"
-              rows={3}
-              aria-invalid={Boolean(fieldErrors.photos)}
-              aria-describedby={
-                fieldErrors.photos ? `${idPrefix}-photos-error` : undefined
-              }
-              value={photosText}
-              onChange={(e) => {
-                setPhotosText(e.target.value);
-                clearFieldErrors("photos");
-              }}
-              className={`block w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs text-[var(--color-text-main)] ${
-                fieldErrors.photos
-                  ? "border-[var(--color-status-error)]"
-                  : "border-[var(--color-border-control)]"
-              }`}
-            />
-            {fieldErrors.photos && (
-              <p
-                id={`${idPrefix}-photos-error`}
-                className="text-xs font-medium text-[var(--color-status-error)]"
-              >
-                {fieldErrors.photos}
-              </p>
-            )}
-          </label>
+          <ItemPhotoUploader
+            id={`${idPrefix}-photos`}
+            photos={photosText
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean)}
+            onChange={(nextPhotos) => {
+              setPhotosText(nextPhotos.join("\n"));
+              clearFieldErrors("photos");
+            }}
+            error={fieldErrors.photos}
+            disabled={busy}
+            compact
+          />
 
           <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-3">
             <p className="text-xs font-semibold text-[var(--color-text-main)]">
