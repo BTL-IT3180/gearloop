@@ -81,7 +81,7 @@ export function SaveSearchAlertCard({
 
       setConsentAccepted(false);
       setSavedNotice(
-        `Đã lưu cảnh báo tìm kiếm (#${body.data.id}) cho khung ngày ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
+        `Đã đăng ký theo dõi tìm kiếm cho ngày thuê ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
       );
     } catch {
       setError("Không thể kết nối máy chủ để lưu cảnh báo. Vui lòng thử lại.");

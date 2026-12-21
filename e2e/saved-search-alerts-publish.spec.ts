@@ -63,7 +63,9 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     await expect(page.getByText("Chưa có tin nào phù hợp")).toBeVisible();
     await page.getByRole("checkbox", { name: /Tôi đồng ý lưu bộ lọc/ }).check();
     await page.getByRole("button", { name: /Save alert/ }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Đã lưu cảnh báo/ })).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Đã đăng ký theo dõi tìm kiếm cho ngày thuê" }),
+    ).toBeVisible();
     const { id: alertId } = await db.savedSearchAlert.findFirstOrThrow({
       where: { renterId, query: keyword },
     });
@@ -91,18 +93,23 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     expect(await db.savedSearchAlertDelivery.count({ where: { alertId, itemId: matchingId } })).toBe(1);
 
     await page.goto("/notifications");
-    const notice = page.getByRole("option", { name: /Khớp tìm kiếm đã lưu/ })
-      .filter({ hasText: matchingTitle });
+    const notice = page.getByRole("option", { name: matchingTitle });
     await expect(notice).toHaveCount(1);
     await notice.click();
     const itemLink = page.getByRole("link", { name: "Xem thiết bị", exact: true });
     await expect(itemLink).toHaveAttribute("href", `/items/${matchingId}`);
     await itemLink.click();
+    await expect(page).toHaveURL(`/items/${matchingId}`);
     await expect(page.getByRole("heading", { name: matchingTitle, exact: true })).toBeVisible({ timeout: 20_000 });
 
     await page.goto("/notifications#saved-alerts");
+    await expect(
+      page.getByRole("tab", { name: "Tìm kiếm đang theo dõi", selected: true }),
+    ).toBeVisible();
     const alert = page.getByTestId(`saved-alert-${alertId}`);
-    await alert.getByRole("button", { name: /Unsubscribe/ }).click();
+    await expect(alert).toBeVisible();
+    await alert.getByRole("button", { name: "Hủy đăng ký" }).click();
+    await alert.getByRole("button", { name: "Xác nhận hủy" }).click();
     await expect(alert).toHaveCount(0);
     expect(await db.savedSearchAlert.count({ where: { id: alertId } })).toBe(0);
 
@@ -114,9 +121,9 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     const { data: { id: laterId } } = (await later.json()) as { data: { id: number } };
     expect(await notifications(laterId)).toHaveLength(0);
     expect(await notifications(matchingId)).toEqual(original);
-    await page.reload();
+    await page.goto("/notifications");
     await expect(notice).toHaveCount(1);
-    await expect(page.getByRole("option").filter({ hasText: laterTitle })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: laterTitle })).toHaveCount(0);
   } finally {
     try {
       if (renterId !== undefined) {
