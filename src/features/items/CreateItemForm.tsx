@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Button,
@@ -12,6 +12,17 @@ import {
   Select,
   useToast,
 } from "@/components/ui";
+import { ConfirmLeaveDialog } from "@/features/items/ConfirmLeaveDialog";
+import {
+  clearCreateItemDraft,
+  DRAFT_AUTOSAVE_DEBOUNCE_MS,
+  formatDraftTime,
+  isCreateItemDraftDirty,
+  loadCreateItemDraft,
+  saveCreateItemDraft,
+  type CreateItemDraftData,
+  type StoredDraft,
+} from "@/features/items/item-draft";
 import type { ApiResponse } from "@/lib/api-response";
 import {
   getTodayUtcDateString,
@@ -61,29 +72,234 @@ export function CreateItemForm({
   const router = useRouter();
   const { success } = useToast();
 
-  const [title, setTitle] = useState("");
-  const [categoryId, setCategoryId] = useState(
-    categories[0] ? String(categories[0].id) : "",
+  const [initialDraft] = useState<CreateItemDraftData>(() => ({
+    title: "",
+    categoryId: categories[0] ? String(categories[0].id) : "",
+    description: "",
+    condition: "",
+    pricePerDayVnd: "",
+    replacementValueVnd: "",
+    depositPercent: "30",
+    photoUrls: [""],
+    availabilityRanges: [
+      { startDate: formatUtcOffsetDate(0), endDate: formatUtcOffsetDate(6) },
+    ],
+    pickupPointIds: pickupPoints[0] ? [pickupPoints[0].id] : [],
+  }));
+
+  const [title, setTitle] = useState(initialDraft.title);
+  const [categoryId, setCategoryId] = useState(initialDraft.categoryId);
+  const [description, setDescription] = useState(initialDraft.description);
+  const [condition, setCondition] = useState(initialDraft.condition);
+  const [pricePerDayVnd, setPricePerDayVnd] = useState(initialDraft.pricePerDayVnd);
+  const [replacementValueVnd, setReplacementValueVnd] = useState(
+    initialDraft.replacementValueVnd,
   );
-  const [description, setDescription] = useState("");
-  const [condition, setCondition] = useState("");
-  const [pricePerDayVnd, setPricePerDayVnd] = useState("");
-  const [replacementValueVnd, setReplacementValueVnd] = useState("");
-  const [depositPercent, setDepositPercent] = useState("30");
-  const [photoUrls, setPhotoUrls] = useState<string[]>([""]);
+  const [depositPercent, setDepositPercent] = useState(initialDraft.depositPercent);
+  const [photoUrls, setPhotoUrls] = useState<string[]>(initialDraft.photoUrls);
   const [availabilityRanges, setAvailabilityRanges] = useState<
     AvailabilityRangeField[]
-  >([{ startDate: formatUtcOffsetDate(0), endDate: formatUtcOffsetDate(6) }]);
-  const [selectedPickupPointIds, setSelectedPickupPointIds] = useState<number[]>(() =>
-    pickupPoints[0] ? [pickupPoints[0].id] : [],
+  >(initialDraft.availabilityRanges);
+  const [selectedPickupPointIds, setSelectedPickupPointIds] = useState<number[]>(
+    initialDraft.pickupPointIds,
   );
 
+  const [pendingDraft, setPendingDraft] =
+    useState<StoredDraft<CreateItemDraftData> | null>(null);
+  const [draftStatusText, setDraftStatusText] = useState<string | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const bypassLeaveGuardRef = useRef(false);
+  const hasAutosavedRef = useRef(false);
   const formRef = useRef<HTMLFormElement | null>(null);
   const todayUtc = getTodayUtcDateString();
+
+  const currentDraftData = useMemo<CreateItemDraftData>(
+    () => ({
+      title,
+      categoryId,
+      description,
+      condition,
+      pricePerDayVnd,
+      replacementValueVnd,
+      depositPercent,
+      photoUrls,
+      availabilityRanges,
+      pickupPointIds: selectedPickupPointIds,
+    }),
+    [
+      title,
+      categoryId,
+      description,
+      condition,
+      pricePerDayVnd,
+      replacementValueVnd,
+      depositPercent,
+      photoUrls,
+      availabilityRanges,
+      selectedPickupPointIds,
+    ],
+  );
+  const latestDraftDataRef = useRef<CreateItemDraftData>(currentDraftData);
+  latestDraftDataRef.current = currentDraftData;
+  const isDirty = isCreateItemDraftDirty(currentDraftData, initialDraft);
+
+  useEffect(() => {
+    const saved = loadCreateItemDraft();
+    if (saved && isCreateItemDraftDirty(saved.data, initialDraft)) {
+      setPendingDraft(saved);
+    }
+  }, [initialDraft]);
+
+  useEffect(() => {
+    if (bypassLeaveGuardRef.current) return;
+    if (isDirty) {
+      if (pendingDraft) {
+        setPendingDraft(null);
+      }
+      const timer = window.setTimeout(() => {
+        const saved = saveCreateItemDraft(currentDraftData);
+        if (saved) {
+          hasAutosavedRef.current = true;
+          const timeText = formatDraftTime(saved.savedAt);
+          setDraftStatusText(
+            timeText
+              ? `Đã tự động lưu nháp lúc ${timeText}.`
+              : "Đã tự động lưu nháp.",
+          );
+        }
+      }, DRAFT_AUTOSAVE_DEBOUNCE_MS);
+      return () => window.clearTimeout(timer);
+    }
+    if (hasAutosavedRef.current && !pendingDraft) {
+      clearCreateItemDraft();
+      hasAutosavedRef.current = false;
+      setDraftStatusText(null);
+    }
+  }, [currentDraftData, isDirty, pendingDraft]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (bypassLeaveGuardRef.current) return;
+      saveCreateItemDraft(latestDraftDataRef.current);
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (bypassLeaveGuardRef.current) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+
+      const rawHref = anchor.getAttribute("href");
+      if (!rawHref || rawHref.startsWith("#")) return;
+
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (nextUrl.origin !== window.location.origin) return;
+
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+      const nextPath = `${nextUrl.pathname}${nextUrl.search}`;
+      if (nextPath === currentPath) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveTarget(`${nextPath}${nextUrl.hash}`);
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("click", handleDocumentClick, true);
+    };
+  }, [isDirty]);
+
+  const handleRestoreDraft = () => {
+    if (!pendingDraft) return;
+    const validCategoryIds = new Set(categories.map((c) => String(c.id)));
+    const validPickupIds = new Set(pickupPoints.map((p) => p.id));
+    const draft = pendingDraft.data;
+
+    setTitle(draft.title);
+    setCategoryId(
+      validCategoryIds.has(draft.categoryId)
+        ? draft.categoryId
+        : initialDraft.categoryId,
+    );
+    setDescription(draft.description);
+    setCondition(draft.condition);
+    setPricePerDayVnd(draft.pricePerDayVnd);
+    setReplacementValueVnd(draft.replacementValueVnd);
+    setDepositPercent(draft.depositPercent);
+    setPhotoUrls(
+      draft.photoUrls.length > 0
+        ? draft.photoUrls.slice(0, MAX_ITEM_PHOTOS)
+        : [""],
+    );
+    setAvailabilityRanges(
+      draft.availabilityRanges.length > 0
+        ? draft.availabilityRanges
+        : initialDraft.availabilityRanges,
+    );
+    setSelectedPickupPointIds(
+      draft.pickupPointIds.filter((id) => validPickupIds.has(id)),
+    );
+    setFieldErrors({});
+    setErrorMessage(null);
+    setPendingDraft(null);
+    hasAutosavedRef.current = true;
+    setDraftStatusText("Đã khôi phục bản nháp.");
+  };
+
+  const handleDiscardDraft = () => {
+    clearCreateItemDraft();
+    hasAutosavedRef.current = false;
+    setPendingDraft(null);
+    setDraftStatusText(null);
+  };
+
+  const handleCancelClick = () => {
+    if (isDirty) {
+      setLeaveTarget("/my-items");
+      return;
+    }
+    router.push("/my-items");
+  };
+
+  const handleConfirmLeave = () => {
+    if (!leaveTarget) return;
+    const target = leaveTarget;
+    if (isDirty) {
+      saveCreateItemDraft(latestDraftDataRef.current);
+    }
+    bypassLeaveGuardRef.current = true;
+    setLeaveTarget(null);
+    router.push(target);
+  };
 
   const updateFieldErrors = (next: FieldErrors) => {
     setFieldErrors(next);
@@ -275,6 +491,10 @@ export function CreateItemForm({
       }
 
       succeeded = true;
+      bypassLeaveGuardRef.current = true;
+      clearCreateItemDraft();
+      hasAutosavedRef.current = false;
+      setDraftStatusText(null);
       success(
         "Thiết bị của bạn đã được công khai trên GearLoop.",
         "Đăng tin thành công",
@@ -301,6 +521,46 @@ export function CreateItemForm({
         </p>
       </CardHeader>
       <CardContent>
+        {pendingDraft && (
+          <div
+            role="status"
+            className="mb-5 flex flex-col gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="text-sm text-[var(--color-text-main)]">
+              Phát hiện bản nháp chưa hoàn tất
+              {formatDraftTime(pendingDraft.savedAt)
+                ? ` (lưu lúc ${formatDraftTime(pendingDraft.savedAt)})`
+                : ""}
+              . Bạn muốn khôi phục không?
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDiscardDraft}
+              >
+                Bỏ nháp
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleRestoreDraft}
+              >
+                Khôi phục nháp
+              </Button>
+            </div>
+          </div>
+        )}
+        {!pendingDraft && draftStatusText && (
+          <p
+            role="status"
+            className="mb-4 text-xs text-[var(--color-text-muted)]"
+          >
+            {draftStatusText}
+          </p>
+        )}
         <form ref={formRef} onSubmit={handleSubmit} className="space-y-6" noValidate>
           {errorMessage && (
             <p
@@ -665,7 +925,7 @@ export function CreateItemForm({
               type="button"
               variant="outline"
               className="w-full sm:w-auto"
-              onClick={() => router.push("/my-items")}
+              onClick={handleCancelClick}
             >
               Hủy
             </Button>
@@ -675,6 +935,11 @@ export function CreateItemForm({
           </div>
         </form>
       </CardContent>
+      <ConfirmLeaveDialog
+        open={leaveTarget !== null}
+        onStay={() => setLeaveTarget(null)}
+        onLeave={handleConfirmLeave}
+      />
     </Card>
   );
 }
