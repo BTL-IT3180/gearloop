@@ -97,9 +97,13 @@ async function verifyBookingNotification(
       page.getByRole("heading", { name: "Trung tâm thông báo" }),
     ).toBeVisible();
     await expect(page.getByText(/NTF-\d+|Mã sự kiện/)).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: title }).filter({ hasText: " · Đã đọc" }),
-    ).toBeVisible();
+    if (listPath === "/bookings") {
+      await expect(page.getByRole("button", { name: "Quay lại danh sách", exact: true })).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole("option", { name: title, selected: true }).filter({ hasNotText: "Chưa đọc" }),
+      ).toBeVisible();
+    }
     if (code === "NTF-001") {
       await expect(
         page.getByText(
@@ -178,12 +182,17 @@ test("opening one notification and reading all from the bell updates the open ce
     const approved = user.notifications.find((entry) => entry.code === "NTF-002")!;
     const rejected = user.notifications.find((entry) => entry.code === "NTF-003")!;
     await page.goto(`/notifications?selected=${approved.id}`);
-    await expect(page.getByRole("button", { name: /Yêu cầu thuê đã được duyệt/, pressed: true })).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /Yêu cầu thuê đã được duyệt/, selected: true }),
+    ).toContainText("Chưa đọc");
     await page.getByRole("button", { name: "Thông báo (2 chưa đọc)" }).click();
     const panel = page.getByRole("region", { name: "Danh sách thông báo gần đây" });
     await panel.getByRole("button", { name: /Yêu cầu thuê bị từ chối/ }).click();
     await expect(page).toHaveURL(`/notifications?selected=${rejected.id}`);
-    await expect(page.getByRole("button", { name: /Yêu cầu thuê bị từ chối.*Đã đọc/, pressed: true })).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /Yêu cầu thuê bị từ chối/, selected: true })
+        .filter({ hasNotText: "Chưa đọc" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Chưa đọc (1)" }).click();
     await page.getByRole("button", { name: "Thông báo (1 chưa đọc)" }).click();
     await panel.getByRole("button", { name: "Đánh dấu tất cả đã đọc" }).click();
