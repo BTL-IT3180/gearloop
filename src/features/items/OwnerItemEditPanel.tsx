@@ -748,11 +748,12 @@ export function OwnerItemEditPanel({
               </p>
             )}
             {tiers.map((tier, index) => (
-              <div key={index} className="grid grid-cols-3 items-start gap-2">
+              <div key={index} className="grid grid-cols-2 items-start gap-2">
                 <Input
                   label="Từ ngày"
                   type="number"
                   min={1}
+                  fullWidth
                   error={fieldErrors[`rateTiers.${index}.minDays`]}
                   value={tier.minDays}
                   onChange={(e) => updateTier(index, "minDays", e.target.value)}
@@ -762,25 +763,29 @@ export function OwnerItemEditPanel({
                   type="number"
                   min={1}
                   placeholder="Không giới hạn"
+                  fullWidth
                   error={fieldErrors[`rateTiers.${index}.maxDays`]}
                   value={tier.maxDays}
                   onChange={(e) => updateTier(index, "maxDays", e.target.value)}
                 />
-                <div className="flex items-start gap-1">
-                  <Input
-                    label="Giá/ngày"
-                    type="number"
-                    min={1}
-                    error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
-                    value={tier.pricePerDayVnd}
-                    onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
-                  />
+                <div className="col-span-2 flex min-w-0 items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="Giá/ngày"
+                      type="number"
+                      min={1}
+                      fullWidth
+                      error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
+                      value={tier.pricePerDayVnd}
+                      onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
+                    />
+                  </div>
                   {tiers.length > 1 && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="mt-6"
+                      className="mt-6 shrink-0"
                       onClick={() => removeTier(index)}
                     >
                       Xóa
