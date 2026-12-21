@@ -8,6 +8,11 @@ function dayAfter(days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+const TEST_PNG_BUFFER = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -25,7 +30,14 @@ async function publishItem(page: Page, title: string, from: string, to: string) 
   await page.getByLabel("Giá thuê/ngày (₫)").fill("250000");
   await page.getByLabel("Giá trị thay thế (₫)").fill("10000000");
   await page.getByLabel("Mức cọc (%)").fill("30");
-  await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
+  await page.getByLabel(/Tải ảnh thiết bị/).setInputFiles({
+    name: "camera.png",
+    mimeType: "image/png",
+    buffer: TEST_PNG_BUFFER,
+  });
+  await expect(page.getByRole("button", { name: "Xóa ảnh 1" })).toBeVisible({
+    timeout: 10_000,
+  });
   await page.getByLabel("Từ ngày (khung 1)").fill(from);
   await page.getByLabel("Đến ngày (khung 1)").fill(to);
   const posted = page.waitForResponse(

@@ -670,8 +670,11 @@ export function validateCreateItemFields(
     }
   }
   if (nonEmptyPhotoCount === 0) {
-    const targetKey = values.photoUrls.length > 0 ? "photoUrls.0" : "photoUrls";
-    errors[targetKey] = "Vui lòng nhập ít nhất 1 URL ảnh thiết bị.";
+    if (values.photoUrls.length > 0) {
+      errors["photoUrls.0"] = "Vui lòng nhập ít nhất 1 URL ảnh thiết bị.";
+    } else {
+      errors.photoUrls = "Vui lòng tải lên ít nhất 1 ảnh thiết bị.";
+    }
   } else if (nonEmptyPhotoCount > MAX_ITEM_PHOTOS) {
     errors.photoUrls = "Tin đăng chỉ được tối đa 10 ảnh.";
   }
@@ -849,7 +852,7 @@ export function validateUpdateItemFields(
     .map((line) => line.trim())
     .filter(Boolean);
   if (photoUrls.length < MIN_ITEM_PHOTOS) {
-    errors.photos = "Tin đăng phải có tối thiểu 1 URL ảnh.";
+    errors.photos = "Tin đăng phải có tối thiểu 1 ảnh.";
   } else if (photoUrls.length > MAX_ITEM_PHOTOS) {
     errors.photos = "Tin đăng chỉ được tối đa 10 ảnh.";
   } else if (photoUrls.some((url) => !isValidItemPhotoUrl(url))) {

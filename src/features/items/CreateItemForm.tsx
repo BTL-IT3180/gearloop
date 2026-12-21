@@ -13,6 +13,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { ConfirmLeaveDialog } from "@/features/items/ConfirmLeaveDialog";
+import { ItemPhotoUploader } from "@/features/items/ItemPhotoUploader";
 import {
   clearCreateItemDraft,
   DRAFT_AUTOSAVE_DEBOUNCE_MS,
@@ -27,7 +28,6 @@ import type { ApiResponse } from "@/lib/api-response";
 import {
   getTodayUtcDateString,
   MAX_ITEM_PHOTOS,
-  MIN_ITEM_PHOTOS,
   parseCreateItemInput,
   summarizeFieldErrors,
   validateCreateItemFields,
@@ -80,7 +80,7 @@ export function CreateItemForm({
     pricePerDayVnd: "",
     replacementValueVnd: "",
     depositPercent: "30",
-    photoUrls: [""],
+    photoUrls: [],
     availabilityRanges: [
       { startDate: formatUtcOffsetDate(0), endDate: formatUtcOffsetDate(6) },
     ],
@@ -256,9 +256,7 @@ export function CreateItemForm({
     setReplacementValueVnd(draft.replacementValueVnd);
     setDepositPercent(draft.depositPercent);
     setPhotoUrls(
-      draft.photoUrls.length > 0
-        ? draft.photoUrls.slice(0, MAX_ITEM_PHOTOS)
-        : [""],
+      draft.photoUrls.filter(Boolean).slice(0, MAX_ITEM_PHOTOS),
     );
     setAvailabilityRanges(
       draft.availabilityRanges.length > 0
@@ -327,20 +325,8 @@ export function CreateItemForm({
     });
   };
 
-  const handlePhotoChange = (index: number, value: string) => {
-    setPhotoUrls((prev) => prev.map((item, i) => (i === index ? value : item)));
-    clearFieldErrors(`photoUrls.${index}`, "photoUrls");
-  };
-
-  const handleAddPhoto = () => {
-    if (photoUrls.length >= MAX_ITEM_PHOTOS) return;
-    setPhotoUrls((prev) => [...prev, ""]);
-    clearFieldErrors("photoUrls");
-  };
-
-  const handleRemovePhoto = (index: number) => {
-    if (photoUrls.length <= MIN_ITEM_PHOTOS) return;
-    setPhotoUrls((prev) => prev.filter((_, i) => i !== index));
+  const handlePhotosChange = (nextPhotos: string[]) => {
+    setPhotoUrls(nextPhotos);
     const next: FieldErrors = {};
     for (const [key, msg] of Object.entries(fieldErrors)) {
       if (!key.startsWith("photoUrls")) {
@@ -349,6 +335,12 @@ export function CreateItemForm({
     }
     updateFieldErrors(next);
   };
+
+  const photoError =
+    fieldErrors.photoUrls ??
+    Object.entries(fieldErrors).find(([key]) =>
+      key.startsWith("photoUrls."),
+    )?.[1];
 
   const handleRangeChange = (
     index: number,
@@ -730,67 +722,13 @@ export function CreateItemForm({
             />
           </div>
 
-          <div
-            role="group"
-            aria-labelledby="photo-urls-label"
-            className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6"
-          >
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div className="space-y-1">
-                <span id="photo-urls-label" className="text-sm font-semibold text-[var(--color-text-main)]">
-                  Ảnh thiết bị (URL, từ {MIN_ITEM_PHOTOS} đến {MAX_ITEM_PHOTOS} ảnh){" "}
-                  <span aria-hidden="true" className="text-red-600">*</span>
-                </span>
-                <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-                  Nhập đường dẫn URL ảnh công khai (http://, https:// hoặc /...). Tin đăng không
-                  bắt buộc tải tệp lên và không dùng đường dẫn ảnh bằng chứng bàn giao (/api/uploads/...).
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddPhoto}
-                disabled={photoUrls.length >= MAX_ITEM_PHOTOS}
-              >
-                Thêm URL ảnh
-              </Button>
-            </div>
-            {fieldErrors.photoUrls && (
-              <p
-                id="photo-urls-error"
-                className="text-xs font-medium text-[var(--color-status-error)]"
-              >
-                {fieldErrors.photoUrls}
-              </p>
-            )}
-            <div className="space-y-2">
-              {photoUrls.map((url, index) => (
-                <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                  <Input
-                    id={`photo-url-${index}`}
-                    aria-label={`URL ảnh ${index + 1}`}
-                    placeholder="https://... hoặc /images/camera.jpg"
-                    fullWidth
-                    error={fieldErrors[`photoUrls.${index}`]}
-                    value={url}
-                    onChange={(e) => handlePhotoChange(index, e.target.value)}
-                  />
-                  {photoUrls.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="mt-1 shrink-0 text-red-700"
-                      onClick={() => handleRemovePhoto(index)}
-                    >
-                      Xóa
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <ItemPhotoUploader
+            id="item-photos"
+            photos={photoUrls}
+            onChange={handlePhotosChange}
+            error={photoError}
+            disabled={submitting}
+          />
 
           <div
             role="group"
