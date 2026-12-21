@@ -253,16 +253,20 @@ function OwnerCard({
                 {reviewSummary.reviewCount} lượt đánh giá
               </p>
             ) : (
-              <p className="font-medium text-[var(--color-text-muted)]">
-                Chưa có đánh giá nào (0 lượt).
-              </p>
+              <EmptyState
+                title="Chưa có đánh giá nào"
+                description="Điểm tổng hợp sẽ hiện khi chủ thiết bị nhận được đánh giá."
+                action={<ButtonLink href={`/users/${reviewSummary.targetUserId}`} variant="outline">Xem hồ sơ uy tín</ButtonLink>}
+              />
             )}
-            <Link
-              href={`/users/${reviewSummary.targetUserId}`}
-              className="mt-1 inline-block font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
-            >
-              Xem hồ sơ uy tín <Icon name="arrow" size={14} className="inline-block" />
-            </Link>
+            {reviewSummary.reviewCount > 0 && reviewSummary.averageRating !== null && (
+              <Link
+                href={`/users/${reviewSummary.targetUserId}`}
+                className="mt-1 inline-block font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+              >
+                Xem hồ sơ uy tín <Icon name="arrow" size={14} className="inline-block" />
+              </Link>
+            )}
           </div>
         )}
         <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--color-text-muted)]">

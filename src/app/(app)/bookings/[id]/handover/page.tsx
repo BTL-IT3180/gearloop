@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   Badge,
+  ButtonLink,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  EmptyState,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
 import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
@@ -288,12 +290,14 @@ export default async function BookingHandoverPage({
             !detail.canSubmitReturn &&
             !pickupReport &&
             !returnReport && (
-              <p className="rounded-lg bg-[var(--color-bg-base)] px-4 py-3 text-xs leading-5 text-[var(--color-text-muted)]">
-                {booking.status === "REQUESTED" ||
-                booking.status === "DEPOSIT_HELD"
+              <EmptyState
+                as="h4"
+                title="Chưa có biên bản giao nhận"
+                description={booking.status === "REQUESTED" || booking.status === "DEPOSIT_HELD"
                   ? errorMessage("ERR-USR-016")
-                  : "Đơn thuê hiện chưa có biên bản giao nhận nào."}
-              </p>
+                  : "Biên bản sẽ hiện ở đây khi các bên xác nhận bàn giao."}
+                action={<ButtonLink href={backHref} variant="outline">Về danh sách đơn thuê</ButtonLink>}
+              />
             )}
         </CardContent>
       </Card>

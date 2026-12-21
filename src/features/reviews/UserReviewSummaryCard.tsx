@@ -1,9 +1,11 @@
 import {
   Card,
+  ButtonLink,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
 } from "@/components/ui";
 import type { UserReviewSummaryView } from "@/server/services/review.service";
 
@@ -22,7 +24,7 @@ export function UserReviewSummaryCard({
   return (
     <Card aria-labelledby="review-summary-heading">
       <CardHeader>
-        <CardTitle id="review-summary-heading">
+        <CardTitle as="h2" id="review-summary-heading">
           Uy tín đánh giá tổng hợp
         </CardTitle>
         <CardDescription>
@@ -53,12 +55,12 @@ export function UserReviewSummaryCard({
               </span>
             </p>
           ) : (
-            <p
+            <EmptyState
               data-testid="review-summary-empty"
-              className="text-sm font-medium text-[var(--color-text-main)]"
-            >
-              Chưa có đánh giá nào (0 lượt).
-            </p>
+              title="Chưa có đánh giá nào"
+              description="Điểm tổng hợp sẽ hiện sau khi có đánh giá đầu tiên."
+              action={<ButtonLink href="/items" variant="outline">Xem tin cho thuê</ButtonLink>}
+            />
           )}
           <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
             Chỉ hiển thị điểm tổng hợp; ẩn danh tính người chấm và chi tiết từng
