@@ -14,10 +14,14 @@ import {
 } from "@/components/ui";
 import type { ApiResponse } from "@/lib/api-response";
 import {
+  getTodayUtcDateString,
   MAX_ITEM_PHOTOS,
   MIN_ITEM_PHOTOS,
   parseCreateItemInput,
+  summarizeFieldErrors,
+  validateCreateItemFields,
   type CreateItemInput,
+  type FieldErrors,
 } from "@/lib/validation/item";
 import { AppError } from "@/server/errors";
 
@@ -74,22 +78,60 @@ export function CreateItemForm({
     pickupPoints[0] ? [pickupPoints[0].id] : [],
   );
 
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const todayUtc = getTodayUtcDateString();
+
+  const updateFieldErrors = (next: FieldErrors) => {
+    setFieldErrors(next);
+    if (Object.keys(fieldErrors).length > 0 && Object.keys(next).length === 0) {
+      setErrorMessage(null);
+    }
+  };
+
+  const clearFieldErrors = (...keys: string[]) => {
+    if (keys.every((key) => !(key in fieldErrors))) return;
+    const next = { ...fieldErrors };
+    for (const key of keys) {
+      delete next[key];
+    }
+    updateFieldErrors(next);
+  };
+
+  const focusFirstInvalidField = () => {
+    requestAnimationFrame(() => {
+      const target = formRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      target?.focus();
+      target?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    });
+  };
 
   const handlePhotoChange = (index: number, value: string) => {
     setPhotoUrls((prev) => prev.map((item, i) => (i === index ? value : item)));
+    clearFieldErrors(`photoUrls.${index}`, "photoUrls");
   };
 
   const handleAddPhoto = () => {
     if (photoUrls.length >= MAX_ITEM_PHOTOS) return;
     setPhotoUrls((prev) => [...prev, ""]);
+    clearFieldErrors("photoUrls");
   };
 
   const handleRemovePhoto = (index: number) => {
     if (photoUrls.length <= MIN_ITEM_PHOTOS) return;
     setPhotoUrls((prev) => prev.filter((_, i) => i !== index));
+    const next: FieldErrors = {};
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      if (!key.startsWith("photoUrls")) {
+        next[key] = msg;
+      }
+    }
+    updateFieldErrors(next);
   };
 
   const handleRangeChange = (
@@ -97,20 +139,44 @@ export function CreateItemForm({
     field: keyof AvailabilityRangeField,
     value: string,
   ) => {
-    setAvailabilityRanges((prev) =>
-      prev.map((range, i) =>
-        i === index ? { ...range, [field]: value } : range,
-      ),
+    const nextRanges = availabilityRanges.map((range, i) =>
+      i === index ? { ...range, [field]: value } : range,
     );
+    setAvailabilityRanges(nextRanges);
+
+    const updatedRange = nextRanges[index];
+    const next: FieldErrors = {};
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      if (!key.startsWith("availabilityRanges")) {
+        next[key] = msg;
+      }
+    }
+    if (
+      updatedRange.startDate &&
+      updatedRange.endDate &&
+      updatedRange.endDate < updatedRange.startDate
+    ) {
+      next[`availabilityRanges.${index}.endDate`] =
+        "Ngày kết thúc không được trước ngày bắt đầu.";
+    }
+    updateFieldErrors(next);
   };
 
   const handleAddRange = () => {
     setAvailabilityRanges((prev) => [...prev, { startDate: "", endDate: "" }]);
+    clearFieldErrors("availabilityRanges");
   };
 
   const handleRemoveRange = (index: number) => {
     if (availabilityRanges.length <= 1) return;
     setAvailabilityRanges((prev) => prev.filter((_, i) => i !== index));
+    const next: FieldErrors = {};
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      if (!key.startsWith("availabilityRanges")) {
+        next[key] = msg;
+      }
+    }
+    updateFieldErrors(next);
   };
 
   const handleTogglePickupPoint = (pointId: number) => {
@@ -119,18 +185,38 @@ export function CreateItemForm({
         ? prev.filter((id) => id !== pointId)
         : [...prev, pointId],
     );
+    clearFieldErrors("pickupPointIds");
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submittingRef.current) return;
-    setErrorMessage(null);
 
-    if (pickupPoints.length > 0 && selectedPickupPointIds.length === 0) {
-      setErrorMessage("Vui lòng chọn ít nhất một điểm nhận đồ công khai.");
+    const validationErrors = validateCreateItemFields(
+      {
+        title,
+        categoryId,
+        description,
+        condition,
+        pricePerDayVnd,
+        replacementValueVnd,
+        depositPercent,
+        photoUrls,
+        availabilityRanges,
+        pickupPointIds: selectedPickupPointIds,
+      },
+      { requirePickupPoint: pickupPoints.length > 0, todayUtc },
+    );
+
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setErrorMessage(summarizeFieldErrors(validationErrors));
+      focusFirstInvalidField();
       return;
     }
 
+    setFieldErrors({});
+    setErrorMessage(null);
     submittingRef.current = true;
     setSubmitting(true);
     let succeeded = false;
@@ -215,7 +301,16 @@ export function CreateItemForm({
         </p>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <form ref={formRef} onSubmit={handleSubmit} className="space-y-6" noValidate>
+          {errorMessage && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {errorMessage}
+            </p>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Input
               id="title"
@@ -224,8 +319,12 @@ export function CreateItemForm({
               placeholder="Ví dụ: Sony A7 III + Lens 24-70mm"
               required
               fullWidth
+              error={fieldErrors.title}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                clearFieldErrors("title");
+              }}
             />
             <Select
               id="categoryId"
@@ -233,8 +332,12 @@ export function CreateItemForm({
               label="Danh mục"
               required
               fullWidth
+              error={fieldErrors.categoryId}
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                clearFieldErrors("categoryId");
+              }}
               options={categories.map((c) => ({ label: c.name, value: c.id }))}
             />
           </div>
@@ -252,11 +355,28 @@ export function CreateItemForm({
               name="description"
               rows={4}
               required
+              aria-invalid={Boolean(fieldErrors.description)}
+              aria-describedby={fieldErrors.description ? "description-error" : undefined}
               placeholder="Mô tả chi tiết thiết bị, thông số và phụ kiện đi kèm..."
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+              onChange={(e) => {
+                setDescription(e.target.value);
+                clearFieldErrors("description");
+              }}
+              className={`w-full rounded-lg border bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                fieldErrors.description
+                  ? "border-[var(--color-status-error)] focus-visible:outline-[var(--color-status-error)]"
+                  : "border-[var(--color-border-subtle)] focus:border-[var(--color-brand-hover)] focus-visible:outline-[var(--color-brand-primary)]"
+              }`}
             />
+            {fieldErrors.description && (
+              <p
+                id="description-error"
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.description}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -272,11 +392,28 @@ export function CreateItemForm({
               name="condition"
               rows={3}
               required
+              aria-invalid={Boolean(fieldErrors.condition)}
+              aria-describedby={fieldErrors.condition ? "condition-error" : undefined}
               placeholder="Ví dụ: Mới 98%, cảm biến sạch, màn hình không trầy, hoạt động ổn định..."
               value={condition}
-              onChange={(e) => setCondition(e.target.value)}
-              className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-brand-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+              onChange={(e) => {
+                setCondition(e.target.value);
+                clearFieldErrors("condition");
+              }}
+              className={`w-full rounded-lg border bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm leading-relaxed text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                fieldErrors.condition
+                  ? "border-[var(--color-status-error)] focus-visible:outline-[var(--color-status-error)]"
+                  : "border-[var(--color-border-subtle)] focus:border-[var(--color-brand-hover)] focus-visible:outline-[var(--color-brand-primary)]"
+              }`}
             />
+            {fieldErrors.condition && (
+              <p
+                id="condition-error"
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.condition}
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -290,8 +427,12 @@ export function CreateItemForm({
               placeholder="350000"
               required
               fullWidth
+              error={fieldErrors.pricePerDayVnd}
               value={pricePerDayVnd}
-              onChange={(e) => setPricePerDayVnd(e.target.value)}
+              onChange={(e) => {
+                setPricePerDayVnd(e.target.value);
+                clearFieldErrors("pricePerDayVnd");
+              }}
             />
             <Input
               id="replacementValueVnd"
@@ -303,8 +444,12 @@ export function CreateItemForm({
               placeholder="32000000"
               required
               fullWidth
+              error={fieldErrors.replacementValueVnd}
               value={replacementValueVnd}
-              onChange={(e) => setReplacementValueVnd(e.target.value)}
+              onChange={(e) => {
+                setReplacementValueVnd(e.target.value);
+                clearFieldErrors("replacementValueVnd");
+              }}
             />
             <Input
               id="depositPercent"
@@ -316,8 +461,12 @@ export function CreateItemForm({
               helperText="Từ 20% đến 50% giá trị thay thế"
               required
               fullWidth
+              error={fieldErrors.depositPercent}
               value={depositPercent}
-              onChange={(e) => setDepositPercent(e.target.value)}
+              onChange={(e) => {
+                setDepositPercent(e.target.value);
+                clearFieldErrors("depositPercent");
+              }}
             />
           </div>
 
@@ -347,13 +496,23 @@ export function CreateItemForm({
                 Thêm URL ảnh
               </Button>
             </div>
+            {fieldErrors.photoUrls && (
+              <p
+                id="photo-urls-error"
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.photoUrls}
+              </p>
+            )}
             <div className="space-y-2">
               {photoUrls.map((url, index) => (
                 <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <Input
+                    id={`photo-url-${index}`}
                     aria-label={`URL ảnh ${index + 1}`}
                     placeholder="https://... hoặc /images/camera.jpg"
                     fullWidth
+                    error={fieldErrors[`photoUrls.${index}`]}
                     value={url}
                     onChange={(e) => handlePhotoChange(index, e.target.value)}
                   />
@@ -391,16 +550,26 @@ export function CreateItemForm({
                 Thêm khung ngày
               </Button>
             </div>
+            {fieldErrors.availabilityRanges && (
+              <p
+                id="availability-ranges-error"
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.availabilityRanges}
+              </p>
+            )}
             <div className="space-y-3">
               {availabilityRanges.map((range, index) => (
                 <div
                   key={index}
-                  className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+                  className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
                   <Input
                     type="date"
                     label={`Từ ngày (khung ${index + 1})`}
+                    min={todayUtc}
                     fullWidth
+                    error={fieldErrors[`availabilityRanges.${index}.startDate`]}
                     value={range.startDate}
                     onChange={(e) =>
                       handleRangeChange(index, "startDate", e.target.value)
@@ -409,7 +578,9 @@ export function CreateItemForm({
                   <Input
                     type="date"
                     label={`Đến ngày (khung ${index + 1})`}
+                    min={range.startDate || todayUtc}
                     fullWidth
+                    error={fieldErrors[`availabilityRanges.${index}.endDate`]}
                     value={range.endDate}
                     onChange={(e) =>
                       handleRangeChange(index, "endDate", e.target.value)
@@ -420,7 +591,7 @@ export function CreateItemForm({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="mb-1 shrink-0 text-red-700"
+                      className="shrink-0 text-red-700 sm:mt-6"
                       onClick={() => handleRemoveRange(index)}
                     >
                       Xóa
@@ -432,7 +603,12 @@ export function CreateItemForm({
           </div>
 
           {pickupPoints.length > 0 && (
-            <fieldset className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6">
+            <fieldset
+              aria-describedby={
+                fieldErrors.pickupPointIds ? "pickup-points-error" : undefined
+              }
+              className="space-y-3 border-t border-[var(--color-border-subtle)] pt-6"
+            >
               <legend className="text-sm font-semibold text-[var(--color-text-main)]">
                 Điểm nhận đồ công khai{" "}
                 <span aria-hidden="true" className="text-red-600">*</span>
@@ -444,12 +620,22 @@ export function CreateItemForm({
                 {pickupPoints.map((point) => (
                   <label
                     key={point.id}
-                    className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm text-[var(--color-text-main)]"
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm text-[var(--color-text-main)] ${
+                      fieldErrors.pickupPointIds
+                        ? "border-[var(--color-status-error)]"
+                        : "border-[var(--color-border-subtle)]"
+                    }`}
                   >
                     <input
                       type="checkbox"
                       name="pickupPointIds"
                       value={String(point.id)}
+                      aria-invalid={Boolean(fieldErrors.pickupPointIds)}
+                      aria-describedby={
+                        fieldErrors.pickupPointIds
+                          ? "pickup-points-error"
+                          : undefined
+                      }
                       checked={selectedPickupPointIds.includes(point.id)}
                       onChange={() => handleTogglePickupPoint(point.id)}
                       className="mt-0.5"
@@ -463,16 +649,15 @@ export function CreateItemForm({
                   </label>
                 ))}
               </div>
+              {fieldErrors.pickupPointIds && (
+                <p
+                  id="pickup-points-error"
+                  className="text-xs font-medium text-[var(--color-status-error)]"
+                >
+                  {fieldErrors.pickupPointIds}
+                </p>
+              )}
             </fieldset>
-          )}
-
-          {errorMessage && (
-            <p
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-            >
-              {errorMessage}
-            </p>
           )}
 
           <div className="flex flex-col gap-3 border-t border-[var(--color-border-subtle)] pt-6 sm:flex-row sm:justify-end">
