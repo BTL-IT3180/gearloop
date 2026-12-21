@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
+import { Icon } from "@/components/ui/icon";
 import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
 import { ConditionReportView } from "@/features/bookings/ConditionReportView";
 import { OpenClaimForm } from "@/features/disputes/OpenClaimForm";
@@ -146,9 +147,10 @@ export default async function BookingHandoverPage({
         <div>
           <Link
             href={backHref}
-            className="text-sm font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-main)] hover:text-[var(--color-brand-hover)]"
           >
-            ← {backLabel}
+            <Icon name="arrow" size={16} className="rotate-180" />
+            {backLabel}
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-navy)]">
             Biên bản giao nhận · Đơn #{booking.id}

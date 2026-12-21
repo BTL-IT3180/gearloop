@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../src/server/db/client";
@@ -5,7 +6,7 @@ import { adminAuditRepository } from "../src/server/repositories/admin-audit.rep
 
 const LIMIT = 3;
 const CUTOFF = new Date("2026-12-19T12:30:00.000Z");
-const TEST_ENTITY = "TestExport";
+const TEST_ENTITY = `TestExport-${randomUUID()}`;
 const ROWS = [
   { action: "r1", createdAt: "2026-12-19T12:00:00.000Z" },
   { action: "r2", createdAt: "2026-12-19T12:00:00.000Z" },

@@ -103,10 +103,30 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     await expect(owner).toHaveURL(`/bookings/${bookingId}/handover`);
     await owner.getByLabel("Hạng mục hư hỏng").selectOption({ label: checklist[0].label });
     await owner.getByLabel("Số tiền yêu cầu (VND)").fill(String(depositVnd));
-    await owner.getByLabel("Lý do mở khiếu nại").fill("Thiết bị có vết xước mới trong biên bản trả");
-    await owner.getByRole("button", { name: "Gửi khiếu nại" }).click();
-    await expect(owner.getByText(/Khiếu nại #\d+ · Đang chờ phân xử/)).toBeVisible();
-    const claim = await db.damageClaim.findFirstOrThrow({ where: { bookingId } });
+    const claimReason = "Thiết bị có vết xước mới trong biên bản trả";
+    await owner.getByLabel("Lý do mở khiếu nại").fill(claimReason);
+    const [openResponse] = await Promise.all([
+      owner.waitForResponse((res) =>
+        res.request().method() === "POST" && new URL(res.url()).pathname === "/api/claims",
+      ),
+      owner.getByRole("button", { name: "Gửi khiếu nại" }).click(),
+    ]);
+    expect(openResponse.status()).toBe(200);
+
+    const claims = await db.damageClaim.findMany({ where: { bookingId } });
+    expect(claims).toMatchObject([
+      { status: "OPEN", reason: claimReason, amountRequestedVnd: depositVnd },
+    ]);
+    const [claim] = claims;
+    const pendingClaim = owner.getByText(
+      `Khiếu nại #${claim.id} · Đang chờ phân xử`, { exact: true },
+    );
+    await expect(pendingClaim).toBeVisible({ timeout: 15_000 });
+
+    await owner.reload();
+    await expect(owner).toHaveURL(`/bookings/${bookingId}/handover`);
+    await expect(pendingClaim).toBeVisible({ timeout: 15_000 });
+    await expect(owner.getByRole("button", { name: "Gửi khiếu nại" })).toHaveCount(0);
 
     await signIn(admin, "admin@gearloop.local");
     await admin.goto("/disputes");
