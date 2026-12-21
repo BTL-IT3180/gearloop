@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { Icon } from "@/components/ui/icon";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
 import { formatVnd } from "@/features/items/format";
@@ -78,7 +79,13 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
   const { conditionReports, depositVnd, item, id: bookingId } = claim.booking;
   return (
     <div className="page-width space-y-6 py-8">
-      <Link href="/disputes" className="text-sm font-semibold underline">Danh sách khiếu nại</Link>
+      <Link
+        href="/disputes"
+        className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-main)] hover:text-[var(--color-brand-hover)]"
+      >
+        <Icon name="arrow" size={16} className="rotate-180" />
+        Danh sách khiếu nại
+      </Link>
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
         <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>

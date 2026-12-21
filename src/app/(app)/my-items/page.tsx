@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, CardContent, EmptyState } from "@/components/ui";
+import { ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
 import { OwnerItemCard } from "@/features/items/OwnerItemCard";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
@@ -11,9 +10,6 @@ import {
 } from "@/server/services/item.service";
 
 export const dynamic = "force-dynamic";
-
-const primaryLinkClass =
-  "inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]";
 
 export default async function MyItemsPage() {
   const user = await getCurrentUser();
@@ -56,15 +52,12 @@ export default async function MyItemsPage() {
         </div>
         {items.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/my-items/utilization"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--color-border-control)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-slate-50"
-            >
+            <ButtonLink href="/my-items/utilization" variant="outline">
               Thống kê sử dụng
-            </Link>
-            <Link href="/items/new" className={primaryLinkClass}>
+            </ButtonLink>
+            <ButtonLink href="/items/new" variant="primary">
               Đăng tin mới
-            </Link>
+            </ButtonLink>
           </div>
         )}
       </header>
@@ -74,9 +67,9 @@ export default async function MyItemsPage() {
           title="Bạn chưa có thiết bị nào"
           description="Đăng thiết bị đầu tiên kèm giá thuê, mức cọc và khung ngày rảnh để bắt đầu cho thuê."
           action={
-            <Link href="/items/new" className={primaryLinkClass}>
+            <ButtonLink href="/items/new" variant="primary">
               Đăng tin mới
-            </Link>
+            </ButtonLink>
           }
         />
       ) : (
