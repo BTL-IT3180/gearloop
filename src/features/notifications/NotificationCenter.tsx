@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BookingStatus, Role } from "@prisma/client";
 import { formatDateTime, formatDay as formatDate, formatVnd } from "@/lib/format";
 import { bookingListAnchor } from "@/lib/booking-anchors";
@@ -54,6 +54,14 @@ export function NotificationCenter(props: NotificationCenterProps) {
   return <Inbox key={props.initialSelectedId} {...props} />;
 }
 
+const narrowScreen = "(width < 48rem)";
+
+function subscribeToScreen(onChange: () => void) {
+  const media = window.matchMedia(narrowScreen);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
 function Inbox({
   initialItems,
   initialUnreadCount,
@@ -66,21 +74,47 @@ function Inbox({
   const [selectedId, setSelectedId] = useState<number | null>(
     initialSelectedId ?? initialItems[0]?.id ?? null,
   );
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const mobile = useSyncExternalStore(
+    subscribeToScreen,
+    () => window.matchMedia(narrowScreen).matches,
+    () => false,
+  );
+  const [detailOpen, setDetailOpen] = useState(
+    () => initialSelectedId !== null && initialItems.some((item) => item.id === initialSelectedId),
+  );
+  const selectedOption = useRef<HTMLButtonElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const unreadFilter = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => onNotificationRead((update) => {
+    if (selectedOption.current === document.activeElement) restoreFocus.current = true;
     setUnreadCount(update.unreadCount);
     setItems((prev) => applyNotificationRead(prev, update));
   }), []);
 
   const visibleItems =
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
-  const selected =
-    items.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+  const active = visibleItems.find((item) => item.id === selectedId) ?? visibleItems[0];
   const missingSelected =
     initialSelectedId !== null &&
     !items.some((item) => item.id === initialSelectedId);
+  // An opened mobile detail outlives its row in the unread filter.
+  const showDetail = mobile && detailOpen;
+  const selected = showDetail ? items.find((item) => item.id === selectedId) : active;
+
+  useEffect(() => {
+    if (showDetail) backButton.current?.focus();
+  }, [showDetail]);
+
+  useEffect(() => {
+    if (!showDetail && restoreFocus.current) {
+      (selectedOption.current ?? unreadFilter.current)?.focus();
+    }
+    restoreFocus.current = false;
+  }, [showDetail, active, items]);
+
   const bookingListPath =
     userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
   const kind = selected && notificationKind(selected.code);
@@ -88,16 +122,15 @@ function Inbox({
     selected && (kind === "claimOpened" || kind === "claimResolved") &&
     !selected.href.startsWith("/notifications?") ? selected.href : null;
 
-  async function markRead(item: NotificationView) {
+  function selectItem(item: NotificationView, open = true) {
     setSelectedId(item.id);
-    if (item.isRead || busyId !== null || markingAll) return;
+    setDetailOpen(mobile && open);
+    if (open && !item.isRead) void markNotificationsRead(item.id);
+  }
 
-    setBusyId(item.id);
-    try {
-      await markNotificationsRead(item.id);
-    } finally {
-      setBusyId(null);
-    }
+  function changeFilter(next: "all" | "unread") {
+    setDetailOpen(false);
+    setFilter(next);
   }
 
   async function handleMarkAllRead() {
@@ -130,17 +163,18 @@ function Inbox({
             variant={filter === "all" ? "primary" : "secondary"}
             className="min-h-10 w-full sm:w-auto"
             aria-pressed={filter === "all"}
-            onClick={() => setFilter("all")}
+            onClick={() => changeFilter("all")}
           >
             Tất cả ({items.length})
           </Button>
           <Button
+            ref={unreadFilter}
             type="button"
             size="sm"
             variant={filter === "unread" ? "primary" : "secondary"}
             className="min-h-10 w-full sm:w-auto"
             aria-pressed={filter === "unread"}
-            onClick={() => setFilter("unread")}
+            onClick={() => changeFilter("unread")}
           >
             Chưa đọc ({unreadCount})
           </Button>
@@ -151,7 +185,6 @@ function Inbox({
               variant="ghost"
               className="min-h-10 w-full sm:w-auto"
               isLoading={markingAll}
-              disabled={busyId !== null}
               onClick={() => void handleMarkAllRead()}
             >
               {MARK_ALL_READ_LABEL}
@@ -169,7 +202,7 @@ function Inbox({
         </div>
       )}
 
-      {visibleItems.length === 0 ? (
+      {!selected ? (
         <EmptyState
           title={
             filter === "unread"
@@ -183,34 +216,45 @@ function Inbox({
           }
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-          <div className="min-w-0 space-y-3">
-            {visibleItems.map((item) => {
-              const isSelected = selected?.id === item.id;
+        <Card className="grid overflow-clip wrap-anywhere md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <div
+            role="listbox"
+            aria-label="Danh sách thông báo"
+            className={`min-w-0 divide-y divide-[var(--color-border-subtle)] md:border-r md:border-[var(--color-border-subtle)] ${showDetail ? "hidden" : ""}`}
+          >
+            {visibleItems.map((item, index) => {
+              const isSelected = active?.id === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  aria-pressed={isSelected}
-                  disabled={!item.isRead && (busyId !== null || markingAll)}
-                  onClick={() => void markRead(item)}
-                  className={`w-full rounded-lg border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${
+                  ref={isSelected ? selectedOption : null}
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => selectItem(item)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                    event.preventDefault();
+                    const next = visibleItems[index + (event.key === "ArrowDown" ? 1 : -1)];
+                    if (!next) return;
+                    restoreFocus.current = true;
+                    selectItem(next, !mobile);
+                  }}
+                  className={`block w-full border-l-4 p-4 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-navy)] ${
                     isSelected
-                      ? "border-[var(--color-status-success-accent)] bg-[var(--color-status-success-surface)]"
-                      : item.isRead
-                        ? "border-[var(--color-border-subtle)] bg-white hover:border-[var(--color-border-hover)]"
-                        : "border-amber-300 bg-amber-50/60 hover:border-amber-400"
+                      ? "border-l-[var(--color-brand-primary)] bg-[var(--color-brand-light)]"
+                      : "border-l-transparent hover:bg-[var(--color-bg-subtle)]"
                   }`}
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div className="flex min-w-0 items-start gap-2">
                       {!item.isRead && (
-                        <span
-                          className="mt-2 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500"
-                          aria-label="Chưa đọc"
-                        />
+                        <span className="mt-2 size-2 shrink-0 rounded-full bg-[var(--color-status-warning)]">
+                          <span className="sr-only">Chưa đọc</span>
+                        </span>
                       )}
-                      <span className="break-words font-semibold text-[var(--color-navy)]">
+                      <span className={`text-[var(--color-navy)] ${item.isRead ? "font-normal" : "font-bold"}`}>
                         {item.title}
                       </span>
                     </div>
@@ -229,15 +273,27 @@ function Inbox({
                   </p>
                   <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
                     {formatDateTime(item.createdAt)}
-                    {item.isRead ? " · Đã đọc" : " · Chưa đọc"}
                   </p>
                 </button>
               );
             })}
           </div>
 
-          {selected && (
-            <Card className="h-fit min-w-0 lg:sticky lg:top-6">
+          {(!mobile || showDetail) && (
+            <div className="h-fit min-w-0 md:sticky md:top-34">
+              {showDetail && (
+                <Button
+                  ref={backButton}
+                  variant="ghost"
+                  className="ml-1 mt-2"
+                  onClick={() => {
+                    restoreFocus.current = true;
+                    setDetailOpen(false);
+                  }}
+                >
+                  Quay lại danh sách
+                </Button>
+              )}
               <CardHeader>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <CardTitle className="min-w-0 break-words">
@@ -359,9 +415,9 @@ function Inbox({
                   </div>
                 )}
               </CardContent>
-            </Card>
+            </div>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );
