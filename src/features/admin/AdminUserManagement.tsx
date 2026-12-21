@@ -13,7 +13,7 @@ import {
 } from "@/components/ui";
 import { formatDateTime, formatDayRange } from "@/lib/format";
 import type { ApiFailure, ApiSuccess } from "@/lib/api-response";
-import { errorMessage } from "@/lib/error-catalog";
+import { moderationErrorText } from "./moderation-copy";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import {
   ADMIN_REASON_MAX_LENGTH,
@@ -114,9 +114,7 @@ export function AdminUserManagement({
         | ApiFailure;
 
       if (!response.ok || !("data" in payload)) {
-        const message =
-          "error" in payload ? payload.error : errorMessage("ERR-SYS-001");
-        setFormError(message);
+        setFormError(moderationErrorText("error" in payload ? payload.error : undefined));
         if (
           "code" in payload &&
           (payload.code === "ERR-USR-024" || payload.code === "ERR-SYS-002")
@@ -134,12 +132,12 @@ export function AdminUserManagement({
       setActiveFormUserId(null);
       setStatusMessage(
         action === "lock"
-          ? `Đã khóa tài khoản ${updatedUser.fullName} (${updatedUser.email}) và phát thông báo NTF-012.`
+          ? `Đã khóa tài khoản ${updatedUser.fullName} (${updatedUser.email}). Hệ thống đã gửi thông báo cho người dùng.`
           : `Đã mở khóa tài khoản ${updatedUser.fullName} (${updatedUser.email}).`,
       );
       router.refresh();
     } catch {
-      setFormError(errorMessage("ERR-SYS-001"));
+      setFormError(moderationErrorText());
     } finally {
       setSubmittingUserId(null);
     }
@@ -280,7 +278,7 @@ export function AdminUserManagement({
                     {user.activeBookings.length > 0 && (
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                         <p className="font-semibold">
-                          Đang có {user.activeBookings.length} lượt thuê đang diễn ra (cần xử lý trước khi khóa):
+                          Còn {user.activeBookings.length} đơn thuê đang diễn ra. Cần chờ hoàn tất trước khi khóa tài khoản.
                         </p>
                         <ul className="space-y-1 text-xs">
                           {user.activeBookings.map((booking) => (
@@ -353,7 +351,7 @@ export function AdminUserManagement({
                             aria-invalid={
                               fieldError || formError ? "true" : undefined
                             }
-                            placeholder="Nhập rõ lý do xử lý (tối thiểu 10 ký tự)..."
+                            placeholder="Lý do sẽ được ghi vĩnh viễn vào nhật ký kiểm toán"
                             className={`w-full rounded-lg border bg-[var(--color-bg-surface)] px-3 py-2 text-sm text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:outline-hidden focus:ring-2 ${
                               fieldError || formError
                                 ? "border-[var(--color-status-error)] focus:ring-[var(--color-focus-danger)]"
@@ -361,7 +359,7 @@ export function AdminUserManagement({
                             }`}
                           />
                           <p className="text-xs text-[var(--color-text-muted)]">
-                            Tối thiểu 10 ký tự · Sẽ ghi bất biến vào AuditLog.
+                            Nhập ít nhất 10 ký tự.
                           </p>
                           {fieldError && (
                             <p className="text-xs font-medium text-red-700">

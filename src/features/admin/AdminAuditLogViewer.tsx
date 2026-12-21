@@ -2,12 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { Badge, Button, Card, CardContent, EmptyState, Input } from "@/components/ui";
+import { ROLE_LABELS } from "@/components/layout/nav-items";
 import { formatDateTimeWithSeconds } from "@/lib/format";
+import { BOOKING_STATUS_LABELS, ITEM_STATUS_LABELS } from "@/lib/notifications";
 import type { AdminAuditLogView } from "@/server/services/admin-audit.service";
 import { AUDIT_ACTION_LABELS as ACTION_LABELS, MODERATION_AUDIT_ACTIONS } from "@/lib/admin-audit";
+import { moderationErrorText } from "./moderation-copy";
 
 type ScopeFilter = "ALL" | "MODERATION";
-type EntityFilter = "ALL" | "User" | "Item" | "Booking" | "DamageClaim";
+const ENTITY_LABELS = {
+  User: "Người dùng",
+  Item: "Tin đăng",
+  Booking: "Đơn thuê",
+  DamageClaim: "Khiếu nại",
+  Review: "Đánh giá",
+  Upload: "Tệp tải lên",
+} as const;
+const ENTITY_FILTERS = ["ALL", "User", "Item", "Booking", "DamageClaim"] as const;
+type EntityFilter = typeof ENTITY_FILTERS[number];
 
 const MODERATION_ACTIONS = new Set<string>(MODERATION_AUDIT_ACTIONS);
 const PAGE_SIZE = 100;
@@ -21,6 +33,13 @@ function actionVariant(
   if (action.startsWith("claim.")) return "warning";
   if (MODERATION_ACTIONS.has(action)) return "info";
   return "default";
+}
+
+function statusLabel(entity: string, status: string) {
+  const labels: Readonly<Record<string, string>> = entity === "User"
+    ? { ACTIVE: "Đang hoạt động", LOCKED: "Bị tạm khóa" }
+    : entity === "Item" ? ITEM_STATUS_LABELS : BOOKING_STATUS_LABELS;
+  return Object.hasOwn(labels, status) ? labels[status] : "Trạng thái khác";
 }
 
 export function AdminAuditLogViewer({
@@ -45,7 +64,11 @@ export function AdminAuditLogViewer({
   const params = new URLSearchParams();
   if (fromDate) params.set("from", fromDate);
   if (toDate) params.set("to", toDate);
-  if (actionFilter.trim()) params.set("action", actionFilter.trim());
+  const action = actionFilter.trim();
+  if (action) {
+    const code = Object.entries(ACTION_LABELS).find(([, label]) => label.toLowerCase() === action.toLowerCase())?.[0];
+    params.set("action", code ?? action);
+  }
   if (entityFilter !== "ALL") params.set("entityType", entityFilter);
   if (scope === "MODERATION") params.set("scope", "moderation");
   if (searchQuery.trim()) params.set("q", searchQuery.trim());
@@ -69,7 +92,7 @@ export function AdminAuditLogViewer({
           signal: controller.signal,
         });
         const body = await response.json() as { data?: AdminAuditLogView[]; error?: string };
-        if (!response.ok || !body.data) throw new Error(body.error || "Không thể tải nhật ký.");
+        if (!response.ok || !body.data) throw new Error(moderationErrorText(body.error || "Không thể tải nhật ký."));
         if (!controller.signal.aborted) {
           setLogs(body.data);
           setLoadedKey(requestKey);
@@ -104,7 +127,7 @@ export function AdminAuditLogViewer({
       const res = await fetch(`/api/admin/audit-logs/export?${filterKey}`);
       if (!res.ok) {
         const body = (await res.json()) as { error?: string; code?: string };
-        setExportError(body.error || `Lỗi ${res.status}.`);
+        setExportError(moderationErrorText(body.error || "Không thể xuất nhật ký. Vui lòng thử lại."));
         return;
       }
       const blob = await res.blob();
@@ -128,7 +151,7 @@ export function AdminAuditLogViewer({
   return (
     <div className="space-y-5">
       <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
-        Nhật ký kiểm toán chỉ đọc (append-only) — bảo toàn toàn vẹn lịch sử quản trị và giao dịch, không thể chỉnh sửa hoặc xóa.
+        Nhật ký kiểm toán chỉ ghi thêm. Các bản ghi đã lưu không thể sửa hoặc xóa.
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -140,7 +163,7 @@ export function AdminAuditLogViewer({
             value={searchQuery}
             onChange={(event) => changeFilter(() => setSearchQuery(event.target.value))}
             maxLength={200}
-            placeholder="Tìm theo hành động, lý do, admin..."
+            placeholder="Tìm theo hành động, lý do hoặc quản trị viên"
           />
         </div>
 
@@ -171,7 +194,7 @@ export function AdminAuditLogViewer({
             role="group"
             aria-label="Lọc theo đối tượng"
           >
-            {(["ALL", "User", "Item", "Booking", "DamageClaim"] as const).map(
+            {ENTITY_FILTERS.map(
               (entity) => (
                 <Button
                   key={entity}
@@ -179,7 +202,7 @@ export function AdminAuditLogViewer({
                   size="sm"
                   onClick={() => changeFilter(() => setEntityFilter(entity))}
                 >
-                  {entity === "ALL" ? "Mọi đối tượng" : entity}
+                  {entity === "ALL" ? "Mọi đối tượng" : ENTITY_LABELS[entity]}
                 </Button>
               ),
             )}
@@ -216,8 +239,12 @@ export function AdminAuditLogViewer({
           label="Hành động"
           value={actionFilter}
           onChange={(event) => changeFilter(() => setActionFilter(event.target.value))}
-          placeholder="Mã hành động (ví dụ booking.approve)"
+          placeholder="Ví dụ: Duyệt yêu cầu thuê"
+          list="audit-action-suggestions"
         />
+        <datalist id="audit-action-suggestions">
+          {Object.values(ACTION_LABELS).map((label) => <option key={label} value={label} />)}
+        </datalist>
         <Button
           data-testid="audit-export-button"
           variant="primary"
@@ -253,10 +280,10 @@ export function AdminAuditLogViewer({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={actionVariant(entry.action)}>
-                        {ACTION_LABELS[entry.action] ?? entry.action}
+                        {Object.hasOwn(ACTION_LABELS, entry.action) ? ACTION_LABELS[entry.action] : "Hành động khác"}
                       </Badge>
                       <span className="font-mono text-xs text-[var(--color-text-muted)]">
-                        {entry.action} · {entry.entity}
+                        {Object.hasOwn(ENTITY_LABELS, entry.entity) ? ENTITY_LABELS[entry.entity as keyof typeof ENTITY_LABELS] : "Đối tượng khác"}
                         {entry.entityId ? ` #${entry.entityId}` : ""}
                       </span>
                     </div>
@@ -274,10 +301,10 @@ export function AdminAuditLogViewer({
                       {entry.actorName ?? "Hệ thống"}
                     </span>
                     {entry.actorId !== null
-                      ? ` (ID #${entry.actorId}${entry.actorRole ? ` · ${entry.actorRole}` : ""})`
+                      ? ` (mã #${entry.actorId}${entry.actorRole ? ` · ${ROLE_LABELS[entry.actorRole]}` : ""})`
                       : ""}
                     {entry.previousStatus && entry.nextStatus
-                      ? ` · Trạng thái: ${entry.previousStatus} → ${entry.nextStatus}`
+                      ? ` · Trạng thái: ${statusLabel(entry.entity, entry.previousStatus)} → ${statusLabel(entry.entity, entry.nextStatus)}`
                       : ""}
                   </p>
 

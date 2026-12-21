@@ -17,7 +17,7 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
-test("US-017 (#319): OWNER views 50% and N/A utilization, validates ranges, and protects privacy", async ({
+test("US-017 (#319): OWNER views 50% and missing utilization data, validates ranges, and protects privacy", async ({
   browser,
 }) => {
   const prisma = new PrismaClient();
@@ -129,7 +129,7 @@ test("US-017 (#319): OWNER views 50% and N/A utilization, validates ranges, and 
 
     const rowNa = owner.getByRole("row").filter({ hasText: titleNa });
     await expect(rowNa).toBeVisible();
-    await expect(rowNa).toContainText("N/A");
+    await expect(rowNa).toContainText("Không có dữ liệu");
     await expect(rowNa).toContainText("Không có ngày để tính");
 
     // Không hiển thị đồ của chủ khác và không lộ dữ liệu người thuê

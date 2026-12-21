@@ -22,7 +22,7 @@ export default async function AdminAuditLogsPage() {
             Nhật ký kiểm toán
           </h1>
           <p className="text-sm text-[var(--color-text-muted)]">
-            Theo dõi toàn bộ dấu vết kiểm toán bất biến của thao tác quản trị và giao dịch hệ thống.
+            Xem lại các thao tác quản trị và giao dịch trên GearLoop.
           </p>
         </div>
         <AdminSectionNav active="audit-logs" />

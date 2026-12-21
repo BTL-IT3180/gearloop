@@ -205,7 +205,7 @@ export function OwnerUtilizationTable({
                         ) : (
                           <div>
                             <strong className="font-semibold text-[var(--color-text-muted)]">
-                              N/A
+                              Không có dữ liệu
                             </strong>
                             <span className="block text-xs text-[var(--color-text-muted)]">
                               Không có ngày để tính

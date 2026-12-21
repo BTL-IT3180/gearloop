@@ -59,7 +59,7 @@ const accounts = [
       { label: "Tin đăng", path: "/admin/items", heading: "Quản lý tin đăng" },
       { label: "Khiếu nại", path: "/disputes", heading: "Khiếu nại" },
       {
-        label: "Nhật ký hệ thống",
+        label: "Nhật ký kiểm toán",
         path: "/admin/audit-logs",
         heading: "Nhật ký kiểm toán",
       },
@@ -69,7 +69,7 @@ const accounts = [
         heading: "Trung tâm thông báo",
       },
     ],
-    upcoming: ["Danh mục & Checklist"],
+    upcoming: ["Danh mục & Việc cần kiểm tra"],
   },
 ] as const;
 

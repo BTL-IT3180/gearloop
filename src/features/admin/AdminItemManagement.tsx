@@ -13,7 +13,7 @@ import {
 } from "@/components/ui";
 import { formatDateTime, formatDayRange, formatVnd } from "@/lib/format";
 import type { ApiFailure, ApiSuccess } from "@/lib/api-response";
-import { errorMessage } from "@/lib/error-catalog";
+import { moderationErrorText } from "./moderation-copy";
 import {
   BOOKING_STATUS_LABELS,
   ITEM_STATUS_LABELS,
@@ -132,9 +132,7 @@ export function AdminItemManagement({
         | ApiFailure;
 
       if (!response.ok || !("data" in payload)) {
-        const message =
-          "error" in payload ? payload.error : errorMessage("ERR-SYS-001");
-        setFormError(message);
+        setFormError(moderationErrorText("error" in payload ? payload.error : undefined));
         if (
           "code" in payload &&
           (payload.code === "ERR-USR-020" || payload.code === "ERR-SYS-002")
@@ -154,12 +152,12 @@ export function AdminItemManagement({
       setActiveFormItemId(null);
       setStatusMessage(
         action === "suspend"
-          ? `Đã tạm ẩn tin đăng "${updatedItem.title}" và phát thông báo NTF-013 tới chủ thiết bị.`
+          ? `Đã tạm ẩn tin đăng "${updatedItem.title}". Hệ thống đã gửi thông báo cho chủ thiết bị.`
           : `Đã bỏ ẩn tin đăng "${updatedItem.title}". Tin đăng đã hiển thị công khai trở lại.`,
       );
       router.refresh();
     } catch {
-      setFormError(errorMessage("ERR-SYS-001"));
+      setFormError(moderationErrorText());
     } finally {
       setSubmittingItemId(null);
     }
@@ -218,7 +216,7 @@ export function AdminItemManagement({
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Nhập tên thiết bị, danh mục hoặc chủ đồ..."
+            placeholder="Nhập tên thiết bị, danh mục hoặc chủ thiết bị..."
           />
         </div>
         <div
@@ -328,7 +326,7 @@ export function AdminItemManagement({
                     {item.activeBookings.length > 0 && (
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                         <p className="font-semibold">
-                          Đang có {item.activeBookings.length} lượt thuê đang diễn ra (chặn ẩn tin với ERR-USR-020):
+                          Còn {item.activeBookings.length} đơn thuê đang diễn ra. Cần chờ hoàn tất trước khi ẩn tin.
                         </p>
                         <ul className="space-y-1 text-xs">
                           {item.activeBookings.map((booking) => (
@@ -400,7 +398,7 @@ export function AdminItemManagement({
                             aria-invalid={
                               fieldError || formError ? "true" : undefined
                             }
-                            placeholder="Nhập rõ lý do xử lý (tối thiểu 10 ký tự)..."
+                            placeholder="Lý do sẽ được ghi vĩnh viễn vào nhật ký kiểm toán"
                             className={`w-full rounded-lg border bg-[var(--color-bg-surface)] px-3 py-2 text-sm text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)] focus:outline-hidden focus:ring-2 ${
                               fieldError || formError
                                 ? "border-[var(--color-status-error)] focus:ring-[var(--color-focus-danger)]"
@@ -408,7 +406,7 @@ export function AdminItemManagement({
                             }`}
                           />
                           <p className="text-xs text-[var(--color-text-muted)]">
-                            Tối thiểu 10 ký tự · Sẽ ghi bất biến vào AuditLog.
+                            Nhập ít nhất 10 ký tự.
                           </p>
                           {fieldError && (
                             <p className="text-xs font-medium text-red-700">

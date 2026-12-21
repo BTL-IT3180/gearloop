@@ -15,6 +15,7 @@ for (const width of [390, 1440]) {
         })),
         { action, entity: "Booking", entityId: "excluded-date", createdAt: new Date("2026-12-17T12:00:00.000Z") },
         { action: `${action}.other`, entity: "Booking", entityId: "excluded-action", createdAt: new Date("2026-12-18T12:00:00.000Z") },
+        { action: "booking.approve", entity: "Booking", entityId: `approved-${action}`, createdAt: new Date("2026-12-18T12:00:00.000Z") },
       ] });
       await page.goto("/login");
       await page.getByLabel("Email", { exact: true }).fill("admin@gearloop.local");
@@ -35,13 +36,21 @@ for (const width of [390, 1440]) {
         await before.screenshot({ path: testInfo.outputPath(`before-${width}.png`), fullPage: false });
         await before.close();
       }
+      const initialList = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/admin/audit-logs" && url.searchParams.get("limit") === "101" && response.ok();
+      });
       await page.goto("/admin/audit-logs");
+      await initialList;
       await expect(page.getByRole("status")).toContainText("Trang 1");
       await page.locator("#audit-log-export-from").fill("2026-12-18");
       await page.locator("#audit-log-export-to").fill("2026-12-18");
       await page.locator("#audit-log-export-action").fill(action);
       await expect(page.getByRole("status")).toContainText("Trang 1 · 100 bản ghi");
       await expect(page.locator('[data-testid^="audit-entry-"]')).toHaveCount(100);
+      await expect(page.getByRole("button", { name: "Đơn thuê", exact: true })).toBeVisible();
+      await expect(page.locator('[data-testid^="audit-entry-"]').first()).toContainText("Đơn thuê");
+      await expect(page.locator('[data-testid^="audit-entry-"]').first()).not.toContainText(action);
       await expect(page.getByText("#excluded-date", { exact: false })).toHaveCount(0);
       await expect(page.getByText("#excluded-action", { exact: false })).toHaveCount(0);
       if (width < 1024) await page.locator("#audit-log-export-from").evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -74,6 +83,11 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole("status")).toContainText("Trang 1 · 0 bản ghi");
       await page.getByLabel("Tìm nhật ký", { exact: true }).fill("");
       await expect(page.getByRole("status")).toContainText("Trang 1 · 1 bản ghi");
+      await page.locator("#audit-log-export-action").fill("Duyệt yêu cầu thuê");
+      await page.getByLabel("Tìm nhật ký", { exact: true }).fill(`approved-${action}`);
+      await expect(page.getByRole("status")).toContainText("Trang 1 · 1 bản ghi");
+      await expect(page.getByText("Duyệt yêu cầu thuê", { exact: true })).toBeVisible();
+      await expect(page.getByRole("main")).not.toContainText("booking.approve");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.getByRole("button", { name: "Tài khoản", exact: true }).click();
       await expect(page.getByRole("menuitem", { name: "Hồ sơ của tôi" })).toBeVisible();

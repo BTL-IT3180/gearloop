@@ -55,7 +55,8 @@ test("admin can lock and unlock user accounts with audit + NTF-012 and locked lo
     await userCard.getByLabel(/Lý do khóa tài khoản/).fill(lockReason);
     await userCard.getByRole("button", { name: "Xác nhận khóa tài khoản" }).click();
 
-    await expect(page.getByRole("status")).toContainText("NTF-012");
+    await expect(page.getByRole("status")).toContainText("Hệ thống đã gửi thông báo cho người dùng.");
+    await expect(page.getByRole("status")).not.toContainText(/NTF-/);
     await expect(userCard).toContainText("Đã khóa");
     await expect(userCard).toContainText(lockReason);
 
