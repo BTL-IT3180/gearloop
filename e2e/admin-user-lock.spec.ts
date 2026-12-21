@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 import { PrismaClient } from "@prisma/client";
 
 async function signIn(page: Page, email: string) {
@@ -31,7 +32,7 @@ test("admin can lock and unlock user accounts with audit + NTF-012 and locked lo
     expect((await nonAdminApiRes.json()).code).toBe("ERR-USR-008");
 
     // 2. Đăng xuất Renter, đăng nhập Admin và vào /admin -> chuyển tới /admin/users
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
 
     await signIn(page, "admin@gearloop.local");
@@ -59,7 +60,7 @@ test("admin can lock and unlock user accounts with audit + NTF-012 and locked lo
     await expect(userCard).toContainText(lockReason);
 
     // 3. Đăng xuất Admin, đăng nhập bằng tài khoản bị khóa -> ERR-USR-011
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
 
     await page.goto("/login");
@@ -85,7 +86,7 @@ test("admin can lock and unlock user accounts with audit + NTF-012 and locked lo
     await expect(lockedCard).toContainText("Đang hoạt động");
 
     // 5. Xác minh người dùng đăng nhập lại thành công
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
     await signIn(page, "huy@gearloop.local");
   } finally {

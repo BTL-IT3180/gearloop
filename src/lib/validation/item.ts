@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AppError } from "../../server/errors";
-import { dateRangeSchema, type DateRangeInput } from "./date-range";
+import { calendarDateSchema, dateRangeSchema, type DateRangeInput } from "./date-range";
 
 export const DEPOSIT_MIN_PERCENT = 20;
 export const DEPOSIT_MAX_PERCENT = 50;
@@ -511,3 +511,405 @@ export const itemIdParamSchema = z.object({
 export type RateTierInput = z.infer<typeof rateTierInputSchema>;
 export type ItemPhotoInput = z.infer<typeof itemPhotoInputSchema>;
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;
+
+export type FieldErrors = Record<string, string>;
+
+export interface CreateItemFormValues {
+  readonly title: string;
+  readonly categoryId: string;
+  readonly description: string;
+  readonly condition: string;
+  readonly pricePerDayVnd: string;
+  readonly replacementValueVnd: string;
+  readonly depositPercent: string;
+  readonly photoUrls: readonly string[];
+  readonly availabilityRanges: readonly {
+    readonly startDate: string;
+    readonly endDate: string;
+  }[];
+  readonly pickupPointIds?: readonly number[];
+}
+
+export interface UpdateItemFormValues {
+  readonly title: string;
+  readonly condition: string;
+  readonly description: string;
+  readonly replacementValueVnd: string;
+  readonly depositPercent: string;
+  readonly rateTiers: readonly {
+    readonly minDays: string;
+    readonly maxDays: string;
+    readonly pricePerDayVnd: string;
+  }[];
+  readonly photosText: string;
+  readonly availStart: string;
+  readonly availEnd: string;
+  readonly blockStart: string;
+  readonly blockEnd: string;
+  readonly pickupPointIds?: readonly number[];
+}
+
+function validateDateRangePair(
+  startRaw: string,
+  endRaw: string,
+  todayUtc: string,
+  startKey: string,
+  endKey: string,
+  errors: FieldErrors,
+): { startDate: string; endDate: string } | null {
+  const startDate = startRaw.trim();
+  const endDate = endRaw.trim();
+  let startValid = false;
+  let hasError = false;
+
+  if (!startDate) {
+    errors[startKey] = "Vui lòng chọn ngày bắt đầu.";
+    hasError = true;
+  } else if (!calendarDateSchema.safeParse(startDate).success) {
+    errors[startKey] = "Ngày bắt đầu không hợp lệ.";
+    hasError = true;
+  } else if (startDate < todayUtc) {
+    errors[startKey] = "Ngày bắt đầu phải từ hôm nay trở đi.";
+    startValid = true;
+    hasError = true;
+  } else {
+    startValid = true;
+  }
+
+  if (!endDate) {
+    errors[endKey] = "Vui lòng chọn ngày kết thúc.";
+    hasError = true;
+  } else if (!calendarDateSchema.safeParse(endDate).success) {
+    errors[endKey] = "Ngày kết thúc không hợp lệ.";
+    hasError = true;
+  } else if (startValid && endDate < startDate) {
+    errors[endKey] = "Ngày kết thúc không được trước ngày bắt đầu.";
+    hasError = true;
+  }
+
+  return hasError ? null : { startDate, endDate };
+}
+
+/**
+ * Kiểm tra độc lập từng trường trên form đăng tin để hiển thị lỗi inline cho tất cả ô sai.
+ */
+export function validateCreateItemFields(
+  values: CreateItemFormValues,
+  options?: { requirePickupPoint?: boolean; todayUtc?: string },
+): FieldErrors {
+  const errors: FieldErrors = {};
+  const todayUtc = options?.todayUtc ?? getTodayUtcDateString();
+
+  const title = values.title.trim();
+  if (!title) {
+    errors.title = "Vui lòng nhập tiêu đề thiết bị.";
+  } else if (title.length > 160) {
+    errors.title = "Tiêu đề không được vượt quá 160 ký tự.";
+  }
+
+  const categoryIdRaw = values.categoryId.trim();
+  const categoryId = Number(categoryIdRaw);
+  if (!categoryIdRaw || !Number.isSafeInteger(categoryId) || categoryId < 1) {
+    errors.categoryId = "Vui lòng chọn danh mục thiết bị.";
+  }
+
+  const description = values.description.trim();
+  if (!description) {
+    errors.description = "Vui lòng nhập mô tả chi tiết.";
+  } else if (description.length > 4000) {
+    errors.description = "Mô tả không được vượt quá 4000 ký tự.";
+  }
+
+  const condition = values.condition.trim();
+  if (!condition) {
+    errors.condition = "Vui lòng nhập tình trạng thiết bị.";
+  } else if (condition.length > 1000) {
+    errors.condition = "Tình trạng thiết bị không được vượt quá 1000 ký tự.";
+  }
+
+  const priceRaw = values.pricePerDayVnd.trim();
+  const pricePerDayVnd = Number(priceRaw);
+  if (!priceRaw) {
+    errors.pricePerDayVnd = "Vui lòng nhập giá thuê mỗi ngày.";
+  } else if (!Number.isSafeInteger(pricePerDayVnd) || pricePerDayVnd <= 0) {
+    errors.pricePerDayVnd = "Giá thuê mỗi ngày phải là số nguyên lớn hơn 0.";
+  }
+
+  const replacementRaw = values.replacementValueVnd.trim();
+  const replacementValueVnd = Number(replacementRaw);
+  if (!replacementRaw) {
+    errors.replacementValueVnd = "Vui lòng nhập giá trị thay thế.";
+  } else if (
+    !Number.isSafeInteger(replacementValueVnd) ||
+    replacementValueVnd <= 0
+  ) {
+    errors.replacementValueVnd = "Giá trị thay thế phải là số nguyên lớn hơn 0.";
+  }
+
+  const depositRaw = values.depositPercent.trim();
+  const depositPercent = Number(depositRaw);
+  if (!depositRaw) {
+    errors.depositPercent = "Vui lòng nhập mức cọc (%).";
+  } else if (
+    !Number.isSafeInteger(depositPercent) ||
+    depositPercent < DEPOSIT_MIN_PERCENT ||
+    depositPercent > DEPOSIT_MAX_PERCENT
+  ) {
+    errors.depositPercent = "Mức cọc phải từ 20% đến 50% giá trị kê khai.";
+  }
+
+  let nonEmptyPhotoCount = 0;
+  for (let i = 0; i < values.photoUrls.length; i++) {
+    const trimmed = values.photoUrls[i].trim();
+    if (!trimmed) continue;
+    nonEmptyPhotoCount += 1;
+    if (!isValidItemPhotoUrl(trimmed)) {
+      errors[`photoUrls.${i}`] = isConditionUploadUrl(trimmed)
+        ? "Không dùng đường dẫn ảnh biên bản bàn giao làm ảnh tin đăng."
+        : "URL ảnh không hợp lệ (dùng http://, https:// hoặc đường dẫn /...).";
+    }
+  }
+  if (nonEmptyPhotoCount === 0) {
+    if (values.photoUrls.length > 0) {
+      errors["photoUrls.0"] = "Vui lòng nhập ít nhất 1 URL ảnh thiết bị.";
+    } else {
+      errors.photoUrls = "Vui lòng tải lên ít nhất 1 ảnh thiết bị.";
+    }
+  } else if (nonEmptyPhotoCount > MAX_ITEM_PHOTOS) {
+    errors.photoUrls = "Tin đăng chỉ được tối đa 10 ảnh.";
+  }
+
+  if (values.availabilityRanges.length === 0) {
+    errors.availabilityRanges = "Vui lòng thêm ít nhất một khung ngày cho thuê.";
+  } else {
+    const validRanges: Array<{
+      index: number;
+      startDate: string;
+      endDate: string;
+    }> = [];
+    for (let i = 0; i < values.availabilityRanges.length; i++) {
+      const range = values.availabilityRanges[i];
+      const valid = validateDateRangePair(
+        range.startDate,
+        range.endDate,
+        todayUtc,
+        `availabilityRanges.${i}.startDate`,
+        `availabilityRanges.${i}.endDate`,
+        errors,
+      );
+      if (valid) {
+        validRanges.push({ index: i, ...valid });
+      }
+    }
+    const sorted = [...validRanges].sort((a, b) =>
+      a.startDate.localeCompare(b.startDate),
+    );
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].startDate <= sorted[i - 1].endDate) {
+        const key = `availabilityRanges.${sorted[i].index}.startDate`;
+        if (!errors[key]) {
+          errors[key] = "Khung ngày này bị chồng lấn với khung ngày khác.";
+        }
+      }
+    }
+  }
+
+  if (
+    options?.requirePickupPoint &&
+    (!values.pickupPointIds || values.pickupPointIds.length === 0)
+  ) {
+    errors.pickupPointIds = "Vui lòng chọn ít nhất một điểm nhận đồ công khai.";
+  }
+
+  return errors;
+}
+
+/**
+ * Kiểm tra độc lập từng trường trên form chỉnh sửa tin & lịch để hiển thị lỗi inline.
+ */
+export function validateUpdateItemFields(
+  values: UpdateItemFormValues,
+  options?: { requirePickupPoint?: boolean; todayUtc?: string },
+): FieldErrors {
+  const errors: FieldErrors = {};
+  const todayUtc = options?.todayUtc ?? getTodayUtcDateString();
+
+  const title = values.title.trim();
+  if (!title) {
+    errors.title = "Vui lòng nhập tiêu đề thiết bị.";
+  } else if (title.length < 3) {
+    errors.title = "Tiêu đề phải có tối thiểu 3 ký tự.";
+  } else if (title.length > 200) {
+    errors.title = "Tiêu đề không được vượt quá 200 ký tự.";
+  }
+
+  const condition = values.condition.trim();
+  if (!condition) {
+    errors.condition = "Vui lòng nhập tình trạng thiết bị.";
+  } else if (condition.length > 1000) {
+    errors.condition = "Tình trạng thiết bị không được vượt quá 1000 ký tự.";
+  }
+
+  const description = values.description.trim();
+  if (!description) {
+    errors.description = "Vui lòng nhập mô tả chi tiết.";
+  } else if (description.length > 4000) {
+    errors.description = "Mô tả không được vượt quá 4000 ký tự.";
+  }
+
+  const replacementRaw = values.replacementValueVnd.trim();
+  const replacementValueVnd = Number(replacementRaw);
+  if (!replacementRaw) {
+    errors.replacementValueVnd = "Vui lòng nhập giá trị thay thế.";
+  } else if (
+    !Number.isSafeInteger(replacementValueVnd) ||
+    replacementValueVnd <= 0
+  ) {
+    errors.replacementValueVnd = "Giá trị thay thế phải là số nguyên lớn hơn 0.";
+  }
+
+  const depositRaw = values.depositPercent.trim();
+  const depositPercent = Number(depositRaw);
+  if (!depositRaw) {
+    errors.depositPercent = "Vui lòng nhập mức cọc (%).";
+  } else if (
+    !Number.isSafeInteger(depositPercent) ||
+    depositPercent < DEPOSIT_MIN_PERCENT ||
+    depositPercent > DEPOSIT_MAX_PERCENT
+  ) {
+    errors.depositPercent = "Mức cọc phải từ 20% đến 50% giá trị kê khai.";
+  }
+
+  if (values.rateTiers.length === 0) {
+    errors.rateTiers = "Vui lòng nhập ít nhất một bậc giá thuê.";
+  } else {
+    const validTiers: Array<{
+      index: number;
+      minDays: number;
+      maxDays: number | null;
+    }> = [];
+    for (let i = 0; i < values.rateTiers.length; i++) {
+      const tier = values.rateTiers[i];
+      const minRaw = tier.minDays.trim();
+      const maxRaw = tier.maxDays.trim();
+      const priceRaw = tier.pricePerDayVnd.trim();
+
+      const minDays = Number(minRaw);
+      const minValid =
+        minRaw !== "" && Number.isSafeInteger(minDays) && minDays >= 1;
+      if (!minRaw) {
+        errors[`rateTiers.${i}.minDays`] = "Nhập số ngày tối thiểu.";
+      } else if (!minValid) {
+        errors[`rateTiers.${i}.minDays`] =
+          "Số ngày tối thiểu phải từ 1 trở lên.";
+      }
+
+      let maxDays: number | null = null;
+      let maxValid = true;
+      if (maxRaw !== "") {
+        const parsedMax = Number(maxRaw);
+        if (!Number.isSafeInteger(parsedMax) || parsedMax < 1) {
+          errors[`rateTiers.${i}.maxDays`] =
+            "Số ngày tối đa phải từ 1 trở lên.";
+          maxValid = false;
+        } else if (minValid && parsedMax < minDays) {
+          errors[`rateTiers.${i}.maxDays`] =
+            "Số ngày tối đa phải lớn hơn hoặc bằng số ngày tối thiểu.";
+          maxValid = false;
+        } else {
+          maxDays = parsedMax;
+        }
+      }
+
+      const pricePerDayVnd = Number(priceRaw);
+      if (!priceRaw) {
+        errors[`rateTiers.${i}.pricePerDayVnd`] = "Nhập giá thuê mỗi ngày.";
+      } else if (!Number.isSafeInteger(pricePerDayVnd) || pricePerDayVnd <= 0) {
+        errors[`rateTiers.${i}.pricePerDayVnd`] =
+          "Giá thuê mỗi ngày phải lớn hơn 0.";
+      }
+
+      if (minValid && maxValid) {
+        validTiers.push({ index: i, minDays, maxDays });
+      }
+    }
+
+    const sortedTiers = [...validTiers].sort((a, b) => a.minDays - b.minDays);
+    for (let i = 1; i < sortedTiers.length; i++) {
+      const prev = sortedTiers[i - 1];
+      const curr = sortedTiers[i];
+      if (prev.maxDays == null || curr.minDays <= prev.maxDays) {
+        const key = `rateTiers.${curr.index}.minDays`;
+        if (!errors[key]) {
+          errors[key] = "Bậc giá này bị chồng lấn với bậc giá khác.";
+        }
+      }
+    }
+  }
+
+  const photoUrls = values.photosText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (photoUrls.length < MIN_ITEM_PHOTOS) {
+    errors.photos = "Tin đăng phải có tối thiểu 1 ảnh.";
+  } else if (photoUrls.length > MAX_ITEM_PHOTOS) {
+    errors.photos = "Tin đăng chỉ được tối đa 10 ảnh.";
+  } else if (photoUrls.some((url) => !isValidItemPhotoUrl(url))) {
+    errors.photos =
+      "Có URL ảnh không hợp lệ (dùng http://, https:// hoặc đường dẫn /...).";
+  }
+
+  const availRange =
+    values.availStart.trim() || values.availEnd.trim()
+      ? validateDateRangePair(
+          values.availStart,
+          values.availEnd,
+          todayUtc,
+          "availStart",
+          "availEnd",
+          errors,
+        )
+      : null;
+
+  const blockRange =
+    values.blockStart.trim() || values.blockEnd.trim()
+      ? validateDateRangePair(
+          values.blockStart,
+          values.blockEnd,
+          todayUtc,
+          "blockStart",
+          "blockEnd",
+          errors,
+        )
+      : null;
+
+  if (
+    availRange &&
+    blockRange &&
+    availRange.startDate <= blockRange.endDate &&
+    blockRange.startDate <= availRange.endDate
+  ) {
+    errors.blockStart =
+      "Khung ngày bảo trì không được trùng với khung ngày mở cho thuê.";
+  }
+
+  if (
+    options?.requirePickupPoint &&
+    (!values.pickupPointIds || values.pickupPointIds.length === 0)
+  ) {
+    errors.pickupPointIds = "Vui lòng chọn ít nhất một điểm nhận đồ công khai.";
+  }
+
+  return errors;
+}
+
+/**
+ * Tóm tắt lỗi cho banner đầu form; khi chỉ có 1 lỗi sẽ trả đúng câu lỗi đó.
+ */
+export function summarizeFieldErrors(errors: FieldErrors): string | null {
+  const messages = Object.values(errors);
+  if (messages.length === 0) return null;
+  if (messages.length === 1) return messages[0];
+  return `Vui lòng kiểm tra lại ${messages.length} mục đang có lỗi bên dưới.`;
+}

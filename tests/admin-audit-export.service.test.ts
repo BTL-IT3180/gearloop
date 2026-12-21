@@ -16,7 +16,8 @@ vi.mock("../src/server/services/admin-user.service", () => ({
   assertActiveAdmin: authMocks.assertActiveAdmin,
 }));
 
-vi.mock("../src/server/repositories/admin-audit.repository", () => ({
+vi.mock("../src/server/repositories/admin-audit.repository", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/server/repositories/admin-audit.repository")>(),
   adminAuditRepository: {
     listAuditLogsBatch: repoMocks.listAuditLogsBatch,
   },
@@ -124,7 +125,7 @@ describe("exportAdminAuditLogs", () => {
     const { stream } = await exportAdminAuditLogs(actor, {}, { now });
     await collect(stream);
     const where = repoMocks.listAuditLogsBatch.mock.calls[0][0].where;
-    expect(where.createdAt.lte).toEqual(now);
+    expect(where.AND).toContainEqual({ createdAt: { lte: now } });
   });
 
   it("giữ bộ lọc ở mọi đợt", async () => {
@@ -137,9 +138,9 @@ describe("exportAdminAuditLogs", () => {
     );
     await collect(stream);
     const where = repoMocks.listAuditLogsBatch.mock.calls[0][0].where;
-    expect(where.action).toBe("claim.resolve");
-    expect(where.entity).toBe("DamageClaim");
-    expect(where.actorId).toBe(3);
+    expect(where.AND[0].AND).toEqual(expect.arrayContaining([
+      { action: "claim.resolve" }, { entity: "DamageClaim" }, { actorId: 3 },
+    ]));
   });
 
   it("ngừng đọc ngay khi client ngắt kết nối", async () => {

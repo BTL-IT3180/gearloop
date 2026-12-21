@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -205,15 +205,16 @@ export default async function ItemsPage({
               </Button>
               {hasFilters && (
                 /* Bản production (next start): soft navigation <Link href="/items"> từ /items?q=...
-                 * bị hủy RSC (net::ERR_ABORTED) và không reset input không kiểm soát; dùng <a>
-                 * thuần khớp với <form method="get" action="/items">. */
-                // eslint-disable-next-line @next/next/no-html-link-for-pages
-                <a
-                  className="inline-flex min-h-10 items-center justify-center px-2 text-sm font-semibold text-[var(--color-text-main)] underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-amber-800 hover:decoration-amber-700"
+                 * bị hủy RSC (net::ERR_ABORTED) và không reset input không kiểm soát; dùng native <a>
+                 * qua ButtonLink để khớp với <form method="get" action="/items">. */
+                <ButtonLink
                   href="/items"
+                  variant="secondary"
+                  native
+                  className="w-full sm:w-auto"
                 >
                   Xóa bộ lọc
-                </a>
+                </ButtonLink>
               )}
             </div>
           </form>
@@ -233,9 +234,12 @@ export default async function ItemsPage({
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-semibold text-[var(--color-text-main)]">
+          <p
+            aria-live="polite"
+            className="text-sm font-semibold text-[var(--color-text-main)]"
+          >
             Có {result.total} tin cho thuê
-          </h2>
+          </p>
           {query.q && (
             <p className="wrap-anywhere text-sm text-[var(--color-text-muted)]">
               Từ khóa: <span className="font-medium text-[var(--color-text-main)]">“{query.q}”</span>
@@ -270,7 +274,7 @@ export default async function ItemsPage({
               </div>
               <CardHeader className="gap-2">
                 <Badge variant="info" className="w-fit">{item.category.name}</Badge>
-                <CardTitle className="text-base leading-snug">
+                <CardTitle as="h2" className="text-base leading-snug">
                   <Link
                     href={`/items/${item.id}`}
                     className="wrap-anywhere after:absolute after:inset-0 hover:underline"
@@ -304,16 +308,13 @@ export default async function ItemsPage({
       ) : (
         <div className="mt-4">
           <EmptyState
+            as="h2"
             title="Chưa có tin nào phù hợp"
             description="Thử đổi từ khóa, chọn danh mục khác hoặc mở rộng khoảng ngày để xem thêm tin cho thuê."
             action={
-              // eslint-disable-next-line @next/next/no-html-link-for-pages
-              <a
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-[var(--color-text-main)] transition-colors hover:bg-[var(--color-brand-hover)]"
-                href="/items"
-              >
+              <ButtonLink href="/items" variant="primary" native>
                 Xem tất cả tin cho thuê
-              </a>
+              </ButtonLink>
             }
           />
         </div>

@@ -11,7 +11,7 @@ import {
   EmptyState,
   Input,
 } from "@/components/ui";
-import { formatDayRange, formatVnd } from "@/features/items/format";
+import { formatDateTime, formatDayRange, formatVnd } from "@/lib/format";
 import type { ApiFailure, ApiSuccess } from "@/lib/api-response";
 import { errorMessage } from "@/lib/error-catalog";
 import {
@@ -25,12 +25,6 @@ import {
 import type { AdminItemView } from "@/server/services/admin-item.service";
 
 type ItemStatusFilter = "ALL" | "ACTIVE" | "SUSPENDED" | "ARCHIVED";
-
-const auditDateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
 
 function itemStatusVariant(
   status: AdminItemView["status"],
@@ -361,9 +355,7 @@ export function AdminItemManagement({
                           ? "Ẩn tin đăng"
                           : "Bỏ ẩn tin đăng"}{" "}
                         vào{" "}
-                        {auditDateTime.format(
-                          new Date(item.lastModeration.createdAt),
-                        )}
+                        {formatDateTime(item.lastModeration.createdAt)}
                         {item.lastModeration.actorName
                           ? ` bởi ${item.lastModeration.actorName}`
                           : ""}

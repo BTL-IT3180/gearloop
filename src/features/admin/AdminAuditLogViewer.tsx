@@ -1,43 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, Button, Card, CardContent, EmptyState, Input } from "@/components/ui";
+import { formatDateTimeWithSeconds } from "@/lib/format";
 import type { AdminAuditLogView } from "@/server/services/admin-audit.service";
+import { AUDIT_ACTION_LABELS as ACTION_LABELS, MODERATION_AUDIT_ACTIONS } from "@/lib/admin-audit";
 
 type ScopeFilter = "ALL" | "MODERATION";
 type EntityFilter = "ALL" | "User" | "Item" | "Booking" | "DamageClaim";
 
-const MODERATION_ACTIONS = new Set([
-  "user.lock",
-  "user.unlock",
-  "item.suspend",
-  "item.restore",
-  "claim.start_review",
-  "claim.resolve",
-]);
-
-const ACTION_LABELS: Readonly<Record<string, string>> = {
-  "user.lock": "Khóa tài khoản",
-  "user.unlock": "Mở khóa tài khoản",
-  "item.suspend": "Ẩn tin đăng",
-  "item.restore": "Bỏ ẩn tin đăng",
-  "claim.start_review": "Xem xét khiếu nại",
-  "claim.resolve": "Phân xử khiếu nại",
-  "booking.create": "Tạo yêu cầu thuê",
-  "booking.approve": "Duyệt yêu cầu thuê",
-  "booking.reject": "Từ chối yêu cầu thuê",
-  "booking.cancel_by_renter": "Người thuê hủy đơn",
-  "booking.cancel_by_owner": "Chủ đồ hủy đơn",
-  "booking.pickup": "Xác nhận nhận đồ",
-  "booking.return": "Xác nhận trả đồ",
-  "ledger.auto_release": "Tự động nhả cọc 48h",
-};
-
-const auditDateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "medium",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+const MODERATION_ACTIONS = new Set<string>(MODERATION_AUDIT_ACTIONS);
+const PAGE_SIZE = 100;
+type Cursor = { createdAt: string; id: number };
 
 function actionVariant(
   action: string,
@@ -62,27 +36,60 @@ export function AdminAuditLogViewer({
   const [actionFilter, setActionFilter] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [logs, setLogs] = useState(initialLogs);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [cursors, setCursors] = useState<readonly Cursor[]>([]);
+  const [loadedKey, setLoadedKey] = useState("");
 
-  const filteredLogs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return initialLogs.filter((entry) => {
-      if (scope === "MODERATION" && !MODERATION_ACTIONS.has(entry.action)) {
-        return false;
+  const params = new URLSearchParams();
+  if (fromDate) params.set("from", fromDate);
+  if (toDate) params.set("to", toDate);
+  if (actionFilter.trim()) params.set("action", actionFilter.trim());
+  if (entityFilter !== "ALL") params.set("entityType", entityFilter);
+  if (scope === "MODERATION") params.set("scope", "moderation");
+  if (searchQuery.trim()) params.set("q", searchQuery.trim());
+  const filterKey = params.toString();
+  const cursor = cursors.at(-1);
+  if (cursor) {
+    params.set("beforeDate", cursor.createdAt);
+    params.set("beforeId", String(cursor.id));
+  }
+  const requestKey = params.toString();
+  const pending = loading || loadedKey !== requestKey;
+  const filteredLogs = pending || loadError ? [] : logs.slice(0, PAGE_SIZE);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(null);
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/admin/audit-logs?${requestKey}&limit=${PAGE_SIZE + 1}`, {
+          signal: controller.signal,
+        });
+        const body = await response.json() as { data?: AdminAuditLogView[]; error?: string };
+        if (!response.ok || !body.data) throw new Error(body.error || "Không thể tải nhật ký.");
+        if (!controller.signal.aborted) {
+          setLogs(body.data);
+          setLoadedKey(requestKey);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : "Không thể kết nối đến máy chủ.");
+          setLoadedKey(requestKey);
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-      if (entityFilter !== "ALL" && entry.entity !== entityFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        entry.action.toLowerCase().includes(q) ||
-        (ACTION_LABELS[entry.action] ?? "").toLowerCase().includes(q) ||
-        entry.entity.toLowerCase().includes(q) ||
-        (entry.entityId ?? "").toLowerCase().includes(q) ||
-        (entry.actorName ?? "").toLowerCase().includes(q) ||
-        (entry.reason ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [initialLogs, scope, entityFilter, searchQuery]);
+    }, 150);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [requestKey]);
+
+  function changeFilter(update: () => void) {
+    update();
+    setCursors([]);
+  }
 
   async function handleExport() {
     setExportError(null);
@@ -92,15 +99,9 @@ export function AdminAuditLogViewer({
       return;
     }
 
-    const params = new URLSearchParams();
-    if (fromDate) params.set("from", fromDate);
-    if (toDate) params.set("to", toDate);
-    if (actionFilter) params.set("action", actionFilter);
-    if (entityFilter !== "ALL") params.set("entityType", entityFilter);
-
     setExporting(true);
     try {
-      const res = await fetch(`/api/admin/audit-logs/export?${params.toString()}`);
+      const res = await fetch(`/api/admin/audit-logs/export?${filterKey}`);
       if (!res.ok) {
         const body = (await res.json()) as { error?: string; code?: string };
         setExportError(body.error || `Lỗi ${res.status}.`);
@@ -137,7 +138,8 @@ export function AdminAuditLogViewer({
             label="Tìm nhật ký"
             type="search"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={(event) => changeFilter(() => setSearchQuery(event.target.value))}
+            maxLength={200}
             placeholder="Tìm theo hành động, lý do, admin..."
           />
         </div>
@@ -151,14 +153,14 @@ export function AdminAuditLogViewer({
             <Button
               variant={scope === "MODERATION" ? "primary" : "outline"}
               size="sm"
-              onClick={() => setScope("MODERATION")}
+              onClick={() => changeFilter(() => setScope("MODERATION"))}
             >
               Thao tác quản trị
             </Button>
             <Button
               variant={scope === "ALL" ? "primary" : "outline"}
               size="sm"
-              onClick={() => setScope("ALL")}
+              onClick={() => changeFilter(() => setScope("ALL"))}
             >
               Tất cả sự kiện
             </Button>
@@ -175,7 +177,7 @@ export function AdminAuditLogViewer({
                   key={entity}
                   variant={entityFilter === entity ? "secondary" : "outline"}
                   size="sm"
-                  onClick={() => setEntityFilter(entity)}
+                  onClick={() => changeFilter(() => setEntityFilter(entity))}
                 >
                   {entity === "ALL" ? "Mọi đối tượng" : entity}
                 </Button>
@@ -188,7 +190,7 @@ export function AdminAuditLogViewer({
       {exportError && (
         <div
           role="alert"
-          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-light)] px-3 py-2 text-sm text-[var(--color-status-error)]"
+          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-surface)] px-3 py-2 text-sm text-[var(--color-status-error)]"
         >
           {exportError}
         </div>
@@ -200,20 +202,20 @@ export function AdminAuditLogViewer({
           label="Từ ngày"
           type="date"
           value={fromDate}
-          onChange={(event) => setFromDate(event.target.value)}
+          onChange={(event) => changeFilter(() => setFromDate(event.target.value))}
         />
         <Input
           id="audit-log-export-to"
           label="Đến ngày"
           type="date"
           value={toDate}
-          onChange={(event) => setToDate(event.target.value)}
+          onChange={(event) => changeFilter(() => setToDate(event.target.value))}
         />
         <Input
           id="audit-log-export-action"
           label="Hành động"
           value={actionFilter}
-          onChange={(event) => setActionFilter(event.target.value)}
+          onChange={(event) => changeFilter(() => setActionFilter(event.target.value))}
           placeholder="Mã hành động (ví dụ booking.approve)"
         />
         <Button
@@ -228,7 +230,16 @@ export function AdminAuditLogViewer({
         </Button>
       </div>
 
-      {filteredLogs.length === 0 ? (
+      <p className="text-sm text-[var(--color-text-muted)]">
+        Ngày lọc theo UTC, bao gồm cả hai ngày. CSV xuất toàn bộ kết quả khớp bộ lọc qua mọi trang.
+      </p>
+      <div role="status" aria-live="polite" className="text-sm">
+        {pending ? "Đang tải nhật ký..." : `Trang ${cursors.length + 1} · ${filteredLogs.length} bản ghi trên trang (tối đa ${PAGE_SIZE}).`}
+        {!pending && !filterKey && cursors.length === 0 && logs.length > PAGE_SIZE && " Đang hiện 100 bản ghi gần nhất."}
+      </div>
+      {loadError && <p role="alert">{loadError}</p>}
+
+      {pending || loadError ? null : filteredLogs.length === 0 ? (
         <EmptyState
           title="Chưa có bản ghi kiểm toán phù hợp"
           description="Thử chuyển sang 'Tất cả sự kiện' hoặc thay đổi từ khóa lọc."
@@ -253,7 +264,7 @@ export function AdminAuditLogViewer({
                       dateTime={entry.createdAt}
                       className="text-xs text-[var(--color-text-muted)]"
                     >
-                      {auditDateTime.format(new Date(entry.createdAt))}
+                      {formatDateTimeWithSeconds(entry.createdAt)}
                     </time>
                   </div>
 
@@ -281,6 +292,19 @@ export function AdminAuditLogViewer({
           ))}
         </ul>
       )}
+      <nav aria-label="Phân trang nhật ký" className="flex flex-wrap gap-3">
+        <Button variant="outline" size="sm" disabled={pending || cursors.length === 0}
+          onClick={() => setCursors((previous) => previous.slice(0, -1))}>
+          Trang trước
+        </Button>
+        <Button variant="outline" size="sm" disabled={pending || !!loadError || logs.length <= PAGE_SIZE}
+          onClick={() => {
+            const last = filteredLogs.at(-1);
+            if (last) setCursors((previous) => [...previous, { createdAt: last.createdAt, id: last.id }]);
+          }}>
+          Trang sau
+        </Button>
+      </nav>
     </div>
   );
 }

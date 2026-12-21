@@ -403,33 +403,53 @@ export function ConditionReportForm({
 
       <CardContent>
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input
-              label={
-                isPickup
-                  ? "Mã xác thực nhận đồ (OTC)"
-                  : "Mã xác thực trả đồ (OTC)"
-              }
-              placeholder="Nhập 6 ký tự OTC"
-              value={otcCode}
-              error={validation?.otcCodeError}
-              maxLength={12}
-              autoComplete="one-time-code"
-              onChange={(event) => {
-                resetIdempotencyKey();
-                setOtcCode(event.target.value.toUpperCase());
-                setValidation((prev) =>
-                  prev ? { ...prev, otcCodeError: undefined } : prev,
-                );
-              }}
-              helperText={
-                isPickup
-                  ? "Lấy mã 6 ký tự dùng một lần từ màn hình của chủ thiết bị tại điểm hẹn."
-                  : "Lấy mã 6 ký tự dùng một lần từ màn hình của người thuê tại điểm hẹn."
-              }
-              required
-              fullWidth
-            />
+          <div className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-[var(--color-navy)]">
+                Mã bạn cần nhập (OTC · 6 ký tự)
+              </p>
+              <span className="font-mono text-xs tabular-nums text-[var(--color-text-muted)]">
+                {otcCode.length}/6 ký tự
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+              {isPickup
+                ? "Chủ thiết bị cung cấp mã 6 ký tự tại điểm hẹn; bạn nhập mã này để xác nhận nhận đồ. Mã chỉ dùng một lần."
+                : "Người thuê cung cấp mã 6 ký tự tại điểm hẹn; bạn nhập mã này để xác nhận đã nhận lại thiết bị. Mã chỉ dùng một lần."}
+            </p>
+            <div className="mt-3 max-w-xs">
+              <Input
+                label={
+                  isPickup
+                    ? "Mã xác thực nhận đồ (OTC)"
+                    : "Mã xác thực trả đồ (OTC)"
+                }
+                placeholder="VD: AB2K9M"
+                value={otcCode}
+                error={validation?.otcCodeError}
+                maxLength={6}
+                minLength={6}
+                autoComplete="one-time-code"
+                className="font-mono uppercase tracking-[0.2em]"
+                onChange={(event) => {
+                  resetIdempotencyKey();
+                  const cleaned = event.target.value
+                    .replace(/[^a-zA-Z0-9]/g, "")
+                    .toUpperCase()
+                    .slice(0, 6);
+                  setOtcCode(cleaned);
+                  setValidation((prev) =>
+                    prev ? { ...prev, otcCodeError: undefined } : prev,
+                  );
+                }}
+                helperText="Nhập đúng 6 ký tự chữ và số từ màn hình đối tác."
+                required
+                fullWidth
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
             <Input
               label="Thời điểm chụp ảnh thực tế"
               type="datetime-local"
@@ -500,7 +520,7 @@ export function ConditionReportForm({
                       <label
                         className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                           draft.state === "OK"
-                            ? "border-[var(--color-green)] bg-[#edf4ef] text-[var(--color-green)]"
+                            ? "border-[var(--color-green)] bg-[var(--color-status-success-surface)] text-[var(--color-green)]"
                             : entryError?.state
                               ? "border-[var(--color-status-error)] bg-white text-[var(--color-text-main)]"
                               : "border-[var(--color-border-control)] bg-white text-[var(--color-text-main)]"
@@ -689,7 +709,7 @@ export function ConditionReportForm({
           {successMessage && (
             <div
               role="status"
-              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-sm font-medium text-[var(--color-green)]"
+              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-sm font-medium text-[var(--color-green)]"
             >
               {successMessage}
             </div>

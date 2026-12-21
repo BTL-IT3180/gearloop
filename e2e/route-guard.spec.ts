@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 
 // #279: lớp middleware (ADR-007) phải từ chối giống lớp API/service.
 const guardedPages = ["/disputes", "/disputes/1", "/admin/users", "/admin/items", "/admin/audit-logs"];
@@ -51,7 +52,7 @@ test("admin passes the guard, and the next request after logout is blocked", asy
   }
   expect((await page.request.get("/api/admin/users")).status()).toBe(200);
 
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await signOutViaAccountMenu(page);
   await expect(page).toHaveURL("/");
 
   const api = await page.request.get("/api/admin/users");
