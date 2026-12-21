@@ -5,10 +5,14 @@ import { useEffect, useState } from "react";
 import type { BookingStatus, Role } from "@prisma/client";
 import { formatDateTime, formatDay as formatDate, formatVnd } from "@/lib/format";
 import { bookingListAnchor } from "@/lib/booking-anchors";
+import type { NotificationView } from "@/lib/notifications";
 import {
-  dispatchNotificationsUpdated,
-  type NotificationView,
-} from "@/lib/notifications";
+  applyNotificationRead,
+  MARK_ALL_READ_LABEL,
+  markNotificationsRead,
+  notificationKind,
+  onNotificationRead,
+} from "@/lib/notification-events";
 import {
   Badge,
   type BadgeVariant,
@@ -39,17 +43,23 @@ function bookingStatusVariant(status: BookingStatus): BadgeVariant {
   }
 }
 
-export function NotificationCenter({
-  initialItems,
-  initialUnreadCount,
-  initialSelectedId,
-  userRole,
-}: {
+type NotificationCenterProps = {
   readonly initialItems: NotificationView[];
   readonly initialUnreadCount: number;
   readonly initialSelectedId: number | null;
   readonly userRole: Role;
-}) {
+};
+
+export function NotificationCenter(props: NotificationCenterProps) {
+  return <Inbox key={props.initialSelectedId} {...props} />;
+}
+
+function Inbox({
+  initialItems,
+  initialUnreadCount,
+  initialSelectedId,
+  userRole,
+}: NotificationCenterProps) {
   const [items, setItems] = useState<NotificationView[]>(initialItems);
   const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount);
   const [filter, setFilter] = useState<"all" | "unread">("all");
@@ -59,9 +69,10 @@ export function NotificationCenter({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
 
-  useEffect(() => {
-    dispatchNotificationsUpdated(initialUnreadCount);
-  }, [initialUnreadCount]);
+  useEffect(() => onNotificationRead((update) => {
+    setUnreadCount(update.unreadCount);
+    setItems((prev) => applyNotificationRead(prev, update));
+  }), []);
 
   const visibleItems =
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
@@ -72,31 +83,18 @@ export function NotificationCenter({
     !items.some((item) => item.id === initialSelectedId);
   const bookingListPath =
     userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
-  const claimHref = selected && (selected.code === "NTF-010" || selected.code === "NTF-011") &&
+  const kind = selected && notificationKind(selected.code);
+  const claimHref =
+    selected && (kind === "claimOpened" || kind === "claimResolved") &&
     !selected.href.startsWith("/notifications?") ? selected.href : null;
 
   async function markRead(item: NotificationView) {
     setSelectedId(item.id);
-    if (item.isRead || busyId === item.id) return;
+    if (item.isRead || busyId !== null || markingAll) return;
 
     setBusyId(item.id);
     try {
-      const response = await fetch(`/api/notifications/${item.id}/read`, {
-        method: "POST",
-      });
-      if (!response.ok) return;
-      const body = (await response.json()) as {
-        data?: { notification: NotificationView; unreadCount: number };
-      };
-      if (body.data) {
-        setUnreadCount(body.data.unreadCount);
-        dispatchNotificationsUpdated(body.data.unreadCount);
-        setItems((prev) =>
-          prev.map((entry) =>
-            entry.id === item.id ? body.data!.notification : entry,
-          ),
-        );
-      }
+      await markNotificationsRead(item.id);
     } finally {
       setBusyId(null);
     }
@@ -106,20 +104,7 @@ export function NotificationCenter({
     if (unreadCount === 0 || markingAll) return;
     setMarkingAll(true);
     try {
-      const response = await fetch("/api/notifications/read-all", {
-        method: "POST",
-      });
-      if (!response.ok) return;
-      const now = new Date().toISOString();
-      setUnreadCount(0);
-      dispatchNotificationsUpdated(0);
-      setItems((prev) =>
-        prev.map((entry) => ({
-          ...entry,
-          isRead: true,
-          readAt: entry.readAt ?? now,
-        })),
-      );
+      await markNotificationsRead("all");
     } finally {
       setMarkingAll(false);
     }
@@ -166,9 +151,10 @@ export function NotificationCenter({
               variant="ghost"
               className="min-h-10 w-full sm:w-auto"
               isLoading={markingAll}
+              disabled={busyId !== null}
               onClick={() => void handleMarkAllRead()}
             >
-              Đánh dấu tất cả đã đọc
+              {MARK_ALL_READ_LABEL}
             </Button>
           )}
         </div>
@@ -206,6 +192,7 @@ export function NotificationCenter({
                   key={item.id}
                   type="button"
                   aria-pressed={isSelected}
+                  disabled={!item.isRead && (busyId !== null || markingAll)}
                   onClick={() => void markRead(item)}
                   className={`w-full rounded-lg border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${
                     isSelected
@@ -227,21 +214,15 @@ export function NotificationCenter({
                         {item.title}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="default" size="sm">
-                        {item.code}
+                    {item.bookingSummary && (
+                      <Badge
+                        variant={bookingStatusVariant(item.bookingSummary.status)}
+                        size="sm"
+                        className="w-fit"
+                      >
+                        {item.bookingSummary.statusLabel}
                       </Badge>
-                      {item.bookingSummary && (
-                        <Badge
-                          variant={bookingStatusVariant(
-                            item.bookingSummary.status,
-                          )}
-                          size="sm"
-                        >
-                          {item.bookingSummary.statusLabel}
-                        </Badge>
-                      )}
-                    </div>
+                    )}
                   </div>
                   <p className="mt-3 text-sm leading-6 text-[var(--color-text-main)]">
                     {item.message}
@@ -270,7 +251,6 @@ export function NotificationCenter({
                   </Badge>
                 </div>
                 <p className="text-xs leading-5 text-[var(--color-text-muted)]">
-                  Mã sự kiện: {selected.code} ·{" "}
                   {formatDateTime(selected.createdAt)}
                 </p>
               </CardHeader>
@@ -327,7 +307,7 @@ export function NotificationCenter({
                       </div>
                     </div>
 
-                    {selected.code === "NTF-001" && !selected.isActionable && (
+                    {kind === "request" && !selected.isActionable && (
                       <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs font-medium leading-5 text-red-700">
                         Yêu cầu thuê này không còn ở trạng thái chờ duyệt nên
                         không mở thao tác duyệt/từ chối.
@@ -360,7 +340,7 @@ export function NotificationCenter({
                       </strong>{" "}
                       ({selected.itemSummary.statusLabel})
                     </p>
-                    {selected.code === "NTF-013" && (
+                    {kind === "suspended" && (
                       <Link
                         href="/my-items"
                         className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
@@ -368,7 +348,7 @@ export function NotificationCenter({
                         Mở danh sách thiết bị của tôi
                       </Link>
                     )}
-                    {selected.code === "NTF-014" && (
+                    {kind === "matched" && (
                       <Link
                         href={selected.href}
                         className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"

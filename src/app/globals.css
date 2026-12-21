@@ -1070,6 +1070,7 @@ img {
     width: calc(100% - 32px);
   }
   .header-main {
+    position: relative;
     gap: 13px;
     padding-block: 13px;
   }
@@ -1085,8 +1086,23 @@ img {
   .account-link strong {
     gap: 6px;
   }
+  .notification-bell {
+    position: static;
+  }
   .notification-bell-panel {
-    width: min(360px, calc(100vw - 96px));
+    inset-inline: 0;
+    width: auto;
+    max-height: calc(100dvh - 100% - 26px);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow-wrap: anywhere;
+  }
+  .notification-bell-list {
+    overscroll-behavior: contain;
+  }
+  .notification-bell-header {
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .hero {
     grid-template-columns: 1fr;
