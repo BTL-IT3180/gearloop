@@ -45,7 +45,7 @@ export default async function OwnerRequestsPage() {
           href="/my-items"
           className="inline-flex min-h-10 w-full shrink-0 items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50 sm:w-auto"
         >
-          Thiết bị của tôi
+          Tin cho thuê của tôi
         </Link>
       </div>
 

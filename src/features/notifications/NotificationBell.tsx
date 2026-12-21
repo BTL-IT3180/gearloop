@@ -181,7 +181,7 @@ export function NotificationBell() {
                 className="notification-bell-mark-all"
                 onClick={() => void handleMarkAllRead()}
               >
-                Đọc tất cả
+                Đánh dấu tất cả đã đọc
               </button>
             )}
           </div>

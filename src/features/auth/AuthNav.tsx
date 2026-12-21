@@ -1,13 +1,7 @@
-import type { Role } from "@prisma/client";
+import { ROLE_LABELS } from "@/components/layout/nav-items";
 import Link from "next/link";
 import { logoutAction } from "./actions";
 import { getCurrentUser } from "@/lib/auth";
-
-const roleLabels: Record<Role, string> = {
-  ADMIN: "Quản trị",
-  OWNER: "Chủ thiết bị",
-  RENTER: "Người thuê",
-};
 
 export async function AuthNav() {
   const user = await getCurrentUser();
@@ -22,7 +16,7 @@ export async function AuthNav() {
   return (
     <>
       <span className="text-slate-600">
-        {user.name} · {roleLabels[user.role]}
+        {user.name} · {ROLE_LABELS[user.role]}
       </span>
       <form action={logoutAction}>
         <button type="submit" className="hover:text-emerald-700">

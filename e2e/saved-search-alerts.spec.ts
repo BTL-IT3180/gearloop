@@ -49,7 +49,7 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     await signIn(ownerPage, "mai@gearloop.local");
     await ownerPage.goto(`/items?q=${encodeURIComponent(keyword)}&from=${fromDate}&to=${toDate}`);
     await expect(
-      ownerPage.getByRole("button", { name: /Save alert/i }),
+      ownerPage.getByRole("button", { name: "Theo dõi tìm kiếm này" }),
     ).toHaveCount(0);
     const ownerApiRes = await ownerPage.request.post("/api/saved-search-alerts", {
       data: { query: keyword, fromDate, toDate, consentAccepted: true },
@@ -72,11 +72,11 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     await expect(
       page.getByRole("definition").filter({ hasText: `“${keyword}”` }),
     ).toBeVisible();
-    await expect(page.getByLabel("Từ ngày cảnh báo")).toHaveValue(fromDate);
-    await expect(page.getByLabel("Đến ngày cảnh báo")).toHaveValue(toDate);
+    await expect(page.getByLabel("Ngày nhận")).toHaveValue(fromDate);
+    await expect(page.getByLabel("Ngày trả")).toHaveValue(toDate);
 
     // 3. AC-014-02: Clicking Save alert without consent fails with ERR-USR-005 and saves 0 rows
-    await page.getByRole("button", { name: /Save alert/i }).click();
+    await page.getByRole("button", { name: "Theo dõi tìm kiếm này" }).click();
     await expect(
       page.getByRole("alert").filter({ hasText: "Xác nhận đồng ý lưu tiêu chí tìm kiếm" }),
     ).toBeVisible();
@@ -86,9 +86,9 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
 
     // 4. AC-014-01: Check consent and save alert
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: /Save alert/i }).click();
+    await page.getByRole("button", { name: "Theo dõi tìm kiếm này" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã lưu cảnh báo tìm kiếm" }),
+      page.getByRole("status").filter({ hasText: "Đã lưu theo dõi tìm kiếm" }),
     ).toBeVisible();
 
     const savedAlert = await prisma.savedSearchAlert.findFirstOrThrow({
@@ -183,7 +183,7 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
       .filter({ hasText: matchingItem.title });
     await expect(ntfButton).toHaveCount(1);
     await ntfButton.click();
-    await expect(page.getByRole("link", { name: "Xem thiết bị & kiểm tra lịch rảnh" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Xem thiết bị và kiểm tra lịch còn trống" })).toHaveAttribute(
       "href",
       `/items/${matchingItem.id}`,
     );
@@ -191,9 +191,9 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     // 8. AC-014-04: Unsubscribe removes alert and stops future notifications
     const alertRow = page.getByTestId(`saved-alert-${savedAlert.id}`);
     await expect(alertRow).toBeVisible();
-    await alertRow.getByRole("button", { name: /Unsubscribe/i }).click();
+    await alertRow.getByRole("button", { name: "Hủy theo dõi" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã hủy đăng ký cảnh báo tìm kiếm" }),
+      page.getByRole("status").filter({ hasText: "Đã hủy theo dõi tìm kiếm" }),
     ).toBeVisible();
     await expect(alertRow).toHaveCount(0);
 

@@ -179,12 +179,12 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     });
     await renter.goto(`/notifications?selected=${resolvedNotice.id}`);
     await expect(renter.getByText(
-      `Trừ cọc ${formatVnd(deductVnd)}, hoàn cọc ${formatVnd(releaseVnd)}. Lý do phân xử: ${reason}.`, { exact: false },
+      `Trừ cọc ${formatVnd(deductVnd)}, hoàn lại tiền cọc ${formatVnd(releaseVnd)}. Lý do phân xử: ${reason}.`, { exact: false },
     ).first()).toBeVisible();
     await renter.getByRole("link", { name: "Xem khiếu nại" }).click();
     await expect(renter).toHaveURL(`/bookings/${bookingId}/handover`);
     await expect(renter.getByText(`Khiếu nại #${claim.id} · Đã phân xử`)).toBeVisible();
-    await expect(renter.getByText(`Trừ cọc ${formatVnd(deductVnd)} · Hoàn cọc ${formatVnd(releaseVnd)}`)).toBeVisible();
+    await expect(renter.getByText(`Trừ cọc ${formatVnd(deductVnd)} · Hoàn lại tiền cọc ${formatVnd(releaseVnd)}`)).toBeVisible();
     await expect(renter.getByText(`Lý do phân xử: ${reason}`)).toBeVisible();
 
     expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ status: "RESOLVED" });

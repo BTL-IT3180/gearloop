@@ -116,7 +116,7 @@ test("US-017 (#319): OWNER views 50% and N/A utilization, validates ranges, and 
     // 3. OWNER đi từ /my-items -> /my-items/utilization, lọc khoảng d0..dEnd
     await signIn(owner, "mai@gearloop.local");
     await owner.goto("/my-items");
-    await owner.getByRole("link", { name: "Thống kê sử dụng" }).click();
+    await owner.getByRole("link", { name: "Thống kê mức độ sử dụng thiết bị" }).click();
     await expect(owner).toHaveURL(/\/my-items\/utilization/);
 
     await owner.getByLabel("Từ ngày").fill(d0);

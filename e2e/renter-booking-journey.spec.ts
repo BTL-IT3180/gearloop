@@ -50,8 +50,8 @@ for (const viewport of [
 
     const startDate = utcDateAfter(30);
     const endDate = utcDateAfter(31);
-    const startInput = page.getByLabel("Ngày bắt đầu", { exact: true });
-    const endInput = page.getByLabel("Ngày kết thúc", { exact: true });
+    const startInput = page.getByLabel("Ngày nhận", { exact: true });
+    const endInput = page.getByLabel("Ngày trả", { exact: true });
     await page.waitForLoadState("networkidle");
     await startInput.fill(endDate);
     await expect(endInput).toHaveAttribute("min", endDate);
@@ -184,8 +184,8 @@ test("submits a real booking through the UI and persists booking, calendar, and 
       availabilityAside.getByText(formatDayRange(day0, day4), { exact: true }),
     ).toBeVisible();
 
-    const startInput = page.getByLabel("Ngày bắt đầu", { exact: true });
-    const endInput = page.getByLabel("Ngày kết thúc", { exact: true });
+    const startInput = page.getByLabel("Ngày nhận", { exact: true });
+    const endInput = page.getByLabel("Ngày trả", { exact: true });
     await page.waitForLoadState("networkidle");
     await startInput.fill(day1);
     await expect(endInput).toHaveAttribute("min", day1);
@@ -264,7 +264,7 @@ test("submits a real booking through the UI and persists booking, calendar, and 
     await expect(
       bookingCard.getByText(formatDayRange(day1, day2), { exact: true }),
     ).toBeVisible();
-    await expect(bookingCard.getByText("Đã ghi sổ HOLD:")).toContainText(
+    await expect(bookingCard.getByText("Đã giữ tiền cọc:")).toContainText(
       formatVnd(expectedDepositVnd),
     );
 

@@ -107,7 +107,7 @@ export function ConditionReportView({
                     variant={entry.state === "OK" ? "success" : "warning"}
                     size="sm"
                   >
-                    {entry.state === "OK" ? "Đạt (OK)" : "Có vấn đề (NOT_OK)"}
+                    {entry.state === "OK" ? "Đạt" : "Có vấn đề"}
                   </Badge>
                 </div>
 

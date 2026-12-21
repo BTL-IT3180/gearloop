@@ -69,7 +69,7 @@ test("OWNER validates, publishes, hides and restores an item", async ({ page, br
     await page
       .getByLabel(/Tình trạng thiết bị/)
       .fill("Mới 98%, trục gimbal hoạt động ổn định, không va đập.");
-    await page.getByLabel("Giá thuê / ngày (VND)").fill("250000");
+    await page.getByLabel("Giá thuê/ngày").fill("250000");
     await page.getByLabel("Giá trị thay thế (VND)").fill("12000000");
     await page.getByLabel("Mức cọc (%)").fill("60");
     await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
@@ -196,7 +196,7 @@ test("OWNER cannot archive an item with an APPROVED booking and sees why (#287)"
     await card.getByRole("button", { name: "Ẩn tin", exact: true }).click();
 
     await expect(card.getByRole("alert")).toHaveText(
-      "Không thể ẩn tin đăng khi còn lượt thuê đang diễn ra.",
+      "Không thể ẩn tin đăng khi còn đơn thuê đang diễn ra.",
     );
     await expect(card.getByRole("status")).toHaveText("Đang mở");
 
@@ -254,7 +254,7 @@ test("prevents duplicate item creation on rapid double submit (#329)", async ({ 
     await page
       .getByLabel(/Tình trạng thiết bị/)
       .fill("Mới 99%, hoạt động đầy đủ chức năng.");
-    await page.getByLabel("Giá thuê / ngày (VND)").fill("200000");
+    await page.getByLabel("Giá thuê/ngày").fill("200000");
     await page.getByLabel("Giá trị thay thế (VND)").fill("10000000");
     await page.getByLabel("Mức cọc (%)").fill("30");
     await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");

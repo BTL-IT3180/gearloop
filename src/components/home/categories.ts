@@ -1,17 +1,17 @@
 export const categories = [
   {
     id: "camera",
-    name: "Máy ảnh & quay phim",
+    name: "Máy ảnh & Quay phim",
     image: "/images/camera.jpg",
   },
   {
     id: "outdoor",
-    name: "Cắm trại & dã ngoại",
+    name: "Cắm trại & Ngoài trời",
     image: "/images/camping.jpg",
   },
   {
     id: "tools",
-    name: "Dụng cụ & sửa chữa",
+    name: "Dụng cụ & Sửa chữa",
     image: "/images/tools.jpg",
   },
 ] as const;

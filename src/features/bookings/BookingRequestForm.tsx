@@ -222,7 +222,7 @@ export function BookingRequestForm({
                 </dd>
               </div>
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <dt className="text-[var(--color-green)]">Tổng tiền thuê (snapshot)</dt>
+                <dt className="text-[var(--color-green)]">Tổng tiền thuê đã chốt</dt>
                 <dd className="font-semibold tabular-nums">
                   {formatVnd(createdBooking.totalVnd)}
                 </dd>
@@ -289,7 +289,7 @@ export function BookingRequestForm({
             )}
 
             <Input
-              label="Ngày bắt đầu"
+              label="Ngày nhận"
               name="startDate"
               type="date"
               min={todayUtc}
@@ -303,7 +303,7 @@ export function BookingRequestForm({
             />
 
             <Input
-              label="Ngày kết thúc"
+              label="Ngày trả"
               name="endDate"
               type="date"
               min={startDate || todayUtc}
@@ -404,7 +404,7 @@ export function BookingRequestForm({
                   </span>
                 </div>
                 <p className="mt-3 border-t border-[var(--color-border-subtle)] pt-3 leading-5 text-[var(--color-text-muted)]">
-                  Số tiền chính thức được máy chủ tính và chốt snapshot khi gửi yêu cầu.
+                  Số tiền chính thức được máy chủ tính và chốt khi gửi yêu cầu.
                   {selectedVoucher
                     ? " Voucher bạn chọn sẽ được kiểm tra và giữ chỗ trên máy chủ."
                     : " Nếu không chọn voucher, đơn thuê sẽ giữ nguyên giá gốc."}

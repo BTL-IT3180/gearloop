@@ -84,7 +84,7 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
       </Link>
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
-        <p className="text-sm">Lượt thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
+        <p className="text-sm">Đơn thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
         {claim.reportedEntryLabel && <p className="text-sm">Hạng mục khiếu nại · {claim.reportedEntryLabel}</p>}
         <p className="whitespace-pre-wrap break-words">
           <span className="font-medium">Lý do mở khiếu nại:</span> {claim.reason}
@@ -94,7 +94,7 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
         {claim.status === "RESOLVED" && <Badge variant="success">Đã phân xử</Badge>}
         {claim.amountAwardedVnd !== null && (
           <p className="text-sm">
-            Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn cọc {formatVnd(depositVnd - claim.amountAwardedVnd)}
+            Trừ cọc {formatVnd(claim.amountAwardedVnd)} · Hoàn lại tiền cọc {formatVnd(depositVnd - claim.amountAwardedVnd)}
           </p>
         )}
         {claim.resolutionReason && (

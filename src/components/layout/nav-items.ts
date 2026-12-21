@@ -16,14 +16,14 @@ export interface NavLinkItem {
 
 export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
   RENTER: [
-    { label: "Tìm thiết bị", href: "/items", enabled: true },
+    { label: "Tin cho thuê", href: "/items", enabled: true },
     { label: "Đơn thuê của tôi", href: "/bookings", enabled: true },
     { label: "Tiền cọc", href: "/deposits", enabled: true },
     { label: "Ví voucher", href: "/vouchers", enabled: true },
     { label: "Khiếu nại", href: "/claims" },
   ],
   OWNER: [
-    { label: "Thiết bị của tôi", href: "/my-items", enabled: true },
+    { label: "Tin cho thuê của tôi", href: "/my-items", enabled: true },
     { label: "Tiền cọc", href: "/deposits", enabled: true },
     { label: "Yêu cầu thuê", href: "/requests", enabled: true },
     { label: "+ Đăng tin mới", href: "/items/new", enabled: true },
@@ -33,6 +33,6 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
     { label: "Tin đăng", href: "/admin/items", enabled: true },
     { label: "Danh mục & Checklist", href: "/admin/categories" },
     { label: "Khiếu nại", href: "/disputes", enabled: true },
-    { label: "Nhật ký hệ thống", href: "/admin/audit-logs", enabled: true },
+    { label: "Nhật ký kiểm toán", href: "/admin/audit-logs", enabled: true },
   ],
 } as const;

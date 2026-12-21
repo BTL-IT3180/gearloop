@@ -261,14 +261,14 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
     await renter.goto("/bookings");
     await renter
       .locator(`#booking-${closedBooking.id}`)
-      .getByRole("link", { name: "Đánh giá lượt thuê", exact: true })
+      .getByRole("link", { name: "Đánh giá đơn thuê", exact: true })
       .click();
     await expect(renter).toHaveURL(
       new RegExp(`/bookings/${closedBooking.id}/handover`),
     );
 
     const renterClosedForm = renter.getByRole("form", {
-      name: `Biểu mẫu đánh giá lượt thuê #${closedBooking.id}`,
+      name: `Biểu mẫu đánh giá đơn thuê #${closedBooking.id}`,
     });
     // Kiểm tra chặn phía client khi chưa chọn số sao
     await renterClosedForm
@@ -290,7 +290,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
       .click();
 
     await expect(
-      renter.getByText("Bạn đã gửi đánh giá cho lượt thuê này."),
+      renter.getByText("Bạn đã gửi đánh giá cho đơn thuê này."),
     ).toBeVisible();
     await expect(
       renter.getByRole("button", { name: "Gửi đánh giá", exact: true }),
@@ -299,7 +299,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
     // Tải lại trang vẫn khóa gửi trùng
     await renter.reload();
     await expect(
-      renter.getByText("Bạn đã gửi đánh giá cho lượt thuê này."),
+      renter.getByText("Bạn đã gửi đánh giá cho đơn thuê này."),
     ).toBeVisible();
     await expect(
       renter.getByRole("button", { name: "Gửi đánh giá", exact: true }),
@@ -334,7 +334,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
     await owner.goto("/requests");
     await owner
       .locator(`#booking-${closedBooking.id}`)
-      .getByRole("link", { name: "Đánh giá lượt thuê", exact: true })
+      .getByRole("link", { name: "Đánh giá đơn thuê", exact: true })
       .click();
     await expect(owner).toHaveURL(
       new RegExp(`/bookings/${closedBooking.id}/handover`),
@@ -343,7 +343,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
 
     const secretOwnerComment = `E2E-SECRET-OWNER-CLOSED-${runKey}`;
     const ownerClosedForm = owner.getByRole("form", {
-      name: `Biểu mẫu đánh giá lượt thuê #${closedBooking.id}`,
+      name: `Biểu mẫu đánh giá đơn thuê #${closedBooking.id}`,
     });
     await ownerClosedForm
       .getByRole("radio", { name: "4 sao ★", exact: true })
@@ -354,7 +354,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
       .click();
 
     await expect(
-      owner.getByText("Bạn đã gửi đánh giá cho lượt thuê này."),
+      owner.getByText("Bạn đã gửi đánh giá cho đơn thuê này."),
     ).toBeVisible();
     await expect(
       owner.getByRole("button", { name: "Gửi đánh giá", exact: true }),
@@ -386,7 +386,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
     // 5. Lượt RESOLVED đã quyết toán: Renter chấm Owner (3 sao) và Owner chấm Renter (5 sao)
     await renter.goto(`/bookings/${resolvedBooking.id}/handover`);
     const renterResolvedForm = renter.getByRole("form", {
-      name: `Biểu mẫu đánh giá lượt thuê #${resolvedBooking.id}`,
+      name: `Biểu mẫu đánh giá đơn thuê #${resolvedBooking.id}`,
     });
     await renterResolvedForm
       .getByRole("radio", { name: "3 sao ★", exact: true })
@@ -395,13 +395,13 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
       .getByRole("button", { name: "Gửi đánh giá", exact: true })
       .click();
     await expect(
-      renter.getByText("Bạn đã gửi đánh giá cho lượt thuê này."),
+      renter.getByText("Bạn đã gửi đánh giá cho đơn thuê này."),
     ).toBeVisible();
 
     await owner.setViewportSize({ width: 1440, height: 900 });
     await owner.goto(`/bookings/${resolvedBooking.id}/handover`);
     const ownerResolvedForm = owner.getByRole("form", {
-      name: `Biểu mẫu đánh giá lượt thuê #${resolvedBooking.id}`,
+      name: `Biểu mẫu đánh giá đơn thuê #${resolvedBooking.id}`,
     });
     await ownerResolvedForm
       .getByRole("radio", { name: "5 sao ★", exact: true })
@@ -410,7 +410,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
       .getByRole("button", { name: "Gửi đánh giá", exact: true })
       .click();
     await expect(
-      owner.getByText("Bạn đã gửi đánh giá cho lượt thuê này."),
+      owner.getByText("Bạn đã gửi đánh giá cho đơn thuê này."),
     ).toBeVisible();
 
     // Xác minh điểm tổng hợp cuối cùng của cả 2 bên qua API + trang chi tiết thiết bị
@@ -640,7 +640,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
     await assertAggregatesUnchanged("duplicate review submission", async () => {
       await renter.goto(`/bookings/${settledBooking.id}/handover`);
       await expect(
-        renter.getByText("Bạn đã gửi đánh giá cho lượt thuê này."),
+        renter.getByText("Bạn đã gửi đánh giá cho đơn thuê này."),
       ).toBeVisible();
       await expect(
         renter.getByRole("button", { name: "Gửi đánh giá", exact: true }),
@@ -685,7 +685,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
       await renter.goto(`/bookings/${cancelledBooking.id}/handover`);
       await expect(
         renter.getByText(
-          "Chỉ có thể đánh giá sau khi lượt thuê đã hoàn tất quyết toán.",
+          "Chỉ có thể đánh giá sau khi đơn thuê đã hoàn tất quyết toán.",
         ),
       ).toBeVisible();
       await expect(
@@ -712,7 +712,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
       await renter.goto(`/bookings/${disputedBooking.id}/handover`);
       await expect(
         renter.getByText(
-          "Chỉ có thể đánh giá sau khi lượt thuê đã hoàn tất quyết toán.",
+          "Chỉ có thể đánh giá sau khi đơn thuê đã hoàn tất quyết toán.",
         ),
       ).toBeVisible();
       await expect(

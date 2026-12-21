@@ -104,7 +104,7 @@ export async function createSavedSearchAlert(
       if (existingCount >= MAX_SAVED_SEARCH_ALERTS_PER_RENTER) {
         throw new AppError(
           "ERR-USR-005",
-          [`Giới hạn tối đa ${MAX_SAVED_SEARCH_ALERTS_PER_RENTER} cảnh báo tìm kiếm`],
+          [`Giới hạn tối đa ${MAX_SAVED_SEARCH_ALERTS_PER_RENTER} tìm kiếm được theo dõi`],
           400,
         );
       }

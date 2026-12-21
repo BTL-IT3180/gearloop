@@ -363,8 +363,8 @@ export function ConditionReportForm({
       }
 
       const okText = isPickup
-        ? `Đã hoàn thành biên bản nhận đồ cho "${itemTitle}" và gửi thông báo NTF-007 cho chủ thiết bị.`
-        : `Đã hoàn thành biên bản trả đồ cho "${itemTitle}" và gửi thông báo NTF-008 cho người thuê.`;
+        ? `Đã hoàn thành biên bản nhận đồ cho "${itemTitle}" và gửi thông báo cho chủ thiết bị.`
+        : `Đã hoàn thành biên bản trả đồ cho "${itemTitle}" và gửi thông báo cho người thuê.`;
 
       setSuccessMessage(okText);
       success(okText);
@@ -521,7 +521,7 @@ export function ConditionReportForm({
                           }}
                           className="h-4 w-4 accent-[var(--color-green)]"
                         />
-                        <span>Đạt (OK)</span>
+                        <span>Đạt</span>
                       </label>
 
                       <label
@@ -547,7 +547,7 @@ export function ConditionReportForm({
                           }}
                           className="h-4 w-4 accent-amber-600"
                         />
-                        <span>Có vấn đề (NOT_OK)</span>
+                        <span>Có vấn đề</span>
                       </label>
                     </div>
 

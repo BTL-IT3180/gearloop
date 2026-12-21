@@ -22,7 +22,7 @@ export default async function MyItemsPage() {
       <div className="page-width py-6 md:py-10">
         <Card className="mx-auto max-w-3xl">
           <CardContent className="space-y-3 py-8">
-            <h1 className="text-xl font-semibold text-[var(--color-text-main)]">Thiết bị của tôi</h1>
+            <h1 className="text-xl font-semibold text-[var(--color-text-main)]">Tin cho thuê của tôi</h1>
             <p role="alert" className="text-sm font-medium text-red-700">
               {errorMessage("ERR-USR-008")}
             </p>
@@ -44,7 +44,7 @@ export default async function MyItemsPage() {
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--color-text-main)]">
-            Thiết bị của tôi
+            Tin cho thuê của tôi
           </h1>
           <p className="text-sm text-[var(--color-text-muted)]">
             Quản lý các tin cho thuê bạn đã đăng lên GearLoop.
@@ -53,7 +53,7 @@ export default async function MyItemsPage() {
         {items.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <ButtonLink href="/my-items/utilization" variant="outline">
-              Thống kê sử dụng
+              Thống kê mức độ sử dụng thiết bị
             </ButtonLink>
             <ButtonLink href="/items/new" variant="primary">
               Đăng tin mới

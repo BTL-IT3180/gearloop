@@ -22,7 +22,7 @@ async function publishItem(page: Page, title: string, from: string, to: string) 
   await page.getByLabel("Tiêu đề thiết bị").fill(title);
   await page.getByLabel(/Mô tả chi tiết/).fill("Máy ảnh mẫu để thử cảnh báo tìm kiếm.");
   await page.getByLabel(/Tình trạng thiết bị/).fill("Hoạt động bình thường.");
-  await page.getByLabel("Giá thuê / ngày (VND)").fill("250000");
+  await page.getByLabel("Giá thuê/ngày").fill("250000");
   await page.getByLabel("Giá trị thay thế (VND)").fill("10000000");
   await page.getByLabel("Mức cọc (%)").fill("30");
   await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
@@ -62,8 +62,8 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     await page.goto(`/items?q=${encodeURIComponent(keyword)}&from=${from}&to=${to}`);
     await expect(page.getByText("Chưa có tin nào phù hợp")).toBeVisible();
     await page.getByRole("checkbox", { name: /Tôi đồng ý lưu bộ lọc/ }).check();
-    await page.getByRole("button", { name: /Save alert/ }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Đã lưu cảnh báo/ })).toBeVisible();
+    await page.getByRole("button", { name: "Theo dõi tìm kiếm này" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /Đã lưu theo dõi tìm kiếm/ })).toBeVisible();
     const { id: alertId } = await db.savedSearchAlert.findFirstOrThrow({
       where: { renterId, query: keyword },
     });
@@ -95,14 +95,14 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
       .filter({ hasText: matchingTitle });
     await expect(notice).toHaveCount(1);
     await notice.click();
-    const itemLink = page.getByRole("link", { name: "Xem thiết bị & kiểm tra lịch rảnh" });
+    const itemLink = page.getByRole("link", { name: "Xem thiết bị và kiểm tra lịch còn trống" });
     await expect(itemLink).toHaveAttribute("href", `/items/${matchingId}`);
     await itemLink.click();
     await expect(page.getByRole("heading", { name: matchingTitle, exact: true })).toBeVisible({ timeout: 20_000 });
 
     await page.goto("/notifications#saved-alerts");
     const alert = page.getByTestId(`saved-alert-${alertId}`);
-    await alert.getByRole("button", { name: /Unsubscribe/ }).click();
+    await alert.getByRole("button", { name: "Hủy theo dõi" }).click();
     await expect(alert).toHaveCount(0);
     expect(await db.savedSearchAlert.count({ where: { id: alertId } })).toBe(0);
 

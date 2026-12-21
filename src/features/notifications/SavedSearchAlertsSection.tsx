@@ -44,15 +44,15 @@ export function SavedSearchAlertsSection({
       if (!response.ok || !body?.data?.unsubscribed) {
         setError(
           body?.error ??
-            "Không thể hủy đăng ký cảnh báo tìm kiếm. Vui lòng thử lại.",
+            "Không thể hủy theo dõi tìm kiếm. Vui lòng thử lại.",
         );
         return;
       }
 
       setAlerts((prev) => prev.filter((item) => item.id !== alertId));
-      setNotice("Đã hủy đăng ký cảnh báo tìm kiếm.");
+      setNotice("Đã hủy theo dõi tìm kiếm.");
     } catch {
-      setError("Không thể kết nối máy chủ để hủy đăng ký. Vui lòng thử lại.");
+      setError("Không thể kết nối máy chủ để hủy theo dõi. Vui lòng thử lại.");
     } finally {
       setBusyId(null);
     }
@@ -63,12 +63,12 @@ export function SavedSearchAlertsSection({
       <Card>
         <CardHeader>
           <CardTitle id="saved-alerts-heading" className="text-lg">
-            Cảnh báo tìm kiếm đã lưu ({alerts.length} /{" "}
+            Theo dõi tìm kiếm ({alerts.length} /{" "}
             {MAX_SAVED_SEARCH_ALERTS_PER_RENTER})
           </CardTitle>
           <CardDescription>
-            Danh sách bộ lọc riêng tư của chính bạn. Khi hủy đăng ký, hệ thống
-            xóa bộ lọc và dừng gửi thông báo mới cho cảnh báo đó.
+            Danh sách bộ lọc riêng tư của chính bạn. Khi hủy theo dõi, hệ thống
+            xóa bộ lọc và dừng gửi thông báo mới cho tìm kiếm đó.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -93,11 +93,11 @@ export function SavedSearchAlertsSection({
 
           {alerts.length === 0 ? (
             <EmptyState
-              title="Chưa có cảnh báo tìm kiếm nào"
-              description="Bạn có thể tìm kiếm thiết bị, chọn khung ngày và đồng ý lưu cảnh báo trên trang Tin cho thuê."
+              title="Chưa theo dõi tìm kiếm nào"
+              description="Bạn có thể tìm kiếm thiết bị, chọn khung ngày và đồng ý theo dõi tìm kiếm trên trang Tin cho thuê."
               action={
                 <ButtonLink href="/items" variant="primary">
-                  Tìm thiết bị để lưu cảnh báo
+                  Tìm thiết bị để theo dõi
                 </ButtonLink>
               }
             />
@@ -131,7 +131,7 @@ export function SavedSearchAlertsSection({
                   >
                     {busyId === alert.id
                       ? "Đang hủy..."
-                      : "Unsubscribe · Hủy đăng ký"}
+                      : "Hủy theo dõi"}
                   </Button>
                 </li>
               ))}

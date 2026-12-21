@@ -27,7 +27,7 @@ const statusLabel: Record<
 > = {
   ACTIVE: { label: "Đang mở", variant: "success" },
   ARCHIVED: { label: "Đã lưu trữ", variant: "default" },
-  SUSPENDED: { label: "Tạm khóa", variant: "danger" },
+  SUSPENDED: { label: "Bị tạm khóa", variant: "danger" },
 };
 
 export function OwnerItemCard({

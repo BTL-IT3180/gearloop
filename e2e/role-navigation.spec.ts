@@ -6,7 +6,7 @@ const accounts = [
     role: "RENTER",
     roleLabel: "Người thuê",
     liveRoutes: [
-      { label: "Tìm thiết bị", path: "/items", heading: "Tin cho thuê" },
+      { label: "Tin cho thuê", path: "/items", heading: "Tin cho thuê" },
       {
         label: "Đơn thuê của tôi",
         path: "/bookings",
@@ -31,9 +31,9 @@ const accounts = [
     roleLabel: "Chủ thiết bị",
     liveRoutes: [
       {
-        label: "Thiết bị của tôi",
+        label: "Tin cho thuê của tôi",
         path: "/my-items",
-        heading: "Thiết bị của tôi",
+        heading: "Tin cho thuê của tôi",
       },
       { label: "Yêu cầu thuê", path: "/requests", heading: "Yêu cầu thuê" },
       { label: "Tiền cọc", path: "/deposits", heading: "Tiền cọc" },
@@ -53,13 +53,13 @@ const accounts = [
   {
     email: "admin@gearloop.local",
     role: "ADMIN",
-    roleLabel: "Quản trị",
+    roleLabel: "Quản trị viên",
     liveRoutes: [
       { label: "Người dùng", path: "/admin/users", heading: "Quản lý người dùng" },
       { label: "Tin đăng", path: "/admin/items", heading: "Quản lý tin đăng" },
       { label: "Khiếu nại", path: "/disputes", heading: "Khiếu nại" },
       {
-        label: "Nhật ký hệ thống",
+        label: "Nhật ký kiểm toán",
         path: "/admin/audit-logs",
         heading: "Nhật ký kiểm toán",
       },

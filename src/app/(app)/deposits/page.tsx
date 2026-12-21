@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 const labels: Record<LedgerEntryType, string> = {
   DEPOSIT_HELD: "Giữ cọc",
-  RELEASE: "Hoàn cọc",
+  RELEASE: "Hoàn lại tiền cọc",
   DEDUCT: "Khấu trừ",
   VOID: "Hủy giữ cọc",
 };
@@ -50,8 +50,8 @@ export default async function DepositsPage() {
       <h1 className="text-2xl font-bold text-[var(--color-text-main)]">Tiền cọc</h1>
       {bookings.length === 0 ? (
         <EmptyState
-          title="Chưa có lượt thuê"
-          description="Số dư cọc và lịch sử sẽ hiện ở đây khi có lượt thuê."
+          title="Chưa có đơn thuê"
+          description="Số dư cọc và lịch sử sẽ hiện ở đây khi có đơn thuê."
         />
       ) : (
         bookings.map(({ bookingId, itemTitle, status, balanceVnd, entries }) => (
@@ -61,7 +61,7 @@ export default async function DepositsPage() {
                 <div className="space-y-1">
                   <CardTitle>{itemTitle}</CardTitle>
                   <p className="text-sm text-[var(--color-text-muted)]">
-                    Lượt thuê #{bookingId} · {BOOKING_STATUS_LABELS[status]}
+                    Đơn thuê #{bookingId} · {BOOKING_STATUS_LABELS[status]}
                   </p>
                 </div>
                 <div>
@@ -77,7 +77,7 @@ export default async function DepositsPage() {
                 <p className="text-sm text-[var(--color-text-muted)]">Chưa có giao dịch cọc.</p>
               ) : (
                 <Table
-                  aria-label={`Lịch sử cọc của lượt thuê #${bookingId}`}
+                  aria-label={`Lịch sử cọc của đơn thuê #${bookingId}`}
                   className="min-w-80"
                 >
                   <TableHeader>

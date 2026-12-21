@@ -108,7 +108,7 @@ export function RenterBookingList({
       } else {
         setFeedback({
           type: "success",
-          message: `Đã hủy đơn #${bookingId}, giải phóng lịch và hoàn 100% cọc (RELEASE).${
+          message: `Đã hủy đơn #${bookingId}, giải phóng lịch và hoàn lại toàn bộ tiền cọc.${
             payload.data.rentalRefundPolicyVnd > 0
               ? ` Khoản hoàn tiền thuê theo chính sách (mô phỏng): ${formatVnd(payload.data.rentalRefundPolicyVnd)}.`
               : ""
@@ -207,7 +207,7 @@ export function RenterBookingList({
                     <span className="mt-1 block text-xs">({booking.days} ngày)</span>
                   </div>
                   <div>
-                    Tổng tiền thuê (snapshot):{" "}
+                    Tổng tiền thuê đã chốt:{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.totalVnd)}
                     </strong>
@@ -233,15 +233,15 @@ export function RenterBookingList({
                     </div>
                   )}
                   <div>
-                    Tiền cọc (snapshot):{" "}
+                    Tiền cọc đã chốt:{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.depositVnd)}
                     </strong>
                   </div>
                   <div>
                     {booking.refundedDepositVnd > 0
-                      ? "Đã hoàn cọc:"
-                      : "Đã ghi sổ HOLD:"}{" "}
+                      ? "Đã hoàn lại tiền cọc:"
+                      : "Đã giữ tiền cọc:"}{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(
                         booking.refundedDepositVnd > 0
@@ -254,7 +254,7 @@ export function RenterBookingList({
 
                 {booking.issuedVoucher && (
                   <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3">
-                    Voucher cho lượt thuê kế tiếp:{" "}
+                    Voucher cho đơn thuê kế tiếp:{" "}
                     <strong className="font-mono text-[var(--color-navy)]">
                       {booking.issuedVoucher.code}
                     </strong>
@@ -378,7 +378,7 @@ export function RenterBookingList({
                         size="sm"
                         className="w-full sm:w-auto"
                       >
-                        Đánh giá lượt thuê
+                        Đánh giá đơn thuê
                       </ButtonLink>
                     )}
                   </div>

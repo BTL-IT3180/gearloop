@@ -264,7 +264,7 @@ export function OwnerItemEditPanel({
                 />
                 <div className="flex items-end gap-1">
                   <Input
-                    label="Giá/ngày"
+                    label="Giá thuê/ngày"
                     type="number"
                     min={1}
                     value={tier.pricePerDayVnd}

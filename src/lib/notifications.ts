@@ -189,36 +189,36 @@ export function formatNotification(record: NotificationRecord): NotificationView
     case "NTF-002": {
       title = "Yêu cầu thuê đã được duyệt";
       message = booking
-        ? `Chủ thiết bị đã duyệt lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
+        ? `Chủ thiết bị đã duyệt đơn thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Yêu cầu thuê "${itemTitle}" của bạn đã được duyệt.`;
       break;
     }
     case "NTF-003": {
       title = "Yêu cầu thuê bị từ chối";
       message = booking
-        ? `Chủ thiết bị đã từ chối yêu cầu thuê "${itemTitle}" (${dateRange}). Tiền cọc được giải phóng theo quy định. Trạng thái: ${bookingStatusLabel}.`
+        ? `Chủ thiết bị đã từ chối yêu cầu thuê "${itemTitle}" (${dateRange}). Tiền cọc được hoàn lại theo quy định. Trạng thái: ${bookingStatusLabel}.`
         : `Yêu cầu thuê "${itemTitle}" đã bị từ chối.`;
       break;
     }
     case "NTF-005": {
-      title = "Người thuê đã hủy lượt thuê";
+      title = "Người thuê đã hủy đơn thuê";
       message = booking
-        ? `${booking.renter.fullName} đã hủy lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Người thuê đã hủy lượt thuê "${itemTitle}".`;
+        ? `${booking.renter.fullName} đã hủy đơn thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
+        : `Người thuê đã hủy đơn thuê "${itemTitle}".`;
       break;
     }
     case "NTF-006": {
-      title = "Chủ thiết bị đã hủy lượt thuê";
+      title = "Chủ thiết bị đã hủy đơn thuê";
       message = booking
-        ? `Chủ thiết bị đã hủy lượt thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Voucher 10% cho lượt kế tiếp đã được cấp. Trạng thái: ${bookingStatusLabel}.`
-        : `Chủ thiết bị đã hủy lượt thuê "${itemTitle}".`;
+        ? `Chủ thiết bị đã hủy đơn thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Voucher 10% cho lượt kế tiếp đã được cấp. Trạng thái: ${bookingStatusLabel}.`
+        : `Chủ thiết bị đã hủy đơn thuê "${itemTitle}".`;
       break;
     }
     case "NTF-007": {
       title = "Người thuê đã xác nhận nhận đồ";
       message = booking
         ? `${booking.renter.fullName} đã xác nhận nhận "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Lượt thuê "${itemTitle}" đã được xác nhận nhận đồ.`;
+        : `Đơn thuê "${itemTitle}" đã được xác nhận nhận đồ.`;
       break;
     }
     case "NTF-008": {
@@ -229,16 +229,16 @@ export function formatNotification(record: NotificationRecord): NotificationView
       break;
     }
     case "NTF-009": {
-      title = "Hệ thống đã tự động nhả cọc";
+      title = "Hệ thống đã tự động hoàn lại tiền cọc";
       message = booking
-        ? `Khoản cọc ${formatVnd(booking.depositVnd)} của lượt thuê "${itemTitle}" (${dateRange}) đã được tự động nhả sau 48 giờ. Trạng thái: ${bookingStatusLabel}.`
-        : `Khoản cọc của lượt thuê "${itemTitle}" đã được tự động nhả.`;
+        ? `Khoản cọc ${formatVnd(booking.depositVnd)} của đơn thuê "${itemTitle}" (${dateRange}) đã được tự động hoàn lại sau 48 giờ. Trạng thái: ${bookingStatusLabel}.`
+        : `Khoản cọc của đơn thuê "${itemTitle}" đã được tự động hoàn lại.`;
       break;
     }
     case "NTF-010": {
       title = "Khiếu nại hư hỏng mới được mở";
       message = booking
-        ? `Có khiếu nại liên quan đến lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
+        ? `Có khiếu nại liên quan đến đơn thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Có khiếu nại hư hỏng mới cần xem xét.`;
       const claim = booking?.claims?.[0];
       isActionable = claim?.status === "OPEN" || claim?.status === "UNDER_REVIEW";
@@ -251,12 +251,12 @@ export function formatNotification(record: NotificationRecord): NotificationView
     case "NTF-011": {
       title = "Khiếu nại đã được phân xử";
       message = booking
-        ? `Quản trị viên đã hoàn tất phân xử cho lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
+        ? `Quản trị viên đã hoàn tất phân xử cho đơn thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Khiếu nại cho "${itemTitle}" đã được quản trị viên phân xử.`;
       const claim = booking?.claims?.[0];
       const award = claim?.amountAwardedVnd;
       if (booking && claim && award != null) {
-        message += ` Trừ cọc ${formatVnd(award)}, hoàn cọc ${formatVnd(booking.depositVnd - award)}.`;
+        message += ` Trừ cọc ${formatVnd(award)}, hoàn lại tiền cọc ${formatVnd(booking.depositVnd - award)}.`;
         href = `/bookings/${booking.id}/handover`;
       }
       // Lý do lưu ở dòng sổ cọc của phán quyết (#359); thiếu thì lấy từ AuditLog claim.resolve (#294).
@@ -288,7 +288,7 @@ export function formatNotification(record: NotificationRecord): NotificationView
     case "NTF-014": {
       title = "Thiết bị mới khớp tìm kiếm đã lưu";
       if (item && item.status === "ACTIVE") {
-        message = `Có thiết bị phù hợp với tìm kiếm đã lưu của bạn: ${item.title}. Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.`;
+        message = `Có thiết bị phù hợp với tìm kiếm đã lưu của bạn: ${item.title}. Vui lòng kiểm tra lịch còn trống trước khi đặt thuê.`;
         href = `/items/${item.id}`;
         isActionable = true;
       } else if (item) {
@@ -296,7 +296,7 @@ export function formatNotification(record: NotificationRecord): NotificationView
         href = `/items/${item.id}`;
       } else {
         message =
-          "Có thiết bị phù hợp với tìm kiếm đã lưu của bạn. Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.";
+          "Có thiết bị phù hợp với tìm kiếm đã lưu của bạn. Vui lòng kiểm tra lịch còn trống trước khi đặt thuê.";
         href = "/items";
       }
       break;

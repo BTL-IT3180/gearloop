@@ -134,7 +134,7 @@ test("marks the renter's notification read and opens the exact booking", async (
     page,
     "an@gearloop.local",
     "NTF-006",
-    /Chủ thiết bị đã hủy lượt thuê/,
+    /Chủ thiết bị đã hủy đơn thuê/,
     "/bookings",
   );
 });

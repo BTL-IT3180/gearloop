@@ -133,7 +133,7 @@ describe("Notification formatter & B3 catalog", () => {
     );
     expect(activeView.title).toContain("tìm kiếm đã lưu");
     expect(activeView.message).toContain("Sony A7 III");
-    expect(activeView.message).toContain("Vui lòng kiểm tra lịch rảnh trước khi đặt thuê.");
+    expect(activeView.message).toContain("Vui lòng kiểm tra lịch còn trống trước khi đặt thuê.");
     expect(activeView.href).toBe("/items/9");
     expect(activeView.isActionable).toBe(true);
 

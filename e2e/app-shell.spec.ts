@@ -310,7 +310,7 @@ test("signs out from the mobile drawer and clears the real session", async ({
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("link", { name: "Thiết bị của tôi" }),
+      .getByRole("link", { name: "Tin cho thuê của tôi" }),
   ).toBeVisible();
   await page
     .getByRole("dialog")

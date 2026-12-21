@@ -22,7 +22,7 @@ export default async function AdminUsersPage() {
             Quản lý người dùng
           </h1>
           <p className="text-sm text-[var(--color-text-muted)]">
-            Khóa hoặc mở khóa tài khoản vi phạm, kiểm tra lượt thuê đang diễn ra và lưu vết kiểm toán bất biến.
+            Khóa hoặc mở khóa tài khoản vi phạm, kiểm tra đơn thuê đang diễn ra và lưu vết kiểm toán bất biến.
           </p>
         </div>
         <AdminSectionNav active="users" />

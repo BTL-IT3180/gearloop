@@ -90,12 +90,12 @@ export function OwnerBookingList({
       if (action === "approve") {
         setFeedback({
           type: "success",
-          message: `Đã duyệt đơn #${bookingId} và gửi thông báo NTF-002 cho người thuê.`,
+          message: `Đã duyệt đơn #${bookingId} và gửi thông báo cho người thuê.`,
         });
       } else if (action === "reject") {
         setFeedback({
           type: "success",
-          message: `Đã từ chối đơn #${bookingId}, giải phóng lịch và hoàn cọc (RELEASE).`,
+          message: `Đã từ chối đơn #${bookingId}, giải phóng lịch và hoàn lại tiền cọc.`,
         });
       } else {
         if (!("booking" in payload.data)) {
@@ -107,7 +107,7 @@ export function OwnerBookingList({
         }
         setFeedback({
           type: "success",
-          message: `Đã hủy đơn #${bookingId} đã duyệt: hoàn 100% cọc, giải phóng lịch và ghi nhận strike (Q6).${
+          message: `Đã hủy đơn #${bookingId} đã duyệt: hoàn lại toàn bộ tiền cọc, giải phóng lịch và ghi nhận strike (Q6).${
             payload.data.rentalRefundPolicyVnd > 0
               ? ` Khoản hoàn tiền thuê theo chính sách (mô phỏng): ${formatVnd(payload.data.rentalRefundPolicyVnd)}.`
               : ""
@@ -204,7 +204,7 @@ export function OwnerBookingList({
                     </strong>
                   </div>
                   <div>
-                    Cọc tạm giữ (HOLD):{" "}
+                    Tiền cọc đang giữ:{" "}
                     <strong className="mt-1 block text-sm text-[var(--color-navy)] tabular-nums">
                       {formatVnd(booking.heldDepositVnd)}
                     </strong>
@@ -233,7 +233,7 @@ export function OwnerBookingList({
                           ? "Lý do từ chối (tùy chọn)"
                           : "Lý do hủy đơn đã duyệt (tùy chọn)"
                       }
-                      placeholder="Nhập lý do gửi kèm nhật ký hệ thống..."
+                      placeholder="Nhập lý do gửi kèm nhật ký kiểm toán..."
                       value={reasons[booking.id] ?? ""}
                       onChange={(event) =>
                         setReasons((prev) => ({
@@ -269,7 +269,7 @@ export function OwnerBookingList({
                     ) : (
                       <div className="space-y-3">
                         <p className="text-xs leading-5 text-amber-800">
-                          Lưu ý (Q6): Hủy đơn đã duyệt sẽ hoàn 100% cọc, giải phóng lịch và ghi nhận 1 strike (không thu phạt tiền mặt).
+                          Lưu ý (Q6): Hủy đơn đã duyệt sẽ hoàn lại toàn bộ tiền cọc, giải phóng lịch và ghi nhận 1 strike (không thu phạt tiền mặt).
                         </p>
                         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                           <ButtonLink
@@ -326,7 +326,7 @@ export function OwnerBookingList({
                         size="sm"
                         className="w-full sm:w-auto"
                       >
-                        Đánh giá lượt thuê
+                        Đánh giá đơn thuê
                       </ButtonLink>
                     )}
                   </div>

@@ -123,11 +123,10 @@ export function BookingReviewForm({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle>
-              Đánh giá lượt thuê #{bookingId} — {itemTitle}
+              Đánh giá đơn thuê #{bookingId} — {itemTitle}
             </CardTitle>
             <CardDescription className="mt-1">
-              Trạng thái lượt thuê: {BOOKING_STATUS_LABELS[bookingStatus]} (
-              {bookingStatus})
+              Trạng thái đơn thuê: {BOOKING_STATUS_LABELS[bookingStatus]}
             </CardDescription>
           </div>
           {hasReviewed && (
@@ -150,7 +149,7 @@ export function BookingReviewForm({
               {counterpartyName}
             </Link>
           </strong>{" "}
-          (máy chủ tự xác định theo lượt thuê).
+          (máy chủ tự xác định theo đơn thuê).
         </p>
 
         {hasReviewed ? (
@@ -159,7 +158,7 @@ export function BookingReviewForm({
             className="space-y-2 rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-sm text-[var(--color-green)]"
           >
             <p className="font-semibold text-[var(--color-navy)]">
-              Bạn đã gửi đánh giá cho lượt thuê này.
+              Bạn đã gửi đánh giá cho đơn thuê này.
             </p>
             {submittedReview && (
               <p>
@@ -179,11 +178,11 @@ export function BookingReviewForm({
           </div>
         ) : !canReview ? (
           <p className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-4 py-3 text-xs leading-5 text-[var(--color-text-muted)]">
-            Chỉ có thể đánh giá sau khi lượt thuê đã hoàn tất quyết toán.
+            Chỉ có thể đánh giá sau khi đơn thuê đã hoàn tất quyết toán.
           </p>
         ) : (
           <form
-            aria-label={`Biểu mẫu đánh giá lượt thuê #${bookingId}`}
+            aria-label={`Biểu mẫu đánh giá đơn thuê #${bookingId}`}
             className="space-y-4"
             onSubmit={handleSubmit}
             noValidate

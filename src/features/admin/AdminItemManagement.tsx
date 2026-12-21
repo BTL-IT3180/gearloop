@@ -154,7 +154,7 @@ export function AdminItemManagement({
       setActiveFormItemId(null);
       setStatusMessage(
         action === "suspend"
-          ? `Đã tạm ẩn tin đăng "${updatedItem.title}" và phát thông báo NTF-013 tới chủ thiết bị.`
+          ? `Đã tạm ẩn tin đăng "${updatedItem.title}" và gửi thông báo cho chủ thiết bị.`
           : `Đã bỏ ẩn tin đăng "${updatedItem.title}". Tin đăng đã hiển thị công khai trở lại.`,
       );
       router.refresh();
@@ -218,7 +218,7 @@ export function AdminItemManagement({
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Nhập tên thiết bị, danh mục hoặc chủ đồ..."
+            placeholder="Nhập tên thiết bị, danh mục hoặc chủ thiết bị..."
           />
         </div>
         <div
@@ -295,7 +295,7 @@ export function AdminItemManagement({
                           </Badge>
                           {!item.owner.isActive && (
                             <Badge variant="warning">
-                              Chủ đồ đang bị khóa
+                              Chủ thiết bị đang bị khóa
                             </Badge>
                           )}
                         </div>
@@ -328,7 +328,7 @@ export function AdminItemManagement({
                     {item.activeBookings.length > 0 && (
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                         <p className="font-semibold">
-                          Đang có {item.activeBookings.length} lượt thuê đang diễn ra (chặn ẩn tin với ERR-USR-020):
+                          Đang có {item.activeBookings.length} đơn thuê đang diễn ra (chặn ẩn tin với ERR-USR-020):
                         </p>
                         <ul className="space-y-1 text-xs">
                           {item.activeBookings.map((booking) => (

@@ -130,7 +130,7 @@ export default async function ItemsPage({
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-text-muted)]">
           Khám phá thiết bị còn trống theo danh mục, mức giá và khoảng ngày bạn cần. Mỗi
-          tin đều ghi rõ đơn giá theo ngày, khoản cọc và chủ đồ.
+          tin đều ghi rõ giá thuê/ngày, khoản cọc và chủ thiết bị.
         </p>
       </header>
 
@@ -287,7 +287,7 @@ export default async function ItemsPage({
                 <p className="text-lg font-semibold tabular-nums text-[var(--color-text-main)]">
                   {formatVnd(item.dailyPriceVnd)}
                   <span className="ml-1 text-xs font-normal text-[var(--color-text-muted)]">
-                    Đơn giá/ngày
+                    Giá thuê/ngày
                   </span>
                 </p>
                 {item.depositPercent !== null && (
@@ -299,7 +299,7 @@ export default async function ItemsPage({
               <CardFooter className="mt-auto">
                 <p className="flex min-w-0 items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
                   <Icon name="user" size={14} className="shrink-0" />
-                  <span className="wrap-anywhere">Chủ đồ: {item.ownerName}</span>
+                  <span className="wrap-anywhere">Chủ thiết bị: {item.ownerName}</span>
                 </p>
               </CardFooter>
             </Card>

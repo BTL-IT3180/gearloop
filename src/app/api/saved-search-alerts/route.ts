@@ -21,7 +21,7 @@ export const POST = withApi(
       body = await req.json();
     } catch (error) {
       if (error instanceof SyntaxError) {
-        throw new AppError("ERR-USR-005", ["Thông tin cảnh báo tìm kiếm"], 400);
+        throw new AppError("ERR-USR-005", ["Thông tin theo dõi tìm kiếm"], 400);
       }
       throw error;
     }

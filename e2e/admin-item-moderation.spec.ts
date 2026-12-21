@@ -69,7 +69,7 @@ test("admin can suspend/restore items, block public access, and inspect immutabl
     await itemCard.getByLabel(/Lý do ẩn tin đăng/).fill(suspendReason);
     await itemCard.getByRole("button", { name: "Xác nhận ẩn tin đăng" }).click();
 
-    await expect(page.getByRole("status")).toContainText("NTF-013");
+    await expect(page.getByRole("status")).toContainText("gửi thông báo cho chủ thiết bị");
     await expect(itemCard).toContainText("Bị tạm khóa");
     await expect(itemCard).toContainText(suspendReason);
 

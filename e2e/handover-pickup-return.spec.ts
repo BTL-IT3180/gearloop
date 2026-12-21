@@ -132,7 +132,7 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
       const fieldset = page.locator("fieldset", {
         hasText: checklistItem.label,
       });
-      await fieldset.getByRole("radio", { name: "Đạt (OK)" }).check();
+      await fieldset.getByRole("radio", { name: "Đạt" }).check();
     }
 
     const firstFieldset = page.locator("fieldset", {
@@ -202,12 +202,12 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
         hasText: checklistItems[i].label,
       });
       if (i === 0) {
-        await fieldset.getByRole("radio", { name: "Có vấn đề (NOT_OK)" }).check();
+        await fieldset.getByRole("radio", { name: "Có vấn đề" }).check();
         await fieldset
           .getByLabel("Mô tả chi tiết khuyết tật (bắt buộc)")
           .fill("Có vết xước nhẹ ở thân máy khi trả");
       } else {
-        await fieldset.getByRole("radio", { name: "Đạt (OK)" }).check();
+        await fieldset.getByRole("radio", { name: "Đạt" }).check();
       }
     }
 

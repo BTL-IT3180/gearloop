@@ -93,7 +93,7 @@ function PriceCard({
       <CardHeader>
         <CardTitle>Bảng bậc giá thuê</CardTitle>
         <CardDescription>
-          Đơn giá thấp nhất:{" "}
+          Giá thuê/ngày thấp nhất:{" "}
           <strong className="font-semibold tabular-nums text-[var(--color-text-main)]">{formatVnd(dailyPriceVnd)}</strong>
         </CardDescription>
       </CardHeader>
@@ -109,7 +109,7 @@ function PriceCard({
               <TableRow>
                 <TableHead scope="col">Số ngày thuê</TableHead>
                 <TableHead scope="col" className="text-right">
-                  Đơn giá mỗi ngày
+                  Giá thuê/ngày
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -182,7 +182,7 @@ function AvailabilityCard({
     <Card>
       <CardHeader>
         <CardTitle>Khung ngày còn trống</CardTitle>
-        <CardDescription>Các khoảng ngày chưa có booking chiếm lịch.</CardDescription>
+        <CardDescription>Các khoảng ngày còn trống lịch, chưa có người đặt.</CardDescription>
       </CardHeader>
       <CardContent>
         {availabilityWindows.length === 0 ? (
