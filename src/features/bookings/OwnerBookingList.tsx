@@ -270,15 +270,23 @@ export function OwnerBookingList({
                         <p className="text-xs leading-5 text-amber-800">
                           Lưu ý (Q6): Hủy đơn đã duyệt sẽ hoàn 100% cọc, giải phóng lịch và ghi nhận 1 strike (không thu phạt tiền mặt).
                         </p>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          className="min-h-10 w-full sm:w-auto"
-                          isLoading={isBusy}
-                          onClick={() => runAction(booking.id, "cancel")}
-                        >
-                          Hủy đơn đã duyệt
-                        </Button>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                          <Link
+                            href={`/bookings/${booking.id}/handover`}
+                            className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
+                          >
+                            Xem mã OTC &amp; biên bản giao nhận
+                          </Link>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            className="min-h-10 w-full sm:w-auto"
+                            isLoading={isBusy}
+                            onClick={() => runAction(booking.id, "cancel")}
+                          >
+                            Hủy đơn đã duyệt
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>
