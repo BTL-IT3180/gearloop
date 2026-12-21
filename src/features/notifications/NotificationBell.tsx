@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NotificationView } from "@/lib/notifications";
+import { formatShortDateTime as formatTimeLabel } from "@/lib/format";
 import { Icon } from "@/components/ui/icon";
 
 type ApiNotificationsResponse = {
@@ -12,18 +13,6 @@ type ApiNotificationsResponse = {
     unreadCount: number;
   };
 };
-
-function formatTimeLabel(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
 
 export function NotificationBell() {
   const router = useRouter();

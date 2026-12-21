@@ -14,24 +14,7 @@ import {
   EmptyState,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
-
-function formatDate(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : yyyyMmDd;
-}
-
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
+import { formatDateTime, formatDay as formatDate } from "@/lib/format";
 
 export function SavedSearchAlertsSection({
   initialAlerts,

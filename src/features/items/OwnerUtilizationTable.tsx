@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui";
 import type { ApiResponse } from "@/lib/api-response";
+import { formatDay, formatDayRange } from "@/lib/format";
 import type { OwnerUtilizationAnalyticsResult } from "@/server/services/owner-utilization.service";
 
 const itemStatusLabel = {
@@ -84,7 +85,7 @@ export function OwnerUtilizationTable({
         <CardHeader>
           <CardTitle>Bộ lọc khoảng ngày</CardTitle>
           <CardDescription>
-            Tối đa 90 ngày trong quá khứ tính tới hôm nay ({todayUtc}). Tỷ lệ sử dụng = Ngày đã đặt /
+            Tối đa 90 ngày trong quá khứ tính tới hôm nay ({formatDay(todayUtc)}). Tỷ lệ sử dụng = Ngày đã đặt /
             (Ngày đã đặt + Ngày trống); bỏ qua ngày bảo trì và ngày chưa mở lịch.
           </CardDescription>
         </CardHeader>
@@ -152,7 +153,7 @@ export function OwnerUtilizationTable({
         <CardHeader>
           <CardTitle>Mức độ sử dụng từng thiết bị</CardTitle>
           <CardDescription>
-            Khoảng thống kê: {data.range.from} → {data.range.to} · Tổng {pagination.totalItems} thiết bị
+            Khoảng thống kê: {formatDayRange(data.range.from, data.range.to)} · Tổng {pagination.totalItems} thiết bị
             (chỉ hiển thị thiết bị của bạn, không chứa thông tin người thuê).
           </CardDescription>
         </CardHeader>

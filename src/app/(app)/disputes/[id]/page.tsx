@@ -5,7 +5,7 @@ import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
-import { formatVnd } from "@/features/items/format";
+import { formatDateTime, formatVnd } from "@/lib/format";
 import { getCurrentUser } from "@/lib/auth";
 import { getClaimDetail } from "@/server/services/claim-review.service";
 import { isValidConditionPhotoUrl } from "@/lib/validation/condition-report";
@@ -13,10 +13,6 @@ import { isValidConditionPhotoUrl } from "@/lib/validation/condition-report";
 export const dynamic = "force-dynamic";
 
 type Report = NonNullable<Awaited<ReturnType<typeof getClaimDetail>>>["booking"]["conditionReports"][number];
-
-const dateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
-});
 
 /** Chỉ hiển thị ảnh do hệ thống lưu (#281); URL ngoài của biên bản cũ không được tải vào trình duyệt. */
 function photoSource(value: string | null): string | null {
@@ -30,8 +26,8 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
         <CardTitle>{title}</CardTitle>
         {report && (
           <div className="space-y-1 text-sm">
-            {capturedAt && <p>Thời điểm chụp ảnh <time dateTime={capturedAt}>{dateTime.format(new Date(capturedAt))}</time></p>}
-            <p>Xác nhận biên bản <time dateTime={report.createdAt.toISOString()}>{dateTime.format(report.createdAt)}</time></p>
+            {capturedAt && <p>Thời điểm chụp ảnh <time dateTime={capturedAt}>{formatDateTime(capturedAt)}</time></p>}
+            <p>Xác nhận biên bản <time dateTime={report.createdAt.toISOString()}>{formatDateTime(report.createdAt)}</time></p>
           </div>
         )}
       </CardHeader>

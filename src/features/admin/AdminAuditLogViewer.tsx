@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Badge, Button, Card, CardContent, EmptyState, Input } from "@/components/ui";
+import { formatDateTimeWithSeconds } from "@/lib/format";
 import type { AdminAuditLogView } from "@/server/services/admin-audit.service";
 
 type ScopeFilter = "ALL" | "MODERATION";
@@ -32,12 +33,6 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "booking.return": "Xác nhận trả đồ",
   "ledger.auto_release": "Tự động nhả cọc 48h",
 };
-
-const auditDateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "medium",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
 
 function actionVariant(
   action: string,
@@ -253,7 +248,7 @@ export function AdminAuditLogViewer({
                       dateTime={entry.createdAt}
                       className="text-xs text-[var(--color-text-muted)]"
                     >
-                      {auditDateTime.format(new Date(entry.createdAt))}
+                      {formatDateTimeWithSeconds(entry.createdAt)}
                     </time>
                   </div>
 

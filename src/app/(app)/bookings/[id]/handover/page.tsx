@@ -11,7 +11,7 @@ import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
 import { ConditionReportView } from "@/features/bookings/ConditionReportView";
 import { OpenClaimForm } from "@/features/disputes/OpenClaimForm";
 import { BookingReviewForm } from "@/features/reviews/BookingReviewForm";
-import { formatDayRange, formatVnd } from "@/features/items/format";
+import { formatDateTime as formatIsoVn, formatDayRange, formatVnd } from "@/lib/format";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
@@ -23,21 +23,6 @@ import {
 } from "@/server/services/review.service";
 
 export const dynamic = "force-dynamic";
-
-const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
-
-function formatIsoVn(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return vnDateTimeFormatter.format(date);
-}
 
 function statusVariant(
   status: string,
