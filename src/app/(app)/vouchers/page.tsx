@@ -30,7 +30,7 @@ function getStatusBadge(voucher: VoucherWalletItem): {
   > = {
     AVAILABLE: { label: "Dùng được", variant: "success" },
     IN_USE: {
-      label: voucher.redeemed ? `Đang gắn với #${voucher.redeemed.bookingId}` : "Đang gắn với đơn",
+      label: "Đang dùng cho đơn",
       variant: "warning",
     },
     USED: { label: "Đã sử dụng", variant: "default" },
@@ -61,7 +61,7 @@ export default async function VouchersPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-navy)]">
-            Ví voucher của tôi
+            Ví phiếu giảm giá
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
             Các phiếu giảm giá bồi thường bạn nhận được và trạng thái sử dụng trên đơn thuê.
@@ -74,8 +74,8 @@ export default async function VouchersPage() {
 
       {vouchers.length === 0 ? (
         <EmptyState
-          title="Bạn chưa có voucher."
-          description="Voucher bồi thường sẽ hiển thị tại đây khi hệ thống cấp cho tài khoản của bạn."
+          title="Bạn chưa có phiếu giảm giá"
+          description="Phiếu giảm giá bồi thường sẽ hiển thị tại đây khi hệ thống cấp cho tài khoản của bạn."
           action={
             <ButtonLink href="/items" variant="primary">
               Khám phá thiết bị
@@ -90,6 +90,7 @@ export default async function VouchersPage() {
               <Card key={voucher.id}>
                 <CardHeader className="flex flex-row items-start justify-between gap-3">
                   <div>
+                    <p className="text-xs text-[var(--color-text-muted)]">Mã phiếu</p>
                     <CardTitle className="font-mono text-lg tracking-wide">
                       {voucher.code}
                     </CardTitle>

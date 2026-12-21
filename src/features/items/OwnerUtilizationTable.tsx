@@ -122,7 +122,7 @@ export function OwnerUtilizationTable({
               fullWidth
             />
             <Select
-              label="Số món mỗi trang"
+              label="Số thiết bị mỗi trang"
               name="limit"
               value={limit}
               onChange={(event) => {
@@ -131,9 +131,9 @@ export function OwnerUtilizationTable({
               }}
               fullWidth
             >
-              <option value="10">10 món / trang</option>
-              <option value="20">20 món / trang</option>
-              <option value="50">50 món / trang (tối đa)</option>
+              <option value="10">10 thiết bị / trang</option>
+              <option value="20">20 thiết bị / trang</option>
+              <option value="50">50 thiết bị / trang (tối đa)</option>
             </Select>
             <Button type="submit" isLoading={pending} className="min-h-11 w-full">
               Áp dụng bộ lọc

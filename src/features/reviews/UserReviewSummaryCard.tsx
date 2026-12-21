@@ -26,7 +26,7 @@ export function UserReviewSummaryCard({
           Uy tín đánh giá tổng hợp
         </CardTitle>
         <CardDescription>
-          Tổng hợp từ các đơn thuê đã hoàn tất quyết toán.
+          Tổng hợp từ các đơn thuê đã kết thúc.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -49,7 +49,7 @@ export function UserReviewSummaryCard({
                 data-testid="review-summary-count"
                 className="text-sm font-medium text-[var(--color-text-main)]"
               >
-                Dựa trên {summary.reviewCount} lượt đánh giá đã quyết toán
+                Dựa trên {summary.reviewCount} lượt đánh giá
               </span>
             </p>
           ) : (

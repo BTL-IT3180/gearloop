@@ -322,7 +322,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
       `★ ${expectedOwnerAvg1.toFixed(1)} / 5`,
     );
     await expect(renter.getByTestId("review-summary-count")).toContainText(
-      `Dựa trên ${expectedOwnerCount1} lượt đánh giá đã quyết toán`,
+      `Dựa trên ${expectedOwnerCount1} lượt đánh giá`,
     );
     const ownerProfileText = await renter.locator("main").innerText();
     expect(ownerProfileText).not.toContain(an.fullName);
@@ -376,7 +376,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
       `★ ${expectedRenterAvg1.toFixed(1)} / 5`,
     );
     await expect(owner.getByTestId("review-summary-count")).toContainText(
-      `Dựa trên ${expectedRenterCount1} lượt đánh giá đã quyết toán`,
+      `Dựa trên ${expectedRenterCount1} lượt đánh giá`,
     );
     const renterProfileText = await owner.locator("main").innerText();
     expect(renterProfileText).not.toContain(mai.fullName);
@@ -685,7 +685,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
       await renter.goto(`/bookings/${cancelledBooking.id}/handover`);
       await expect(
         renter.getByText(
-          "Chỉ có thể đánh giá sau khi đơn thuê đã hoàn tất quyết toán.",
+          "Chỉ có thể đánh giá sau khi đơn thuê đã kết thúc và khoản cọc đã được xử lý.",
         ),
       ).toBeVisible();
       await expect(
@@ -712,7 +712,7 @@ test("US-015 (#313): rejects all forbidden/invalid review actions via UI and API
       await renter.goto(`/bookings/${disputedBooking.id}/handover`);
       await expect(
         renter.getByText(
-          "Chỉ có thể đánh giá sau khi đơn thuê đã hoàn tất quyết toán.",
+          "Chỉ có thể đánh giá sau khi đơn thuê đã kết thúc và khoản cọc đã được xử lý.",
         ),
       ).toBeVisible();
       await expect(

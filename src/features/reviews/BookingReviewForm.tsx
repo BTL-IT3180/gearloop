@@ -179,7 +179,7 @@ export function BookingReviewForm({
           </div>
         ) : !canReview ? (
           <p className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-4 py-3 text-xs leading-5 text-[var(--color-text-muted)]">
-            Chỉ có thể đánh giá sau khi đơn thuê đã hoàn tất quyết toán.
+            Chỉ có thể đánh giá sau khi đơn thuê đã kết thúc và khoản cọc đã được xử lý.
           </p>
         ) : (
           <form

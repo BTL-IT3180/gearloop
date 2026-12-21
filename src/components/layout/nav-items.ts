@@ -19,7 +19,7 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
     { label: "Tin cho thuê", href: "/items", enabled: true },
     { label: "Đơn thuê của tôi", href: "/bookings", enabled: true },
     { label: "Tiền cọc", href: "/deposits", enabled: true },
-    { label: "Ví voucher", href: "/vouchers", enabled: true },
+    { label: "Ví phiếu giảm giá", href: "/vouchers", enabled: true },
     { label: "Khiếu nại", href: "/claims" },
   ],
   OWNER: [
