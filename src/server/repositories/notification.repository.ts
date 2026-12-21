@@ -13,6 +13,7 @@ export type CreateNotificationRecordInput = {
 
 export type ListNotificationsOptions = {
   limit: number;
+  skip?: number;
   unreadOnly?: boolean;
 };
 
@@ -148,9 +149,19 @@ export const notificationRepository = {
       },
       include: notificationInclude,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: options.skip ?? 0,
       take: options.limit,
     });
     return attachClaimResolutionReasons(records, db);
+  },
+
+  async countByUser(userId: number, db: DbClient = prisma) {
+    const counts = await db.notification.count({
+      where: { userId },
+      select: { _all: true, readAt: true },
+    });
+    // COUNT(readAt) chỉ tính các thông báo đã đọc.
+    return { total: counts._all, unreadCount: counts._all - counts.readAt };
   },
 
   async countUnreadByUser(
