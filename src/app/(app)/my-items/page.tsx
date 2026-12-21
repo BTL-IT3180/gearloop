@@ -53,7 +53,7 @@ export default async function MyItemsPage() {
         {items.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <ButtonLink href="/my-items/utilization" variant="outline">
-              Thống kê sử dụng
+              Thống kê mức độ sử dụng thiết bị
             </ButtonLink>
             <ButtonLink href="/items/new" variant="primary">
               Đăng tin mới

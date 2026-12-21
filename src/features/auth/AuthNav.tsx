@@ -4,7 +4,7 @@ import { logoutAction } from "./actions";
 import { getCurrentUser } from "@/lib/auth";
 
 const roleLabels: Record<Role, string> = {
-  ADMIN: "Quản trị",
+  ADMIN: "Quản trị viên",
   OWNER: "Chủ thiết bị",
   RENTER: "Người thuê",
 };

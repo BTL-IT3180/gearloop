@@ -155,12 +155,12 @@ export default async function BookingHandoverPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Thông tin lượt thuê</CardTitle>
+          <CardTitle>Thông tin đơn thuê</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-[var(--color-text-muted)]">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              Khung ngày thuê
+              Ngày nhận / Ngày trả
               <strong className="mt-1 block text-[var(--color-navy)]">
                 {formatDayRange(booking.startDate, booking.endDate)}
               </strong>
@@ -179,7 +179,7 @@ export default async function BookingHandoverPage({
                 </>
               ) : (
                 <strong className="mt-1 block text-[var(--color-navy)]">
-                  Chưa ghi nhận điểm nhận đồ (lượt thuê trước v2)
+                  Chưa ghi nhận điểm nhận đồ (đơn thuê trước v2)
                 </strong>
               )}
             </div>
@@ -260,7 +260,7 @@ export default async function BookingHandoverPage({
                   ? formatIsoVn(booking.autoReleaseDeadlineAt)
                   : "—"}
               </strong>
-              ), hệ thống sẽ tự động hoàn cọc (RELEASE).
+              ), hệ thống sẽ tự động hoàn lại tiền cọc.
             </div>
           )}
 

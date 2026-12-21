@@ -134,7 +134,7 @@ export function AdminUserManagement({
       setActiveFormUserId(null);
       setStatusMessage(
         action === "lock"
-          ? `Đã khóa tài khoản ${updatedUser.fullName} (${updatedUser.email}) và phát thông báo NTF-012.`
+          ? `Đã khóa tài khoản ${updatedUser.fullName} (${updatedUser.email}) và phát thông báo.`
           : `Đã mở khóa tài khoản ${updatedUser.fullName} (${updatedUser.email}).`,
       );
       router.refresh();
@@ -280,7 +280,7 @@ export function AdminUserManagement({
                     {user.activeBookings.length > 0 && (
                       <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                         <p className="font-semibold">
-                          Đang có {user.activeBookings.length} lượt thuê đang diễn ra (cần xử lý trước khi khóa):
+                          Đang có {user.activeBookings.length} đơn thuê đang diễn ra (cần xử lý trước khi khóa):
                         </p>
                         <ul className="space-y-1 text-xs">
                           {user.activeBookings.map((booking) => (

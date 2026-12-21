@@ -59,7 +59,7 @@ export function parseCreateSavedSearchAlertInput(
   todayUtc: string = todayUtcString(),
 ): CreateSavedSearchAlertInput {
   if (!rawInput || typeof rawInput !== "object" || Array.isArray(rawInput)) {
-    throw new AppError("ERR-USR-005", ["Thông tin cảnh báo tìm kiếm"], 400);
+    throw new AppError("ERR-USR-005", ["Thông tin theo dõi tìm kiếm"], 400);
   }
 
   const record = rawInput as Record<string, unknown>;
@@ -102,7 +102,7 @@ export function parseSavedSearchAlertId(rawId: unknown): number {
         ? Number(rawId.trim())
         : NaN;
   if (!Number.isSafeInteger(value) || value < 1) {
-    throw new AppError("ERR-USR-005", ["Mã cảnh báo tìm kiếm"], 400);
+    throw new AppError("ERR-USR-005", ["Mã theo dõi tìm kiếm"], 400);
   }
   return value;
 }

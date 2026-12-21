@@ -33,6 +33,6 @@ export const ROLE_NAVIGATION: Record<UserRole, readonly NavLinkItem[]> = {
     { label: "Tin đăng", href: "/admin/items", enabled: true },
     { label: "Danh mục & Checklist", href: "/admin/categories" },
     { label: "Khiếu nại", href: "/disputes", enabled: true },
-    { label: "Nhật ký hệ thống", href: "/admin/audit-logs", enabled: true },
+    { label: "Nhật ký kiểm toán", href: "/admin/audit-logs", enabled: true },
   ],
 } as const;

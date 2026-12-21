@@ -26,7 +26,7 @@ import type { OwnerUtilizationAnalyticsResult } from "@/server/services/owner-ut
 const itemStatusLabel = {
   ACTIVE: { label: "Đang mở", variant: "success" },
   ARCHIVED: { label: "Đã lưu trữ", variant: "default" },
-  SUSPENDED: { label: "Tạm khóa", variant: "danger" },
+  SUSPENDED: { label: "Bị tạm khóa", variant: "danger" },
 } as const;
 
 export function OwnerUtilizationTable({

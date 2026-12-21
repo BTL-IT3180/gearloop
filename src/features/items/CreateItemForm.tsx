@@ -286,7 +286,7 @@ export function CreateItemForm({
               type="number"
               min={1}
               step={1000}
-              label="Giá thuê / ngày (VND)"
+              label="Giá thuê/ngày"
               placeholder="350000"
               required
               fullWidth

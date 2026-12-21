@@ -151,7 +151,7 @@ function Inbox({
             Trung tâm thông báo
           </h1>
           <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
-            Cập nhật trạng thái thực tế của các lượt thuê, khoản cọc và khiếu
+            Cập nhật trạng thái thực tế của các đơn thuê, khoản cọc và khiếu
             nại liên quan đến tài khoản của bạn.
           </p>
         </div>
@@ -212,7 +212,7 @@ function Inbox({
           description={
             filter === "unread"
               ? "Tất cả thông báo hiện tại đã được xem."
-              : "Khi có yêu cầu thuê mới, thay đổi trạng thái lượt thuê hoặc cập nhật từ quản trị viên, thông báo sẽ hiển thị tại đây."
+                     : "Khi có yêu cầu thuê mới, thay đổi trạng thái đơn thuê hoặc cập nhật từ quản trị viên, thông báo sẽ hiển thị tại đây."
           }
         />
       ) : (
@@ -317,7 +317,7 @@ function Inbox({
                   <div className="space-y-3 rounded-lg bg-[var(--color-bg-base)] p-4 text-xs">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <span className="font-semibold text-[var(--color-navy)]">
-                        Chi tiết lượt thuê #{selected.bookingSummary.id}
+                        Chi tiết đơn thuê #{selected.bookingSummary.id}
                       </span>
                       <Badge
                         variant={bookingStatusVariant(

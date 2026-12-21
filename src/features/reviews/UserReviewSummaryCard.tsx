@@ -26,7 +26,7 @@ export function UserReviewSummaryCard({
           Uy tín đánh giá tổng hợp
         </CardTitle>
         <CardDescription>
-          Tổng hợp từ các lượt thuê đã hoàn tất quyết toán.
+          Tổng hợp từ các đơn thuê đã hoàn tất quyết toán.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -62,7 +62,7 @@ export function UserReviewSummaryCard({
           )}
           <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
             Chỉ hiển thị điểm tổng hợp; ẩn danh tính người chấm và chi tiết từng
-            lượt thuê để bảo vệ quyền riêng tư.
+            đơn thuê để bảo vệ quyền riêng tư.
           </p>
         </div>
       </CardContent>

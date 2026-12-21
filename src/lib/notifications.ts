@@ -201,16 +201,16 @@ export function formatNotification(record: NotificationRecord): NotificationView
       break;
     }
     case "NTF-005": {
-      title = "Người thuê đã hủy lượt thuê";
+      title = "Người thuê đã hủy đơn thuê";
       message = booking
-        ? `${booking.renter.fullName} đã hủy lượt thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
+        ? `${booking.renter.fullName} đã hủy đơn thuê "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
         : `Người thuê đã hủy lượt thuê "${itemTitle}".`;
       break;
     }
     case "NTF-006": {
-      title = "Chủ thiết bị đã hủy lượt thuê";
+      title = "Chủ thiết bị đã hủy đơn thuê";
       message = booking
-        ? `Chủ thiết bị đã hủy lượt thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Voucher 10% cho lượt kế tiếp đã được cấp. Trạng thái: ${bookingStatusLabel}.`
+        ? `Chủ thiết bị đã hủy đơn thuê "${itemTitle}" (${dateRange}). Khoản cọc được hoàn lại theo quy định. Tiền thuê đủ điều kiện hoàn (mô phỏng): ${formatVnd(booking.rentalRefundPolicyVnd)}. Voucher 10% cho lượt kế tiếp đã được cấp. Trạng thái: ${bookingStatusLabel}.`
         : `Chủ thiết bị đã hủy lượt thuê "${itemTitle}".`;
       break;
     }
@@ -218,7 +218,7 @@ export function formatNotification(record: NotificationRecord): NotificationView
       title = "Người thuê đã xác nhận nhận đồ";
       message = booking
         ? `${booking.renter.fullName} đã xác nhận nhận "${itemTitle}" (${dateRange}). Trạng thái hiện tại: ${bookingStatusLabel}.`
-        : `Lượt thuê "${itemTitle}" đã được xác nhận nhận đồ.`;
+        : `Đơn thuê "${itemTitle}" đã được xác nhận nhận đồ.`;
       break;
     }
     case "NTF-008": {
@@ -229,10 +229,10 @@ export function formatNotification(record: NotificationRecord): NotificationView
       break;
     }
     case "NTF-009": {
-      title = "Hệ thống đã tự động nhả cọc";
+      title = "Hệ thống đã tự động hoàn lại tiền cọc";
       message = booking
-        ? `Khoản cọc ${formatVnd(booking.depositVnd)} của lượt thuê "${itemTitle}" (${dateRange}) đã được tự động nhả sau 48 giờ. Trạng thái: ${bookingStatusLabel}.`
-        : `Khoản cọc của lượt thuê "${itemTitle}" đã được tự động nhả.`;
+        ? `Khoản cọc ${formatVnd(booking.depositVnd)} của đơn thuê "${itemTitle}" (${dateRange}) đã được tự động hoàn lại sau 48 giờ. Trạng thái: ${bookingStatusLabel}.`
+        : `Khoản cọc của đơn thuê "${itemTitle}" đã được tự động hoàn lại.`;
       break;
     }
     case "NTF-010": {

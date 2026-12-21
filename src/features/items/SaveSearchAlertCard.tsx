@@ -74,17 +74,17 @@ export function SaveSearchAlertCard({
       if (!response.ok || !body?.data) {
         setError(
           body?.error ??
-            "Không thể lưu cảnh báo tìm kiếm. Vui lòng kiểm tra lại thông tin.",
+            "Không thể lưu theo dõi tìm kiếm. Vui lòng kiểm tra lại thông tin.",
         );
         return;
       }
 
       setConsentAccepted(false);
       setSavedNotice(
-        `Đã lưu cảnh báo tìm kiếm (#${body.data.id}) cho khung ngày ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
+        `Đã lưu theo dõi tìm kiếm (#${body.data.id}) cho khung ngày ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
       );
     } catch {
-      setError("Không thể kết nối máy chủ để lưu cảnh báo. Vui lòng thử lại.");
+      setError("Không thể kết nối máy chủ để lưu theo dõi. Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -128,7 +128,7 @@ export function SaveSearchAlertCard({
             <Input
               name="alertFromDate"
               type="date"
-              label="Từ ngày cảnh báo"
+              label="Ngày nhận"
               min={todayUtc}
               value={fromDate}
               onChange={(event) => setFromDate(event.target.value)}
@@ -137,7 +137,7 @@ export function SaveSearchAlertCard({
             <Input
               name="alertToDate"
               type="date"
-              label="Đến ngày cảnh báo"
+              label="Ngày trả"
               min={fromDate || todayUtc}
               value={toDate}
               onChange={(event) => setToDate(event.target.value)}
@@ -154,7 +154,7 @@ export function SaveSearchAlertCard({
             />
             <span>
               Tôi đồng ý lưu bộ lọc và khung ngày trên để nhận thông báo in-app
-              khi có thiết bị phù hợp rảnh (không lưu lịch sử tìm kiếm hay vị
+              khi có thiết bị còn trống lịch (không lưu lịch sử tìm kiếm hay vị
               trí; không giữ ngày).
             </span>
           </label>
@@ -179,7 +179,7 @@ export function SaveSearchAlertCard({
                 href="/notifications#saved-alerts"
                 className="font-semibold underline underline-offset-4 hover:text-emerald-950"
               >
-                Quản lý cảnh báo đã lưu
+                Quản lý theo dõi đã lưu
               </Link>
             </div>
           )}
@@ -189,10 +189,10 @@ export function SaveSearchAlertCard({
               href="/notifications#saved-alerts"
               className="text-xs font-semibold text-[var(--color-text-muted)] underline underline-offset-4 hover:text-[var(--color-text-main)]"
             >
-              Xem danh sách cảnh báo đã lưu
+              Xem danh sách theo dõi đã lưu
             </Link>
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Đang lưu cảnh báo..." : "Save alert · Lưu cảnh báo"}
+              {submitting ? "Đang lưu theo dõi..." : "Theo dõi tìm kiếm này"}
             </Button>
           </div>
         </form>

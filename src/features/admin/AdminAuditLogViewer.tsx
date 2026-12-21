@@ -28,10 +28,10 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "booking.approve": "Duyệt yêu cầu thuê",
   "booking.reject": "Từ chối yêu cầu thuê",
   "booking.cancel_by_renter": "Người thuê hủy đơn",
-  "booking.cancel_by_owner": "Chủ đồ hủy đơn",
+  "booking.cancel_by_owner": "Chủ thiết bị hủy đơn",
   "booking.pickup": "Xác nhận nhận đồ",
   "booking.return": "Xác nhận trả đồ",
-  "ledger.auto_release": "Tự động nhả cọc 48h",
+  "ledger.auto_release": "Tự động hoàn lại tiền cọc 48h",
 };
 
 function actionVariant(

@@ -22,7 +22,7 @@ export default async function AdminItemsPage() {
             Quản lý tin đăng
           </h1>
           <p className="text-sm text-[var(--color-text-muted)]">
-            Tạm ẩn hoặc khôi phục tin cho thuê vi phạm, kiểm tra lượt thuê đang chạy và lưu vết kiểm toán bất biến.
+            Tạm ẩn hoặc khôi phục tin cho thuê vi phạm, kiểm tra đơn thuê đang chạy và lưu vết kiểm toán bất biến.
           </p>
         </div>
         <AdminSectionNav active="items" />

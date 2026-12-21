@@ -86,9 +86,9 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
 
     // 4. AC-014-01: Check consent and save alert
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: /Save alert/i }).click();
+    await page.getByRole("button", { name: /Theo dõi/i }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã lưu cảnh báo tìm kiếm" }),
+      page.getByRole("status").filter({ hasText: "Đã lưu theo dõi tìm kiếm" }),
     ).toBeVisible();
 
     const savedAlert = await prisma.savedSearchAlert.findFirstOrThrow({
@@ -191,9 +191,9 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     // 8. AC-014-04: Unsubscribe removes alert and stops future notifications
     const alertRow = page.getByTestId(`saved-alert-${savedAlert.id}`);
     await expect(alertRow).toBeVisible();
-    await alertRow.getByRole("button", { name: /Unsubscribe/i }).click();
+    await alertRow.getByRole("button", { name: /Hủy theo dõi/i }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã hủy đăng ký cảnh báo tìm kiếm" }),
+      page.getByRole("status").filter({ hasText: "Đã hủy theo dõi tìm kiếm" }),
     ).toBeVisible();
     await expect(alertRow).toHaveCount(0);
 

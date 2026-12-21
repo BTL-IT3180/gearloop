@@ -34,7 +34,7 @@ import {
   type UserReviewSummaryView,
 } from "@/server/services/review.service";
 
-// Tin công khai thay đổi liên tục (ẩn/khoá chủ, booking chiếm lịch) nên luôn dựng trang theo yêu cầu.
+// Tin công khai thay đổi liên tục (ẩn/khoá chủ, đã có người đặt lịch) nên luôn dựng trang theo yêu cầu.
 export const dynamic = "force-dynamic";
 
 // Điểm nhận đồ công khai (E-R8 / #289): chỉ hiển thị các PickupPoint ACTIVE gắn với tin.
@@ -109,7 +109,7 @@ function PriceCard({
               <TableRow>
                 <TableHead scope="col">Số ngày thuê</TableHead>
                 <TableHead scope="col" className="text-right">
-                  Đơn giá mỗi ngày
+                  Giá thuê/ngày
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -182,7 +182,7 @@ function AvailabilityCard({
     <Card>
       <CardHeader>
         <CardTitle>Khung ngày còn trống</CardTitle>
-        <CardDescription>Các khoảng ngày chưa có booking chiếm lịch.</CardDescription>
+        <CardDescription>Các khoảng ngày chưa có người đặt.</CardDescription>
       </CardHeader>
       <CardContent>
         {availabilityWindows.length === 0 ? (
