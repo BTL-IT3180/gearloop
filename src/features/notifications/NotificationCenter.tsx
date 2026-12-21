@@ -23,6 +23,7 @@ import {
   CardTitle,
   EmptyState,
 } from "@/components/ui";
+import { NotificationRow } from "./NotificationRow";
 
 function bookingStatusVariant(status: BookingStatus): BadgeVariant {
   switch (status) {
@@ -247,33 +248,7 @@ function Inbox({
                       : "border-l-transparent hover:bg-[var(--color-bg-subtle)]"
                   }`}
                 >
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex min-w-0 items-start gap-2">
-                      {!item.isRead && (
-                        <span className="mt-2 size-2 shrink-0 rounded-full bg-[var(--color-status-warning)]">
-                          <span className="sr-only">Chưa đọc</span>
-                        </span>
-                      )}
-                      <span className={`text-[var(--color-navy)] ${item.isRead ? "font-normal" : "font-bold"}`}>
-                        {item.title}
-                      </span>
-                    </div>
-                    {item.bookingSummary && (
-                      <Badge
-                        variant={bookingStatusVariant(item.bookingSummary.status)}
-                        size="sm"
-                        className="w-fit"
-                      >
-                        {item.bookingSummary.statusLabel}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-[var(--color-text-main)]">
-                    {item.message}
-                  </p>
-                  <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
-                    {formatDateTime(item.createdAt)}
-                  </p>
+                  <NotificationRow item={item} />
                 </button>
               );
             })}
