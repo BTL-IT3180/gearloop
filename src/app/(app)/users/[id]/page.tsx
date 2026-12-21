@@ -1,7 +1,7 @@
-import type { Role } from "@prisma/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Badge, Card, CardContent } from "@/components/ui";
+import { Card, CardContent } from "@/components/ui";
+import { RoleBadge } from "@/components/layout/role-badge";
 import { UserReviewSummaryCard } from "@/features/reviews/UserReviewSummaryCard";
 import { getCurrentUser } from "@/lib/auth";
 import { AppError } from "@/server/errors";
@@ -11,12 +11,6 @@ import {
 } from "@/server/services/review.service";
 
 export const dynamic = "force-dynamic";
-
-const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: "Quản trị viên",
-  OWNER: "Chủ thiết bị",
-  RENTER: "Người thuê",
-};
 
 export default async function UserProfilePage({
   params,
@@ -103,9 +97,9 @@ export default async function UserProfilePage({
               : "Thông tin hồ sơ và uy tín tổng hợp theo quyền truy cập của bạn."}
           </p>
         </div>
-        <Badge variant="info" className="w-fit shrink-0">
-          {ROLE_LABELS[profile.user.role]}
-        </Badge>
+        <div className="w-fit shrink-0">
+          <RoleBadge role={profile.user.role} />
+        </div>
       </div>
 
       <UserReviewSummaryCard summary={profile.summary} />

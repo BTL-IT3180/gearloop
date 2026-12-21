@@ -5,14 +5,8 @@ import { useSearchParams } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
 import { logoutAction } from "@/features/auth/actions";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
-import { ROLE_NAVIGATION } from "./nav-items";
+import { ROLE_LABELS as labels, ROLE_NAVIGATION } from "./nav-items";
 import { Icon } from "../ui/icon";
-
-const labels = {
-  ADMIN: "Quản trị",
-  OWNER: "Chủ thiết bị",
-  RENTER: "Người thuê",
-};
 
 // Bản production: redirect từ server action về đúng trang đang mở không tải lại
 // root layout, nên Navbar vẫn hiện người dùng cũ. Sau khi server thu hồi phiên và
