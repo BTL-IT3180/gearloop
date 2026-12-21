@@ -703,7 +703,7 @@ export function OwnerItemEditPanel({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
-              label="Giá trị thay thế (VND)"
+              label="Giá trị thay thế (₫)"
               name="replacementValueVnd"
               type="number"
               min={1}
@@ -735,7 +735,7 @@ export function OwnerItemEditPanel({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--color-text-main)]">
-                Bậc giá thuê theo ngày (VND)
+                Bậc giá thuê theo ngày (₫)
               </span>
               <Button type="button" variant="outline" size="sm" onClick={addTier}>
                 + Thêm bậc giá
@@ -746,48 +746,57 @@ export function OwnerItemEditPanel({
                 {fieldErrors.rateTiers}
               </p>
             )}
-            {tiers.map((tier, index) => (
-              <div key={index} className="grid grid-cols-3 items-start gap-2">
-                <Input
-                  label="Từ ngày"
-                  type="number"
-                  min={1}
-                  error={fieldErrors[`rateTiers.${index}.minDays`]}
-                  value={tier.minDays}
-                  onChange={(e) => updateTier(index, "minDays", e.target.value)}
-                />
-                <Input
-                  label="Đến ngày"
-                  type="number"
-                  min={1}
-                  placeholder="Không giới hạn"
-                  error={fieldErrors[`rateTiers.${index}.maxDays`]}
-                  value={tier.maxDays}
-                  onChange={(e) => updateTier(index, "maxDays", e.target.value)}
-                />
-                <div className="flex items-start gap-1">
-                  <Input
-                    label="Giá/ngày"
-                    type="number"
-                    min={1}
-                    error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
-                    value={tier.pricePerDayVnd}
-                    onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
-                  />
-                  {tiers.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="mt-6"
-                      onClick={() => removeTier(index)}
-                    >
-                      Xóa
-                    </Button>
-                  )}
+            {tiers.map((tier, index) => {
+              const minDaysDisplay = tier.minDays.trim() || "1";
+              return (
+                <div key={index} className="space-y-1.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]/50 p-2.5">
+                  <div className="grid grid-cols-3 items-start gap-2">
+                    <Input
+                      label="Số ngày tối thiểu"
+                      type="number"
+                      min={1}
+                      placeholder="1"
+                      error={fieldErrors[`rateTiers.${index}.minDays`]}
+                      value={tier.minDays}
+                      onChange={(e) => updateTier(index, "minDays", e.target.value)}
+                    />
+                    <Input
+                      label="Số ngày tối đa"
+                      type="number"
+                      min={1}
+                      placeholder="Không giới hạn"
+                      error={fieldErrors[`rateTiers.${index}.maxDays`]}
+                      value={tier.maxDays}
+                      onChange={(e) => updateTier(index, "maxDays", e.target.value)}
+                    />
+                    <div className="flex items-start gap-1">
+                      <Input
+                        label="Giá thuê/ngày (₫)"
+                        type="number"
+                        min={1}
+                        error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
+                        value={tier.pricePerDayVnd}
+                        onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
+                      />
+                      {tiers.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-6"
+                          onClick={() => removeTier(index)}
+                        >
+                          Xóa
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    Thuê từ {minDaysDisplay} ngày thì áp giá này.
+                  </p>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">

@@ -22,8 +22,8 @@ async function publishItem(page: Page, title: string, from: string, to: string) 
   await page.getByLabel("Tiêu đề thiết bị").fill(title);
   await page.getByLabel(/Mô tả chi tiết/).fill("Máy ảnh mẫu để thử cảnh báo tìm kiếm.");
   await page.getByLabel(/Tình trạng thiết bị/).fill("Hoạt động bình thường.");
-  await page.getByLabel("Giá thuê / ngày (VND)").fill("250000");
-  await page.getByLabel("Giá trị thay thế (VND)").fill("10000000");
+  await page.getByLabel("Giá thuê/ngày (₫)").fill("250000");
+  await page.getByLabel("Giá trị thay thế (₫)").fill("10000000");
   await page.getByLabel("Mức cọc (%)").fill("30");
   await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
   await page.getByLabel("Từ ngày (khung 1)").fill(from);
