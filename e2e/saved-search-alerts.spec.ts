@@ -179,7 +179,7 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     // Check UI notifications shows exactly 1 NTF-014 for this item and links to /items/:id
     await page.goto("/notifications");
     const ntfButton = page
-      .locator("button", { hasText: "Thiết bị mới khớp tìm kiếm đã lưu" })
+      .getByRole("option", { name: /Khớp tìm kiếm đã lưu/ })
       .filter({ hasText: matchingItem.title });
     await expect(ntfButton).toHaveCount(1);
     await ntfButton.click();
