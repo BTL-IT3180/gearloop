@@ -215,4 +215,29 @@ describe("/api/admin/items and /api/admin/audit-logs routes", () => {
       { scope: "moderation", entity: "Item", limit: 25 },
     );
   });
+
+  it("forwards shared date/action filters and a validated page cursor", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: 1, role: "ADMIN" });
+    mocks.listAdminAuditLogs.mockResolvedValue([sampleAudit]);
+    const res = await auditLogsGET(new Request(
+      "http://localhost/api/admin/audit-logs?from=2026-12-14&to=2026-12-14&action=item.suspend&entityType=Item&q=vi%20phạm&limit=101&beforeDate=2026-12-14T12:00:00.000Z&beforeId=99",
+    ), emptyContext());
+    expect(res.status).toBe(200);
+    expect(mocks.listAdminAuditLogs).toHaveBeenCalledWith(
+      { id: 1, role: "ADMIN" }, expect.objectContaining({
+        fromDate: new Date("2026-12-14T00:00:00.000Z"),
+        toDate: new Date("2026-12-14T23:59:59.999Z"), action: "item.suspend",
+        entityType: "Item", q: "vi phạm", limit: 101,
+        cursor: { createdAt: new Date("2026-12-14T12:00:00.000Z"), id: 99 },
+      }),
+    );
+  });
+
+  it("rejects malformed filters before reading audit records", async () => {
+    for (const query of ["from=invalid", "from=2026-12-02&to=2026-12-01", "beforeId=99"]) {
+      const res = await auditLogsGET(new Request(`http://localhost/api/admin/audit-logs?${query}`), emptyContext());
+      expect(res.status).toBe(400);
+    }
+    expect(mocks.listAdminAuditLogs).not.toHaveBeenCalled();
+  });
 });

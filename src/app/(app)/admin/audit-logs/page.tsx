@@ -12,7 +12,7 @@ export default async function AdminAuditLogsPage() {
   if (!user) redirect("/login");
   if (user.role !== "ADMIN") return <ForbiddenState />;
 
-  const logs = await listAdminAuditLogs(user, { scope: "all", limit: 100 });
+  const logs = await listAdminAuditLogs(user, { scope: "all", limit: 101 });
 
   return (
     <div className="page-width max-w-5xl space-y-6 py-8">
