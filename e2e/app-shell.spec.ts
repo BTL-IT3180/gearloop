@@ -122,7 +122,7 @@ test("opens the camera category with its numeric listing filter", async ({
 }) => {
   await page.goto("/");
   await page
-    .getByRole("link", { name: "Máy ảnh & quay phim", exact: true })
+    .getByRole("link", { name: "Máy ảnh & Quay phim", exact: true })
     .click();
 
   await expect(page).toHaveURL(/\/items\?/);
