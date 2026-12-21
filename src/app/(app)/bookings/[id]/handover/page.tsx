@@ -10,6 +10,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
 import { ConditionReportView } from "@/features/bookings/ConditionReportView";
+import { CopyOtcButton } from "@/features/bookings/CopyOtcButton";
 import { OpenClaimForm } from "@/features/disputes/OpenClaimForm";
 import { BookingReviewForm } from "@/features/reviews/BookingReviewForm";
 import { formatDateTime as formatIsoVn, formatDayRange, formatVnd } from "@/lib/format";
@@ -213,42 +214,6 @@ export default async function BookingHandoverPage({
             </div>
           </div>
 
-          {handoverOtc.pickup.counterpartyCode && (
-            <div
-              role="region"
-              aria-label="Mã xác thực nhận đồ (OTC)"
-              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
-            >
-              <p className="font-semibold text-[var(--color-navy)]">
-                Mã xác thực nhận đồ (OTC) — cung cấp cho người thuê tại điểm hẹn
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
-                {handoverOtc.pickup.counterpartyCode}
-              </p>
-              <p className="mt-1 text-[var(--color-text-muted)]">
-                Mã dùng một lần cho giai đoạn nhận đồ của đơn #{booking.id}. Người thuê nhập mã này trên phiên đăng nhập của họ cùng biên bản kiểm tra để chuyển đơn sang trạng thái đang thuê.
-              </p>
-            </div>
-          )}
-
-          {handoverOtc.return.counterpartyCode && (
-            <div
-              role="region"
-              aria-label="Mã xác thực trả đồ (OTC)"
-              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
-            >
-              <p className="font-semibold text-[var(--color-navy)]">
-                Mã xác thực trả đồ (OTC) — cung cấp cho chủ thiết bị tại điểm hẹn
-              </p>
-              <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
-                {handoverOtc.return.counterpartyCode}
-              </p>
-              <p className="mt-1 text-[var(--color-text-muted)]">
-                Mã dùng một lần cho giai đoạn trả đồ của đơn #{booking.id}. Chủ thiết bị nhập mã này trên phiên đăng nhập của họ cùng biên bản trả đồ để chốt thời điểm trả (UTC).
-              </p>
-            </div>
-          )}
-
           {booking.returnedAt && booking.status === "RETURNED" && !claim && (
             <div className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
               Đã xác nhận trả đồ lúc{" "}
@@ -297,6 +262,64 @@ export default async function BookingHandoverPage({
             )}
         </CardContent>
       </Card>
+
+      {(handoverOtc.pickup.counterpartyCode || handoverOtc.return.counterpartyCode) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Mã xác thực giao nhận (OTC) · Mã bạn cần cung cấp</CardTitle>
+            <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+              Đưa trực tiếp mã 6 ký tự bên dưới cho đối tác tại điểm hẹn. Mỗi mã chỉ dùng một lần để xác nhận đúng giai đoạn giao nhận.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {handoverOtc.pickup.counterpartyCode && (
+              <div
+                role="region"
+                aria-label="Mã xác thực nhận đồ (OTC)"
+                className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[var(--color-navy)]">
+                      Mã xác thực nhận đồ (OTC) — đưa cho người thuê nhập
+                    </p>
+                    <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
+                      {handoverOtc.pickup.counterpartyCode}
+                    </p>
+                  </div>
+                  <CopyOtcButton code={handoverOtc.pickup.counterpartyCode} />
+                </div>
+                <p className="mt-2 text-[var(--color-text-muted)]">
+                  Người thuê nhập mã 6 ký tự này cùng biên bản nhận đồ của đơn #{booking.id}. Mã hết hiệu lực ngay sau khi xác nhận.
+                </p>
+              </div>
+            )}
+
+            {handoverOtc.return.counterpartyCode && (
+              <div
+                role="region"
+                aria-label="Mã xác thực trả đồ (OTC)"
+                className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[var(--color-navy)]">
+                      Mã xác thực trả đồ (OTC) — đưa cho chủ thiết bị nhập
+                    </p>
+                    <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
+                      {handoverOtc.return.counterpartyCode}
+                    </p>
+                  </div>
+                  <CopyOtcButton code={handoverOtc.return.counterpartyCode} />
+                </div>
+                <p className="mt-2 text-[var(--color-text-muted)]">
+                  Chủ thiết bị nhập mã 6 ký tự này cùng biên bản trả đồ của đơn #{booking.id}. Mã hết hiệu lực ngay sau khi xác nhận.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {detail.canSubmitPickup && (
         <ConditionReportForm
