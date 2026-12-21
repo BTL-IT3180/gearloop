@@ -314,7 +314,7 @@ test("US-015 (#313): mutual review flow for CLOSED and RESOLVED settled bookings
     await renter.goto(`/users/${mai.id}`);
     await expect(
       renter.getByRole("heading", {
-        name: `Hồ sơ người dùng — ${mai.fullName}`,
+        name: `Hồ sơ người dùng · ${mai.fullName}`,
         level: 1,
       }),
     ).toBeVisible();

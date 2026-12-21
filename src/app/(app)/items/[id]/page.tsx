@@ -44,7 +44,7 @@ function PhotoGallery({ photos, title }: { photos: PublicItemDetail["photos"]; t
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Ảnh thực tế</CardTitle>
+        <CardTitle as="h2">Ảnh thực tế</CardTitle>
         <CardDescription>Hình ảnh chủ thiết bị đăng kèm theo tin.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -91,7 +91,7 @@ function PriceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Bảng bậc giá thuê</CardTitle>
+        <CardTitle as="h2">Bảng bậc giá thuê</CardTitle>
         <CardDescription>
           Giá thuê/ngày thấp nhất:{" "}
           <strong className="font-semibold tabular-nums text-[var(--color-text-main)]">{formatVnd(dailyPriceVnd)}</strong>
@@ -148,7 +148,7 @@ function DepositCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tiền cọc</CardTitle>
+        <CardTitle as="h2">Tiền cọc</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5 text-sm">
         {deposit === null ? (
@@ -186,7 +186,7 @@ function AvailabilityCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Khung ngày còn trống</CardTitle>
+        <CardTitle as="h2">Khung ngày còn trống</CardTitle>
         <CardDescription>Các khoảng ngày còn trống lịch, chưa có người đặt.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -228,7 +228,7 @@ function OwnerCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Chủ thiết bị</CardTitle>
+        <CardTitle as="h2">Chủ thiết bị</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-main)]">
@@ -340,7 +340,7 @@ export default async function ItemDetailPage({
           <PhotoGallery photos={detail.photos} title={detail.title} />
           <Card className="order-2 lg:order-none">
             <CardHeader>
-              <CardTitle>Tình trạng thiết bị</CardTitle>
+              <CardTitle as="h2">Tình trạng thiết bị</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-main)]">
@@ -350,7 +350,7 @@ export default async function ItemDetailPage({
           </Card>
           <Card id="mo-ta-thiet-bi" className="order-3 lg:order-none">
             <CardHeader>
-              <CardTitle>Mô tả chi tiết</CardTitle>
+              <CardTitle as="h2">Mô tả chi tiết</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-main)]">
@@ -375,7 +375,7 @@ export default async function ItemDetailPage({
           <aside className="order-3 flex min-w-0 flex-col gap-4 md:gap-6 lg:order-none">
             <Card>
               <CardHeader>
-                <CardTitle>Điểm nhận đồ công khai</CardTitle>
+                <CardTitle as="h2">Điểm nhận đồ công khai</CardTitle>
                 <CardDescription>
                   Các điểm bàn giao đã kiểm duyệt thuộc tin đăng này (không hiển thị địa chỉ riêng tư).
                 </CardDescription>

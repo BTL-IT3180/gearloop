@@ -1,4 +1,4 @@
-import { formatDay, formatDayRange, formatVnd } from "@/lib/format";
+import { formatDayRange, formatLocalDay, formatVnd } from "@/lib/format";
 
 type ClaimContextProps = {
   readonly createdAt: Date;
@@ -13,10 +13,6 @@ type ClaimContextProps = {
   };
 };
 
-const vietnamDay = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
-});
-
 export function ClaimContext({ createdAt, amountRequestedVnd, openedBy, booking }: ClaimContextProps) {
   const opener = openedBy.id === booking.renterId
     ? "Người thuê"
@@ -29,7 +25,7 @@ export function ClaimContext({ createdAt, amountRequestedVnd, openedBy, booking 
       <p>Đơn thuê #{booking.id} · {formatDayRange(booking.startDate.toISOString().slice(0, 10), booking.endDate.toISOString().slice(0, 10))}</p>
       <p>
         Số tiền yêu cầu <strong>{formatVnd(amountRequestedVnd)}</strong>{" · "}
-        Ngày mở <time dateTime={createdAt.toISOString()}>{formatDay(vietnamDay.format(createdAt))}</time>{" · "}
+        Ngày mở <time dateTime={createdAt.toISOString()}>{formatLocalDay(createdAt)}</time>{" · "}
         Người mở: {opener}
       </p>
     </div>

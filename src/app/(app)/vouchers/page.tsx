@@ -74,6 +74,7 @@ export default async function VouchersPage() {
 
       {vouchers.length === 0 ? (
         <EmptyState
+          as="h2"
           title="Bạn chưa có phiếu giảm giá"
           description="Phiếu giảm giá bồi thường sẽ hiển thị tại đây khi hệ thống cấp cho tài khoản của bạn."
           action={

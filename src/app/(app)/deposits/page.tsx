@@ -52,6 +52,7 @@ export default async function DepositsPage() {
       <h1 className="text-2xl font-bold text-[var(--color-text-main)]">Tiền cọc</h1>
       {bookings.length === 0 ? (
         <EmptyState
+          as="h2"
           title="Chưa có đơn thuê"
           description="Số dư cọc và lịch sử sẽ hiện ở đây khi có đơn thuê."
           action={
@@ -66,7 +67,7 @@ export default async function DepositsPage() {
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <CardTitle>{itemTitle}</CardTitle>
+                  <CardTitle as="h2">{itemTitle}</CardTitle>
                   <p className="text-sm text-[var(--color-text-muted)]">
                     Đơn thuê #{bookingId} · {BOOKING_STATUS_LABELS[status]}
                   </p>
@@ -84,7 +85,7 @@ export default async function DepositsPage() {
                 <EmptyState
                   title="Chưa có giao dịch cọc"
                   description="Các khoản giữ, trừ và hoàn lại tiền cọc sẽ xuất hiện ở đây khi phát sinh."
-                  as="h4"
+                  as="h3"
                   action={<ButtonLink href={user.role === "OWNER" ? "/requests" : "/bookings"} variant="outline">Xem đơn thuê</ButtonLink>}
                 />
               ) : (

@@ -25,7 +25,7 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle as="h2">{title}</CardTitle>
         {report && (
           <div className="space-y-1 text-sm">
             {capturedAt && <p>Thời điểm chụp ảnh <time dateTime={capturedAt}>{formatDateTime(capturedAt)}</time></p>}

@@ -64,6 +64,7 @@ export default async function MyItemsPage() {
 
       {items.length === 0 ? (
         <EmptyState
+          as="h2"
           title="Bạn chưa có thiết bị nào"
           description="Đăng thiết bị đầu tiên kèm giá thuê, mức cọc và khung ngày rảnh để bắt đầu cho thuê."
           action={

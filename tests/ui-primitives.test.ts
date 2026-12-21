@@ -45,12 +45,26 @@ describe("UI primitives", () => {
     const html = renderToStaticMarkup(
       createElement(UI.EmptyState, {
         title: "Chưa có kết quả",
+        as: "h2",
         description: "Thử từ khóa khác",
         action: createElement("a", { href: "/" }, "Xem tất cả"),
       }),
     );
-    expect(html).toContain("Chưa có kết quả");
+    expect(html).toMatch(/<h2[^>]*>Chưa có kết quả<\/h2>/);
     expect(html).toContain('href="/"');
+  });
+  it("renders the same pagination position for links and controls", () => {
+    const html = renderToStaticMarkup(createElement(UI.Pagination, {
+      page: 2,
+      totalPages: 5,
+      label: "Phân trang thống kê",
+      previous: createElement("button", null, "Trang trước"),
+      next: createElement("a", { href: "?page=3" }, "Trang sau"),
+    }));
+    expect(html).toContain('aria-label="Phân trang thống kê"');
+    expect(html).toContain("Trang 2 / 5");
+    expect(html.indexOf("Trang trước")).toBeLessThan(html.indexOf("Trang 2 / 5"));
+    expect(html.indexOf("Trang 2 / 5")).toBeLessThan(html.indexOf("Trang sau"));
   });
   it("keeps all seven primitives and loading helpers available", () => {
     for (const component of [

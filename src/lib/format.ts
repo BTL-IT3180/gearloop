@@ -4,6 +4,13 @@
 const vndFormatter = new Intl.NumberFormat("vi-VN");
 const dayFormatter = new Intl.NumberFormat("vi-VN", { useGrouping: false });
 
+const vnCalendarDayFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "Asia/Ho_Chi_Minh",
+});
+
 const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
@@ -54,6 +61,12 @@ export function formatDayRange(from: string, to: string): string {
 function toValidDate(value: Date | string): Date | null {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// Ngày theo giờ Việt Nam đối với timestamp, khác với ngày UTC thuần từ lịch.
+export function formatLocalDay(value: Date | string): string {
+  const date = toValidDate(value);
+  return date ? vnCalendarDayFormatter.format(date) : "";
 }
 
 export function formatDateTime(value: Date | string): string {

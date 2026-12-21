@@ -85,7 +85,7 @@ export function OwnerUtilizationTable({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Bộ lọc khoảng ngày</CardTitle>
+          <CardTitle as="h2">Bộ lọc khoảng ngày</CardTitle>
           <CardDescription>
             Tối đa 90 ngày trong quá khứ tính tới hôm nay ({formatDay(todayUtc)}). Tỷ lệ sử dụng = Ngày đã đặt /
             (Ngày đã đặt + Ngày trống); bỏ qua ngày bảo trì và ngày chưa mở lịch.
@@ -153,7 +153,7 @@ export function OwnerUtilizationTable({
 
       <Card>
         <CardHeader>
-          <CardTitle>Mức độ sử dụng từng thiết bị</CardTitle>
+          <CardTitle as="h2">Mức độ sử dụng từng thiết bị</CardTitle>
           <CardDescription>
             Khoảng thống kê: {formatDayRange(data.range.from, data.range.to)} · Tổng {pagination.totalItems} thiết bị
             (chỉ hiển thị thiết bị của bạn, không chứa thông tin người thuê).

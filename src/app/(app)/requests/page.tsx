@@ -51,6 +51,7 @@ export default async function OwnerRequestsPage() {
 
       {bookings.length === 0 ? (
         <EmptyState
+          as="h2"
           title="Chưa có yêu cầu thuê nào"
           description="Khi người thuê gửi yêu cầu đặt thiết bị của bạn, đơn sẽ xuất hiện tại đây để bạn duyệt hoặc từ chối."
           action={

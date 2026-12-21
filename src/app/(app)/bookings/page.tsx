@@ -47,6 +47,7 @@ export default async function MyBookingsPage() {
 
       {bookings.length === 0 ? (
         <EmptyState
+          as="h2"
           title="Bạn chưa có đơn thuê nào"
           description="Khám phá danh sách thiết bị đang mở và chọn khung ngày phù hợp để gửi yêu cầu đặt thuê."
           action={
