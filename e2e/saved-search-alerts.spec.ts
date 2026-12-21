@@ -76,8 +76,8 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
     await expect(
       page.getByRole("definition").filter({ hasText: `“${keyword}”` }),
     ).toBeVisible();
-    await expect(page.getByLabel("Ngày nhận")).toHaveValue(formatDay(fromDate));
-    await expect(page.getByLabel("Ngày trả")).toHaveValue(formatDay(toDate));
+    await expect(page.getByLabel("Ngày nhận", { exact: true })).toHaveValue(formatDay(fromDate));
+    await expect(page.getByLabel("Ngày trả", { exact: true })).toHaveValue(formatDay(toDate));
     await expect(page.getByText(/ngày cảnh báo/i)).toHaveCount(0);
 
     // 3. AC-014-02: Clicking Save alert without consent fails with ERR-USR-005 and saves 0 rows
