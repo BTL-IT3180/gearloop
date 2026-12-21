@@ -95,7 +95,7 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
       .filter({ hasText: matchingTitle });
     await expect(notice).toHaveCount(1);
     await notice.click();
-    const itemLink = page.getByRole("link", { name: "Xem thiết bị & kiểm tra lịch rảnh" });
+    const itemLink = page.getByRole("link", { name: "Xem thiết bị", exact: true });
     await expect(itemLink).toHaveAttribute("href", `/items/${matchingId}`);
     await itemLink.click();
     await expect(page.getByRole("heading", { name: matchingTitle, exact: true })).toBeVisible({ timeout: 20_000 });

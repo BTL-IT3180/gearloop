@@ -183,7 +183,7 @@ test("US-014 (E4-F8-T3): full saved search alert journey, privacy, dedup, unsubs
       .filter({ hasText: matchingItem.title });
     await expect(ntfButton).toHaveCount(1);
     await ntfButton.click();
-    await expect(page.getByRole("link", { name: "Xem thiết bị & kiểm tra lịch rảnh" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Xem thiết bị", exact: true })).toHaveAttribute(
       "href",
       `/items/${matchingItem.id}`,
     );
