@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
+import { ButtonLink, EmptyState } from "@/components/ui";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { RenterBookingList } from "@/features/bookings/RenterBookingList";
 import { getCurrentUser } from "@/lib/auth";
-import { errorMessage } from "@/lib/error-catalog";
 import { listRenterBookings } from "@/server/services/booking.service";
 
 export const dynamic = "force-dynamic";
@@ -14,17 +14,7 @@ export default async function MyBookingsPage() {
   }
 
   if (user.role !== "RENTER") {
-    return (
-      <div className="page-width max-w-xl py-8 sm:py-10">
-        <Card>
-          <CardContent className="py-6">
-            <p role="alert" className="text-sm font-medium text-red-700">
-              {errorMessage("ERR-USR-008")}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <ForbiddenState requiredRoleLabel="người thuê" />;
   }
 
   const bookings = await listRenterBookings(user);

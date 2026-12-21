@@ -42,7 +42,7 @@ export default async function VouchersPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "RENTER") {
-    return <ForbiddenState />;
+    return <ForbiddenState requiredRoleLabel="người thuê" />;
   }
 
   let vouchers: VoucherWalletItem[];

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, CardContent, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { OwnerBookingList } from "@/features/bookings/OwnerBookingList";
 import { getCurrentUser } from "@/lib/auth";
-import { errorMessage } from "@/lib/error-catalog";
 import { listOwnerBookings } from "@/server/services/booking.service";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +15,7 @@ export default async function OwnerRequestsPage() {
   }
 
   if (user.role !== "OWNER") {
-    return (
-      <div className="page-width max-w-xl py-8 sm:py-10">
-        <Card>
-          <CardContent className="py-6">
-            <p role="alert" className="text-sm font-medium text-red-700">
-              {errorMessage("ERR-USR-008")}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <ForbiddenState requiredRoleLabel="chủ thiết bị" />;
   }
 
   const bookings = await listOwnerBookings(user);

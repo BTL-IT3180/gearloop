@@ -28,6 +28,26 @@ for (const account of [
       await expect(page.getByRole("link", { name: "Về trang chủ" })).toBeVisible();
     }
 
+    const roleGatedChecks =
+      account.role === "RENTER"
+        ? [{ path: "/requests", requiredRoleLabel: "chủ thiết bị" }]
+        : [
+            { path: "/vouchers", requiredRoleLabel: "người thuê" },
+            { path: "/bookings", requiredRoleLabel: "người thuê" },
+          ];
+    for (const check of roleGatedChecks) {
+      await page.goto(check.path);
+      await expect(page).toHaveURL(check.path);
+      await expect(page.getByRole("heading", { name: forbiddenHeading, level: 1 })).toBeVisible();
+      await expect(
+        page.getByText(
+          `Trang này chỉ dành cho ${check.requiredRoleLabel}. Bạn có thể quay lại trang chủ.`,
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: "Về trang chủ" })).toBeVisible();
+      await expect(page.getByText("ERR-USR-008")).toHaveCount(0);
+    }
+
     const api = await page.request.get("/api/admin/users");
     expect(api.status()).toBe(403);
     expect(await api.json()).toMatchObject({ code: "ERR-USR-008" });
@@ -51,6 +71,15 @@ test("admin passes the guard, and the next request after logout is blocked", asy
     await expect(page.getByRole("heading", { name: forbiddenHeading })).toHaveCount(0);
   }
   expect((await page.request.get("/api/admin/users")).status()).toBe(200);
+
+  await page.goto("/deposits");
+  await expect(page).toHaveURL("/deposits");
+  await expect(page.getByRole("heading", { name: forbiddenHeading, level: 1 })).toBeVisible();
+  await expect(
+    page.getByText("Trang này chỉ dành cho chủ thiết bị hoặc người thuê. Bạn có thể quay lại trang chủ."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Về trang chủ" })).toBeVisible();
+  await expect(page.getByText("ERR-USR-008")).toHaveCount(0);
 
   await signOutViaAccountMenu(page);
   await expect(page).toHaveURL("/");
