@@ -85,8 +85,8 @@ test("OWNER validates, publishes, hides and restores an item", async ({ page, br
     await page
       .getByLabel(/Tình trạng thiết bị/)
       .fill("Mới 98%, trục gimbal hoạt động ổn định, không va đập.");
-    await page.getByLabel("Giá thuê / ngày (VND)").fill("250000");
-    await page.getByLabel("Giá trị thay thế (VND)").fill("12000000");
+    await page.getByLabel("Giá thuê/ngày (₫)").fill("250000");
+    await page.getByLabel("Giá trị thay thế (₫)").fill("12000000");
     await page.getByLabel("Mức cọc (%)").fill("60");
     await uploadTestItemPhoto(page);
     await page.getByLabel("Từ ngày (khung 1)").fill("2030-08-01");
@@ -270,8 +270,8 @@ test("prevents duplicate item creation on rapid double submit (#329)", async ({ 
     await page
       .getByLabel(/Tình trạng thiết bị/)
       .fill("Mới 99%, hoạt động đầy đủ chức năng.");
-    await page.getByLabel("Giá thuê / ngày (VND)").fill("200000");
-    await page.getByLabel("Giá trị thay thế (VND)").fill("10000000");
+    await page.getByLabel("Giá thuê/ngày (₫)").fill("200000");
+    await page.getByLabel("Giá trị thay thế (₫)").fill("10000000");
     await page.getByLabel("Mức cọc (%)").fill("30");
     await uploadTestItemPhoto(page);
     await page.getByLabel("Từ ngày (khung 1)").fill("2030-09-01");
@@ -358,11 +358,11 @@ test("shows inline errors per field and blocks invalid date ranges client-side (
     "aria-invalid",
     "true",
   );
-  await expect(page.getByLabel("Giá thuê / ngày (VND)")).toHaveAttribute(
+  await expect(page.getByLabel("Giá thuê/ngày (₫)")).toHaveAttribute(
     "aria-invalid",
     "true",
   );
-  await expect(page.getByLabel("Giá trị thay thế (VND)")).toHaveAttribute(
+  await expect(page.getByLabel("Giá trị thay thế (₫)")).toHaveAttribute(
     "aria-invalid",
     "true",
   );
@@ -402,7 +402,7 @@ test("autosaves draft across reload and confirms leaving dirty form (#435)", asy
     await page.goto("/items/new");
     await page.getByLabel("Tiêu đề thiết bị").fill(draftTitle);
     await page.getByLabel(/Mô tả chi tiết/).fill(draftDesc);
-    await page.getByLabel("Giá thuê / ngày (VND)").fill("310000");
+    await page.getByLabel("Giá thuê/ngày (₫)").fill("310000");
 
     await expect(page.getByText(/Đã tự động lưu nháp/)).toBeVisible();
 
@@ -412,7 +412,7 @@ test("autosaves draft across reload and confirms leaving dirty form (#435)", asy
 
     await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveValue(draftTitle);
     await expect(page.getByLabel(/Mô tả chi tiết/)).toHaveValue(draftDesc);
-    await expect(page.getByLabel("Giá thuê / ngày (VND)")).toHaveValue("310000");
+    await expect(page.getByLabel("Giá thuê/ngày (₫)")).toHaveValue("310000");
 
     await page.getByRole("button", { name: "Hủy", exact: true }).click();
     const dialog = page.getByRole("dialog");

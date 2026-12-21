@@ -109,7 +109,7 @@ function PriceCard({
               <TableRow>
                 <TableHead scope="col">Số ngày thuê</TableHead>
                 <TableHead scope="col" className="text-right">
-                  Đơn giá mỗi ngày
+                  Giá thuê/ngày
                 </TableHead>
               </TableRow>
             </TableHeader>

@@ -675,7 +675,7 @@ export function CreateItemForm({
               type="number"
               min={1}
               step={1000}
-              label="Giá thuê / ngày (VND)"
+              label="Giá thuê/ngày (₫)"
               placeholder="350000"
               required
               fullWidth
@@ -692,7 +692,7 @@ export function CreateItemForm({
               type="number"
               min={1}
               step={10000}
-              label="Giá trị thay thế (VND)"
+              label="Giá trị thay thế (₫)"
               placeholder="32000000"
               required
               fullWidth
