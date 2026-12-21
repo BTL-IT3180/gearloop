@@ -152,6 +152,7 @@ test("keeps the landing guide, deposit explanation and browse destination live",
   await expect(page.locator("#tien-coc")).toBeVisible();
 
   await page
+    .locator("#noi-dung")
     .getByRole("link", { name: "Khám phá thiết bị", exact: true })
     .click();
   await expect(page).toHaveURL("/items");
