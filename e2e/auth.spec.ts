@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 
 async function signInAsOwner(page: Page) {
   await page.goto("/login");
@@ -28,7 +29,8 @@ for (const [scenario, email] of [
 
 test("signs in with the database role and an eight-hour session, then signs out", async ({ page, context }) => {
   await signInAsOwner(page);
-  await expect(page.getByText("Mai — máy ảnh · Chủ thiết bị")).toBeVisible();
+  await expect(page.locator(".account-identity")).toContainText("Mai — máy ảnh");
+  await expect(page.locator(".account-identity")).toContainText("Chủ thiết bị");
 
   const sessionResponse = await page.request.get("/api/auth/session");
   expect(sessionResponse.status()).toBe(200);
@@ -45,7 +47,7 @@ test("signs in with the database role and an eight-hour session, then signs out"
   expect(lifetimeSeconds).toBeGreaterThan(8 * 60 * 60 - 60);
   expect(lifetimeSeconds).toBeLessThanOrEqual(8 * 60 * 60 + 60);
 
-  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await signOutViaAccountMenu(page);
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("link", { name: "Đăng nhập" })).toBeVisible();
 

@@ -28,16 +28,22 @@ export const CardHeader = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEleme
 );
 CardHeader.displayName = "CardHeader";
 
-export const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
-  ({ className = "", children, ...props }, ref) => {
+export type HeadingTag = "h2" | "h3" | "h4" | "p";
+
+export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
+  as?: HeadingTag;
+}
+
+export const CardTitle = forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ as: Tag = "h3", className = "", children, ...props }, ref) => {
     return (
-      <h3
+      <Tag
         ref={ref}
         className={`font-semibold text-lg leading-tight tracking-tight text-[var(--color-text-main)] ${className}`}
         {...props}
       >
         {children}
-      </h3>
+      </Tag>
     );
   }
 );

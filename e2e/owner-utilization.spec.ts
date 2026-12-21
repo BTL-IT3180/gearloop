@@ -14,7 +14,7 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu").fill("demo123");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Tài khoản", exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 test("US-017 (#319): OWNER views 50% and N/A utilization, validates ranges, and protects privacy", async ({

@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { BookingStatus, Role } from "@prisma/client";
 import { formatDateTime, formatDay as formatDate, formatVnd } from "@/lib/format";
 import { bookingListAnchor } from "@/lib/booking-anchors";
-import type { NotificationView } from "@/lib/notifications";
+import {
+  dispatchNotificationsUpdated,
+  type NotificationView,
+} from "@/lib/notifications";
 import {
   Badge,
   type BadgeVariant,
@@ -56,6 +59,10 @@ export function NotificationCenter({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
 
+  useEffect(() => {
+    dispatchNotificationsUpdated(initialUnreadCount);
+  }, [initialUnreadCount]);
+
   const visibleItems =
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
   const selected =
@@ -83,6 +90,7 @@ export function NotificationCenter({
       };
       if (body.data) {
         setUnreadCount(body.data.unreadCount);
+        dispatchNotificationsUpdated(body.data.unreadCount);
         setItems((prev) =>
           prev.map((entry) =>
             entry.id === item.id ? body.data!.notification : entry,
@@ -104,6 +112,7 @@ export function NotificationCenter({
       if (!response.ok) return;
       const now = new Date().toISOString();
       setUnreadCount(0);
+      dispatchNotificationsUpdated(0);
       setItems((prev) =>
         prev.map((entry) => ({
           ...entry,

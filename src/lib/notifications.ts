@@ -340,3 +340,14 @@ export function formatNotification(record: NotificationRecord): NotificationView
       : null,
   };
 }
+
+export const NOTIFICATIONS_UPDATED_EVENT = "gearloop:notifications-updated";
+
+export function dispatchNotificationsUpdated(unreadCount: number): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<{ unreadCount: number }>(NOTIFICATIONS_UPDATED_EVENT, {
+      detail: { unreadCount },
+    }),
+  );
+}

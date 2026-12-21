@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -192,18 +192,15 @@ export function BookingRequestForm({
         {viewerState === "guest" ? (
           <div className="flex flex-col gap-4">
             <p className="leading-6 text-[var(--color-text-muted)]">
-              Vui lòng đăng nhập bằng tài khoản người thuê (Renter) để gửi yêu cầu đặt thuê.
+              Vui lòng đăng nhập bằng tài khoản người thuê để gửi yêu cầu đặt thuê.
             </p>
-            <Link
-              href="/login"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
-            >
+            <ButtonLink href="/login" variant="primary" size="lg">
               Đăng nhập để đặt thuê
-            </Link>
+            </ButtonLink>
           </div>
         ) : viewerState === "non_renter" ? (
           <p className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4 leading-6 text-[var(--color-text-muted)]">
-            Chỉ tài khoản vai trò Người thuê (Renter) mới có thể tạo yêu cầu đặt thuê thiết bị.
+            Chỉ tài khoản vai trò Người thuê mới có thể tạo yêu cầu đặt thuê thiết bị.
           </p>
         ) : createdBooking ? (
           <div className="flex flex-col gap-4 rounded-lg border border-[#ccdbd1] bg-[#edf4ef] p-4 text-[var(--color-navy)]">
@@ -248,23 +245,21 @@ export function BookingRequestForm({
               )}
             </dl>
             <div className="flex flex-col gap-2 border-t border-[#ccdbd1] pt-4 sm:flex-row">
-              <Link
-                href="/bookings"
-                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
-              >
+              <ButtonLink href="/bookings" variant="primary" size="sm">
                 Xem đơn thuê của tôi
-              </Link>
-              <button
+              </ButtonLink>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setCreatedBooking(null);
                   setSelectedVoucherId(null);
                   void loadVouchers();
                 }}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#ccdbd1] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50"
               >
                 Đặt khung ngày khác
-              </button>
+              </Button>
             </div>
           </div>
         ) : (

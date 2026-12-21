@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Badge,
+  ButtonLink,
   Card,
   CardContent,
   CardHeader,
@@ -67,12 +67,9 @@ export default async function VouchersPage() {
             Các phiếu giảm giá bồi thường bạn nhận được và trạng thái sử dụng trên đơn thuê.
           </p>
         </div>
-        <Link
-          href="/items"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[var(--color-border-subtle)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50"
-        >
+        <ButtonLink href="/items" variant="outline">
           Tìm thiết bị để áp dụng
-        </Link>
+        </ButtonLink>
       </div>
 
       {vouchers.length === 0 ? (
@@ -80,12 +77,9 @@ export default async function VouchersPage() {
           title="Bạn chưa có voucher."
           description="Voucher bồi thường sẽ hiển thị tại đây khi hệ thống cấp cho tài khoản của bạn."
           action={
-            <Link
-              href="/items"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-navy)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:opacity-95"
-            >
+            <ButtonLink href="/items" variant="primary">
               Khám phá thiết bị
-            </Link>
+            </ButtonLink>
           }
         />
       ) : (

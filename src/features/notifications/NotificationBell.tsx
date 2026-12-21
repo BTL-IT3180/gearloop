@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { NotificationView } from "@/lib/notifications";
+import {
+  NOTIFICATIONS_UPDATED_EVENT,
+  dispatchNotificationsUpdated,
+  type NotificationView,
+} from "@/lib/notifications";
 import { formatShortDateTime as formatTimeLabel } from "@/lib/format";
 import { Icon } from "@/components/ui/icon";
 
@@ -16,6 +20,7 @@ type ApiNotificationsResponse = {
 
 export function NotificationBell() {
   const router = useRouter();
+  const pathname = usePathname();
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -43,7 +48,23 @@ export function NotificationBell() {
 
   useEffect(() => {
     void loadNotifications();
-  }, [loadNotifications]);
+  }, [loadNotifications, pathname]);
+
+  useEffect(() => {
+    function handleNotificationsUpdated(event: Event) {
+      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === "number") {
+        setUnreadCount(Math.max(0, detail.unreadCount));
+      }
+      if (open) {
+        void loadNotifications();
+      }
+    }
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotificationsUpdated);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleNotificationsUpdated);
+    };
+  }, [loadNotifications, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -86,6 +107,7 @@ export function NotificationBell() {
           };
           if (body.data) {
             setUnreadCount(body.data.unreadCount);
+            dispatchNotificationsUpdated(body.data.unreadCount);
             setItems((prev) =>
               prev.map((entry) =>
                 entry.id === item.id ? body.data!.notification : entry,
@@ -108,6 +130,7 @@ export function NotificationBell() {
       });
       if (!res.ok) return;
       setUnreadCount(0);
+      dispatchNotificationsUpdated(0);
       setItems((prev) =>
         prev.map((entry) => ({
           ...entry,

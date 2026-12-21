@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { MAX_SAVED_SEARCH_ALERTS_PER_RENTER } from "@/lib/validation/saved-search-alert";
 import type { SavedSearchAlertView } from "@/server/services/saved-search-alert.service";
 import {
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -96,12 +96,9 @@ export function SavedSearchAlertsSection({
               title="Chưa có cảnh báo tìm kiếm nào"
               description="Bạn có thể tìm kiếm thiết bị, chọn khung ngày và đồng ý lưu cảnh báo trên trang Tin cho thuê."
               action={
-                <Link
-                  href="/items"
-                  className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-brand-hover)]"
-                >
+                <ButtonLink href="/items" variant="primary">
                   Tìm thiết bị để lưu cảnh báo
-                </Link>
+                </ButtonLink>
               }
             />
           ) : (

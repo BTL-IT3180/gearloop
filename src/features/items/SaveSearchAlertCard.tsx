@@ -93,7 +93,7 @@ export function SaveSearchAlertCard({
   return (
     <Card className="mt-6 border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle as="h2" className="flex items-center gap-2 text-base">
           <Icon name="bell" size={18} />
           Nhận cảnh báo khi có thiết bị phù hợp mới
         </CardTitle>
