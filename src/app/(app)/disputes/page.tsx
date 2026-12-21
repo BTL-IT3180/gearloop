@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
+import { ClaimContext, missingClaimReports } from "@/features/disputes/ClaimContext";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { getCurrentUser } from "@/lib/auth";
@@ -35,26 +36,30 @@ export default async function DisputesPage() {
           />
         ) : (
           <ul className="space-y-3">
-            {claims.map(({ id, status, reason, booking }) => (
-              <li key={id}>
-                <Card>
-                  <CardContent className="flex flex-col justify-between gap-4 pt-6 sm:flex-row">
-                    <div>
-                      <Link href={`/disputes/${id}`} className="font-semibold underline">
-                        #{id} · {booking.item.title}
-                      </Link>
-                      <p className="my-1 line-clamp-2 whitespace-pre-wrap break-words text-sm">
-                        <span className="font-medium">Lý do mở khiếu nại:</span> {reason}
-                      </p>
-                      <Badge variant={status === "OPEN" ? "warning" : "info"}>
-                        {status === "OPEN" ? "Chờ xem xét" : "Đang xem xét"}
-                      </Badge>
-                    </div>
-                    {status === "OPEN" && <ReviewClaimButton claimId={id} openDetail />}
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
+            {claims.map((claim) => {
+              const { id, status, reason, booking } = claim;
+              return (
+                <li key={id}>
+                  <Card>
+                    <CardContent className="flex flex-col justify-between gap-4 pt-6 sm:flex-row">
+                      <div>
+                        <Link href={`/disputes/${id}`} className="font-semibold underline">
+                          #{id} · {booking.item.title}
+                        </Link>
+                        <ClaimContext {...claim} />
+                        <p className="my-1 line-clamp-2 whitespace-pre-wrap break-words text-sm">
+                          <span className="font-medium">Lý do mở khiếu nại:</span> {reason}
+                        </p>
+                        <Badge variant={status === "OPEN" ? "warning" : "info"}>
+                          {status === "OPEN" ? "Chờ xem xét" : "Đang xem xét"}
+                        </Badge>
+                      </div>
+                      {status === "OPEN" && missingClaimReports(booking.conditionReports).length === 0 && <ReviewClaimButton claimId={id} openDetail />}
+                    </CardContent>
+                  </Card>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -84,6 +89,7 @@ export default async function DisputesPage() {
                         </Link>
                         <Badge variant="success">Đã phân xử</Badge>
                       </div>
+                      <ClaimContext {...claim} />
                       <p className="tabular-nums">
                         Trừ cọc <strong>{formatVnd(awardedVnd)}</strong> · Hoàn lại{" "}
                         <strong>{formatVnd(refundedVnd)}</strong>

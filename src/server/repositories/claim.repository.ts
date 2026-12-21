@@ -9,7 +9,15 @@ const claimSummary = {
   id: true,
   status: true,
   reason: true,
-  booking: { select: { id: true, item: { select: { title: true } } } },
+  createdAt: true,
+  amountRequestedVnd: true,
+  openedBy: { select: { id: true } },
+  booking: {
+    select: {
+      id: true, startDate: true, endDate: true, renterId: true,
+      item: { select: { title: true, ownerId: true } },
+    },
+  },
 } satisfies Prisma.DamageClaimSelect;
 
 export const claimRepository = {
@@ -17,7 +25,15 @@ export const claimRepository = {
     return db.damageClaim.findMany({
       where: pendingClaim,
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: claimSummary,
+      select: {
+        ...claimSummary,
+        booking: {
+          select: {
+            ...claimSummary.booking.select,
+            conditionReports: { select: { phase: true } },
+          },
+        },
+      },
     });
   },
 
@@ -27,7 +43,6 @@ export const claimRepository = {
       orderBy: [{ resolvedAt: "desc" }, { id: "desc" }],
       select: {
         ...claimSummary,
-        amountRequestedVnd: true,
         amountAwardedVnd: true,
         resolvedAt: true,
         booking: {
@@ -53,7 +68,6 @@ export const claimRepository = {
       where: { id },
       select: {
         ...claimSummary,
-        amountRequestedVnd: true,
         amountAwardedVnd: true,
         resolvedAt: true,
         booking: {

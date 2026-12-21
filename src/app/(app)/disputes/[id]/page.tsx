@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { Badge, ButtonLink, Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
+import { ClaimContext, missingClaimReports } from "@/features/disputes/ClaimContext";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
 import { formatDateTime, formatVnd } from "@/lib/format";
@@ -78,7 +79,9 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
   const claim = await getClaimDetail(user, (await params).id);
   if (!claim) notFound();
 
-  const { conditionReports, depositVnd, item, id: bookingId } = claim.booking;
+  const { conditionReports, depositVnd, item } = claim.booking;
+  const missingReports = missingClaimReports(conditionReports);
+
   return (
     <div className="page-width space-y-6 py-8">
       <Link
@@ -90,12 +93,13 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
       </Link>
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">Khiếu nại #{claim.id} · {item.title}</h1>
-        <p className="text-sm">Đơn thuê #{bookingId} · Số tiền yêu cầu {formatVnd(claim.amountRequestedVnd)}</p>
+        <ClaimContext {...claim} />
         {claim.reportedEntryLabel && <p className="text-sm">Hạng mục khiếu nại · {claim.reportedEntryLabel}</p>}
         <p className="whitespace-pre-wrap break-words">
           <span className="font-medium">Lý do mở khiếu nại:</span> {claim.reason}
         </p>
-        {claim.status === "OPEN" && <ReviewClaimButton claimId={claim.id} />}
+        {claim.status === "OPEN" && <Badge variant="warning">Chờ xem xét</Badge>}
+        {claim.status === "OPEN" && missingReports.length === 0 && <ReviewClaimButton claimId={claim.id} />}
         {claim.status === "UNDER_REVIEW" && <Badge variant="info">Đang xem xét</Badge>}
         {claim.status === "RESOLVED" && <Badge variant="success">Đã phân xử</Badge>}
         {claim.amountAwardedVnd !== null && (
@@ -115,9 +119,14 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
         <ReportCard title="Biên bản trả đồ" capturedAt={claim.capturedAtByPhase.RETURN}
           report={conditionReports.find(({ phase }) => phase === "RETURN")} />
       </div>
-      {claim.status !== "RESOLVED" && (conditionReports.length === 2 ? (
+      {claim.status !== "RESOLVED" && (missingReports.length === 0 ? (
         <ResolveClaimForm claimId={claim.id} depositVnd={depositVnd} />
-      ) : <p>Cần có cả hai biên bản để phân xử.</p>)}
+      ) : (
+        <aside aria-label="Chưa đủ biên bản" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">Còn thiếu biên bản {missingReports.join(" và ")}.</p>
+          <p>Chờ hai bên lập đủ biên bản rồi mới phân xử được.</p>
+        </aside>
+      ))}
     </div>
   );
 }

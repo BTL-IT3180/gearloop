@@ -131,12 +131,20 @@ test("opens a claim after return and settles the deposit exactly once", async ({
     await signIn(admin, "admin@gearloop.local");
     await admin.goto("/disputes");
     await expect(admin.getByRole("link", { name: `#${claim.id} · ${available.item.title}`, exact: true })).toBeVisible();
+    const claimCard = admin.getByRole("listitem").filter({
+      has: admin.getByRole("link", { name: `#${claim.id} · ${available.item.title}`, exact: true }),
+    });
+    await expect(claimCard).toContainText(`Số tiền yêu cầu ${formatVnd(depositVnd)}`);
+    await expect(claimCard).toContainText("Người mở: Chủ thiết bị");
+    await expect(claimCard.locator("time")).toHaveAttribute("datetime", claim.createdAt.toISOString());
     const openedNotice = await db.notification.findFirstOrThrow({
       where: { bookingId, code: "NTF-010", user: { email: "admin@gearloop.local" } },
     });
     await admin.goto(`/notifications?selected=${openedNotice.id}`);
     await admin.getByRole("link", { name: "Xem khiếu nại" }).click();
     await expect(admin).toHaveURL(`/disputes/${claim.id}`);
+    await expect(admin.getByText("Người mở: Chủ thiết bị", { exact: false })).toBeVisible();
+    await expect(admin.getByRole("complementary", { name: "Chưa đủ biên bản" })).toHaveCount(0);
     await expect(admin.getByText("Biên bản nhận đồ", { exact: true })).toBeVisible();
     await expect(admin.getByText("Biên bản trả đồ", { exact: true })).toBeVisible();
     await expect(admin.getByText(`Hạng mục khiếu nại · ${checklist[0].label}`)).toBeVisible();
