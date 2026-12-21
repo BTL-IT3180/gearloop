@@ -195,8 +195,8 @@ img {
   height: 18px;
   padding: 0 5px;
   border-radius: 9999px;
-  background: #f2ae51;
-  color: #0e1d26;
+  background: var(--color-brand-primary);
+  color: var(--color-navy);
   font-size: 10px;
   font-weight: 700;
   line-height: 18px;
@@ -319,23 +319,144 @@ img {
   color: white;
   font-weight: 600;
 }
+.account-menu {
+  position: relative;
+}
+.account-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-navy-raised);
+  background: var(--color-navy-raised);
+  color: var(--color-bg-surface);
+  cursor: pointer;
+}
+.account-menu-trigger:hover {
+  border-color: var(--color-brand-primary);
+}
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--color-brand-primary);
+  color: var(--color-navy);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
 .account-identity {
-  display: block;
-  font-size: 11px;
-  max-width: 205px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  max-width: 220px;
+}
+.account-identity-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 600;
 }
-.logout-button {
+.account-role-badge {
+  flex-shrink: 0;
+}
+.account-menu-chevron {
+  font-size: 11px;
+  color: var(--color-brand-primary);
+  flex-shrink: 0;
+}
+.account-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 200px;
+  max-width: calc(100vw - 24px);
+  background: var(--color-bg-surface);
+  color: var(--color-text-main);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  z-index: 60;
+  padding: 6px;
   display: flex;
-  gap: 7px;
+  flex-direction: column;
+  gap: 2px;
+}
+.account-menu-item,
+.account-menu-signout {
+  display: flex;
   align-items: center;
-  font-size: 10px;
-  color: #f2ae51;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
   background: transparent;
   border: 0;
-  padding: 4px 0;
+  text-decoration: none;
+  cursor: pointer;
+}
+.account-menu-item {
+  color: var(--color-text-main);
+}
+.account-menu-item:hover {
+  background: var(--color-bg-base);
+}
+.account-menu-signout {
+  color: var(--color-status-error);
+}
+.account-menu-signout:hover {
+  background: var(--color-bg-base);
+}
+.header-desktop-nav {
+  display: none;
+  border-top: 1px solid var(--color-navy-raised);
+  background: var(--color-navy);
+}
+.desktop-nav-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 8px;
+}
+.desktop-nav-link,
+.desktop-nav-upcoming {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.desktop-nav-link {
+  color: var(--color-bg-surface);
+}
+.desktop-nav-link:hover {
+  background: var(--color-navy-raised);
+}
+.desktop-nav-link.is-active {
+  background: var(--color-brand-primary);
+  color: var(--color-navy);
+}
+.desktop-nav-upcoming {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+.desktop-nav-upcoming small {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 .mobile-menu-button {
   display: inline-flex;
@@ -352,6 +473,14 @@ img {
 }
 .mobile-menu-button:hover {
   background: var(--color-navy-raised);
+}
+@media (min-width: 1024px) {
+  .header-desktop-nav {
+    display: block;
+  }
+  .mobile-menu-button {
+    display: none;
+  }
 }
 .skip-link {
   position: absolute;
