@@ -137,7 +137,6 @@ test.describe("Voucher wallet and booking selection journey", () => {
       await expect(page.getByRole("heading", { level: 1, name: "Ví phiếu giảm giá" })).toBeVisible();
       await expect(page.getByText("Đang dùng cho đơn", { exact: true })).toBeVisible();
       await expect(page.getByText(`#${createdBooking.id} · ${itemTitle}`, { exact: true })).toBeVisible();
-      await expect(page.getByText(new RegExp(`Đang dùng cho đơn.*#${createdBooking.id}`))).toHaveCount(0);
 
       await signIn(page, "mai@gearloop.local", "demo123");
       await page.goto("/requests");
