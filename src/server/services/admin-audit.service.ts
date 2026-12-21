@@ -2,24 +2,21 @@ import type { Prisma, PrismaClient, Role } from "@prisma/client";
 import { prisma } from "../db/client";
 import { adminAuditRepository } from "../repositories/admin-audit.repository";
 import { assertActiveAdmin, type AdminActor } from "./admin-user.service";
+import { MODERATION_AUDIT_ACTIONS } from "../../lib/admin-audit";
+import type { ExportAuditLogQuery } from "../../lib/validation/admin-audit";
+import type { AuditLogCursor } from "../repositories/admin-audit.repository";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
-export const MODERATION_AUDIT_ACTIONS = [
-  "user.lock",
-  "user.unlock",
-  "item.suspend",
-  "item.restore",
-  "claim.start_review",
-  "claim.resolve",
-] as const;
+export { MODERATION_AUDIT_ACTIONS };
 
 export type AdminAuditScope = "all" | "moderation";
 
-export type ListAdminAuditLogsQuery = {
+export type ListAdminAuditLogsQuery = ExportAuditLogQuery & {
   scope?: AdminAuditScope;
   entity?: string;
   limit?: number;
+  cursor?: AuditLogCursor;
 };
 
 export type AdminAuditLogView = {
@@ -79,7 +76,7 @@ export async function listAdminAuditLogs(
     query.scope === "moderation" ? MODERATION_AUDIT_ACTIONS : undefined;
 
   const records = await adminAuditRepository.listAuditLogs(
-    { actions, entity, limit },
+    { ...query, actions, entity, limit },
     db,
   );
 

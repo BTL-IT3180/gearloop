@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { withApi } from "@/server/api/withApi";
+import { parseAuditLogCursor, parseExportAuditLogQuery } from "@/lib/validation/admin-audit";
 import {
   listAdminAuditLogs,
   type AdminAuditScope,
@@ -18,5 +19,7 @@ export const GET = withApi(async (req) => {
   const limit =
     rawLimit !== null && rawLimit.trim() !== "" ? Number(rawLimit) : undefined;
 
-  return listAdminAuditLogs(user, { scope, entity, limit });
+  const filters = parseExportAuditLogQuery(searchParams);
+  const cursor = parseAuditLogCursor(searchParams);
+  return listAdminAuditLogs(user, { ...filters, scope, entity, limit, cursor });
 });
