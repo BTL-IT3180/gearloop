@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui";
+import { describeDepositMovement } from "@/features/deposits/presentation";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { formatDateTime, formatVnd } from "@/lib/format";
@@ -95,24 +96,32 @@ export default async function DepositsPage() {
                     <TableRow>
                       <TableHead scope="col">Giao dịch</TableHead>
                       <TableHead scope="col">Thời điểm</TableHead>
-                      <TableHead scope="col" className="text-right">Số tiền</TableHead>
+                      <TableHead scope="col" className="text-right">Thay đổi cọc</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {entries.map(({ id, type, amountVnd, reason, createdAt }) => (
-                      <TableRow key={id}>
-                        <TableCell className="text-[var(--color-text-main)]">
-                          <p className="font-medium">{labels[type]}</p>
-                          <p className="mt-1 text-[var(--color-text-muted)]">{reason}</p>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-[var(--color-text-muted)]">
-                          <time dateTime={createdAt.toISOString()}>{formatDateTime(createdAt)}</time>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums text-[var(--color-text-main)]">
-                          {formatVnd(amountVnd)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {entries.map(({ id, type, amountVnd, reason, createdAt }) => {
+                      const movement = describeDepositMovement({ type, amountVnd });
+                      return (
+                        <TableRow key={id}>
+                          <TableCell className="text-[var(--color-text-main)]">
+                            <p className="font-medium">{labels[type]}</p>
+                            <p className="mt-1 text-[var(--color-text-muted)]">{reason}</p>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-[var(--color-text-muted)]">
+                            <time dateTime={createdAt.toISOString()}>{formatDateTime(createdAt)}</time>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right tabular-nums text-[var(--color-text-main)]">
+                            <span className={movement.direction === "in"
+                              ? "font-medium text-[var(--color-status-success)]"
+                              : "font-medium text-[var(--color-status-error)]"}>
+                              <span className="sr-only">{movement.label}: </span>
+                              {movement.amount}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
