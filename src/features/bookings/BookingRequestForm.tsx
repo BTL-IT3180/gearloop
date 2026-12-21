@@ -203,7 +203,7 @@ export function BookingRequestForm({
             Chỉ tài khoản vai trò Người thuê mới có thể tạo yêu cầu đặt thuê thiết bị.
           </p>
         ) : createdBooking ? (
-          <div className="flex flex-col gap-4 rounded-lg border border-[#ccdbd1] bg-[#edf4ef] p-4 text-[var(--color-navy)]">
+          <div className="flex flex-col gap-4 rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] p-4 text-[var(--color-navy)]">
             <p className="font-semibold text-[var(--color-green)]">
               Đã gửi yêu cầu đặt thuê #{createdBooking.id}
             </p>
@@ -244,7 +244,7 @@ export function BookingRequestForm({
                 </div>
               )}
             </dl>
-            <div className="flex flex-col gap-2 border-t border-[#ccdbd1] pt-4 sm:flex-row">
+            <div className="flex flex-col gap-2 border-t border-[var(--color-status-success-border)] pt-4 sm:flex-row">
               <ButtonLink href="/bookings" variant="primary" size="sm">
                 Xem đơn thuê của tôi
               </ButtonLink>

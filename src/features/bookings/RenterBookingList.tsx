@@ -137,7 +137,7 @@ export function RenterBookingList({
               ? "border-red-200 bg-red-50 text-red-700"
               : feedback.type === "warning"
                 ? "border-amber-200 bg-amber-50 text-amber-900"
-                : "border-[#ccdbd1] bg-[#edf4ef] text-[var(--color-green)]"
+                : "border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] text-[var(--color-green)]"
           }`}
         >
           {feedback.message}

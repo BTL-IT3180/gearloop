@@ -134,7 +134,7 @@ export function OwnerBookingList({
           className={`rounded-lg border px-4 py-3 text-sm font-medium ${
             feedback.type === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-[#ccdbd1] bg-[#edf4ef] text-[var(--color-green)]"
+              : "border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] text-[var(--color-green)]"
           }`}
         >
           {feedback.message}

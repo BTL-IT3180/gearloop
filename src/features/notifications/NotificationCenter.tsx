@@ -230,9 +230,9 @@ export function NotificationCenter({
                   onClick={() => void markRead(item)}
                   className={`w-full rounded-lg border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${
                     isSelected
-                      ? "border-[#a9c5b6] bg-[#edf4ef]"
+                      ? "border-[var(--color-status-success-accent)] bg-[var(--color-status-success-surface)]"
                       : item.isRead
-                        ? "border-[var(--color-border-subtle)] bg-white hover:border-[#bbc8cc]"
+                        ? "border-[var(--color-border-subtle)] bg-white hover:border-[var(--color-border-hover)]"
                         : "border-amber-300 bg-amber-50/60 hover:border-amber-400"
                   }`}
                 >
