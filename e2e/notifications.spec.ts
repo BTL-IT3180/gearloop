@@ -101,7 +101,8 @@ async function verifyBookingNotification(
       await expect(page.getByRole("button", { name: "Quay lại danh sách", exact: true })).toBeVisible();
     } else {
       await expect(
-        page.getByRole("option", { name: title, selected: true }).filter({ hasNotText: "Chưa đọc" }),
+        page.getByRole("option", { name: /Yêu cầu thuê mới/, selected: true })
+          .filter({ hasNotText: "Chưa đọc" }),
       ).toBeVisible();
     }
     if (code === "NTF-001") {
@@ -183,14 +184,14 @@ test("opening one notification and reading all from the bell updates the open ce
     const rejected = user.notifications.find((entry) => entry.code === "NTF-003")!;
     await page.goto(`/notifications?selected=${approved.id}`);
     await expect(
-      page.getByRole("option", { name: /Yêu cầu thuê đã được duyệt/, selected: true }),
+      page.getByRole("option", { name: /Đã được duyệt/, selected: true }),
     ).toContainText("Chưa đọc");
     await page.getByRole("button", { name: "Thông báo (2 chưa đọc)" }).click();
     const panel = page.getByRole("region", { name: "Danh sách thông báo gần đây" });
     await panel.getByRole("button", { name: /Yêu cầu thuê bị từ chối/ }).click();
     await expect(page).toHaveURL(`/notifications?selected=${rejected.id}`);
     await expect(
-      page.getByRole("option", { name: /Yêu cầu thuê bị từ chối/, selected: true })
+      page.getByRole("option", { name: /Bị từ chối/, selected: true })
         .filter({ hasNotText: "Chưa đọc" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Chưa đọc (1)" }).click();
