@@ -29,7 +29,8 @@ for (const [scenario, email] of [
 
 test("signs in with the database role and an eight-hour session, then signs out", async ({ page, context }) => {
   await signInAsOwner(page);
-  await expect(page.getByText("Mai — máy ảnh · Chủ thiết bị")).toBeVisible();
+  await expect(page.locator(".account-identity")).toContainText("Mai — máy ảnh");
+  await expect(page.locator(".account-identity")).toContainText("Chủ thiết bị");
 
   const sessionResponse = await page.request.get("/api/auth/session");
   expect(sessionResponse.status()).toBe(200);

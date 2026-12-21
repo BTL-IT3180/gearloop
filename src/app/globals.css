@@ -458,14 +458,6 @@ img {
   font-weight: 600;
   opacity: 0.85;
 }
-@media (min-width: 1024px) {
-  .header-desktop-nav {
-    display: block;
-  }
-  .mobile-menu-button {
-    display: none;
-  }
-}
 .mobile-menu-button {
   display: inline-flex;
   align-items: center;
@@ -481,6 +473,14 @@ img {
 }
 .mobile-menu-button:hover {
   background: var(--color-navy-raised);
+}
+@media (min-width: 1024px) {
+  .header-desktop-nav {
+    display: block;
+  }
+  .mobile-menu-button {
+    display: none;
+  }
 }
 .skip-link {
   position: absolute;

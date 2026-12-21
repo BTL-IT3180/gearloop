@@ -39,7 +39,7 @@ test.describe("Navbar desktop navigation, avatar menu, and notification bell (#4
         await expect(page.getByRole("button", { name: "Mở menu", exact: true })).toBeVisible();
         await expect(page.locator("nav.header-desktop-nav")).not.toBeVisible();
       }
-      await page.getByRole("button", { name: "Tài khoản" }).click();
+      await page.getByRole("button", { name: "Tài khoản", exact: true }).click();
       const menu = page.getByRole("menu", { name: "Tài khoản" });
       await expect(menu).toBeVisible();
       await expect(menu.getByRole("menuitem", { name: "Hồ sơ của tôi", exact: true })).toBeVisible();
