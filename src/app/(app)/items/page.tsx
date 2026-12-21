@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -320,28 +321,29 @@ export default async function ItemsPage({
         </div>
       )}
 
-      <nav
-        className="mt-6 flex flex-wrap items-center justify-center gap-3"
-        aria-label="Phân trang"
-      >
-        <PaginationLink
-          href={listingHref(query, { page: result.page - 1 })}
-          disabled={result.page <= 1}
-        >
-          <Icon name="arrow" size={16} className="rotate-180" />
-          Trang trước
-        </PaginationLink>
-        <span className="px-1 text-xs tabular-nums text-[var(--color-text-muted)]">
-          Trang {result.page}/{totalPages}
-        </span>
-        <PaginationLink
-          href={listingHref(query, { page: result.page + 1 })}
-          disabled={result.page >= totalPages}
-        >
-          Trang sau
-          <Icon name="arrow" size={16} />
-        </PaginationLink>
-      </nav>
+      <Pagination
+        page={result.page}
+        totalPages={totalPages}
+        className="mt-6"
+        previous={
+          <PaginationLink
+            href={listingHref(query, { page: result.page - 1 })}
+            disabled={result.page <= 1}
+          >
+            <Icon name="arrow" size={16} className="rotate-180" />
+            Trang trước
+          </PaginationLink>
+        }
+        next={
+          <PaginationLink
+            href={listingHref(query, { page: result.page + 1 })}
+            disabled={result.page >= totalPages}
+          >
+            Trang sau
+            <Icon name="arrow" size={16} />
+          </PaginationLink>
+        }
+      />
     </section>
   );
 }

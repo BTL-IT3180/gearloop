@@ -122,7 +122,7 @@ export function AdminAuditLogViewer({
   return (
     <div className="space-y-5">
       <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
-        Nhật ký kiểm toán chỉ đọc (append-only) — bảo toàn toàn vẹn lịch sử quản trị và giao dịch, không thể chỉnh sửa hoặc xóa.
+        Nhật ký kiểm toán chỉ đọc. Không thể chỉnh sửa hoặc xóa lịch sử quản trị và giao dịch.
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -261,7 +261,7 @@ export function AdminAuditLogViewer({
                       ? ` (ID #${entry.actorId}${entry.actorRole ? ` · ${entry.actorRole}` : ""})`
                       : ""}
                     {entry.previousStatus && entry.nextStatus
-                      ? ` · Trạng thái: ${entry.previousStatus} → ${entry.nextStatus}`
+                      ? ` · Trạng thái trước: ${entry.previousStatus} · Trạng thái sau: ${entry.nextStatus}`
                       : ""}
                   </p>
 

@@ -2,6 +2,7 @@
 
 import type { BookingStatus } from "@prisma/client";
 import Link from "next/link";
+import { Icon } from "@/components/ui/icon";
 import { type FormEvent, useState } from "react";
 import {
   Badge,
@@ -123,7 +124,7 @@ export function BookingReviewForm({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle>
-              Đánh giá đơn thuê #{bookingId} — {itemTitle}
+              Đánh giá đơn thuê #{bookingId} · {itemTitle}
             </CardTitle>
             <CardDescription className="mt-1">
               Trạng thái đơn thuê: {BOOKING_STATUS_LABELS[bookingStatus]}
@@ -172,7 +173,7 @@ export function BookingReviewForm({
                 href={`/users/${counterpartyId}`}
                 className="font-semibold text-[var(--color-navy)] underline underline-offset-4 hover:text-[var(--color-green)]"
               >
-                Xem điểm tổng hợp trên hồ sơ của {counterpartyName} →
+                Xem điểm tổng hợp trên hồ sơ của {counterpartyName} <Icon name="arrow" size={14} className="inline-block" />
               </Link>
             </p>
           </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   Badge,
+  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -48,13 +49,12 @@ function PhotoGallery({ photos, title }: { photos: PublicItemDetail["photos"]; t
       </CardHeader>
       <CardContent>
         {photos.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-10 text-center text-[var(--color-text-muted)]">
-            <Icon name="camera" size={28} />
-            <p className="text-sm font-medium text-[var(--color-text-main)]">Chưa có ảnh thực tế</p>
-            <p className="text-xs leading-relaxed">
-              Tin đăng này chưa có ảnh thực tế của thiết bị.
-            </p>
-          </div>
+          <EmptyState
+            title="Chưa có ảnh thực tế"
+            description="Xem phần mô tả để biết thêm thông tin về thiết bị."
+            icon={<Icon name="camera" size={24} />}
+            action={<ButtonLink href="#mo-ta-thiet-bi" variant="outline">Xem mô tả thiết bị</ButtonLink>}
+          />
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {photos.map((photo, index) => (
@@ -99,10 +99,11 @@ function PriceCard({
       </CardHeader>
       <CardContent>
         {rateTiers.length === 0 ? (
-          <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
-            Chủ thiết bị chưa niêm yết giá thuê theo bậc ngày. Các khoản tiền sẽ được thống nhất khi
-            gửi yêu cầu thuê.
-          </p>
+          <EmptyState
+            title="Chưa có giá thuê theo bậc ngày"
+            description="Các khoản tiền sẽ được thống nhất khi gửi yêu cầu thuê."
+            action={<ButtonLink href="/items" variant="outline">Xem tin cho thuê khác</ButtonLink>}
+          />
         ) : (
           <Table>
             <TableHeader>
@@ -151,7 +152,11 @@ function DepositCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-2.5 text-sm">
         {deposit === null ? (
-          <p className="leading-relaxed text-[var(--color-text-muted)]">Chưa niêm yết tỷ lệ cọc.</p>
+          <EmptyState
+            title="Chưa niêm yết tỷ lệ cọc"
+            description="Chủ thiết bị chưa công bố tỷ lệ cọc cho tin này."
+            action={<ButtonLink href="/items" variant="outline">Xem tin cho thuê khác</ButtonLink>}
+          />
         ) : (
           <>
             <div className="flex items-center justify-between gap-3">
@@ -187,13 +192,10 @@ function AvailabilityCard({
       <CardContent>
         {availabilityWindows.length === 0 ? (
           <EmptyState
-            className="border-0 bg-transparent p-4 sm:p-4"
             title="Hiện chưa có khung ngày nào còn trống"
             description="Hãy thử chọn khoảng ngày khác, hoặc quay lại danh sách tin để xem thiết bị khác."
             action={
-              <Link href="/items" className="text-sm font-semibold text-[var(--color-text-main)] underline decoration-[var(--color-border-subtle)] underline-offset-4 hover:text-amber-800">
-                Về danh sách tin cho thuê
-              </Link>
+              <ButtonLink href="/items" variant="outline">Về danh sách tin cho thuê</ButtonLink>
             }
           />
         ) : (
@@ -259,7 +261,7 @@ function OwnerCard({
               href={`/users/${reviewSummary.targetUserId}`}
               className="mt-1 inline-block font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
             >
-              Xem hồ sơ uy tín →
+              Xem hồ sơ uy tín <Icon name="arrow" size={14} className="inline-block" />
             </Link>
           </div>
         )}
@@ -346,7 +348,7 @@ export default async function ItemDetailPage({
               </p>
             </CardContent>
           </Card>
-          <Card className="order-3 lg:order-none">
+          <Card id="mo-ta-thiet-bi" className="order-3 lg:order-none">
             <CardHeader>
               <CardTitle>Mô tả chi tiết</CardTitle>
             </CardHeader>
@@ -380,9 +382,11 @@ export default async function ItemDetailPage({
               </CardHeader>
               <CardContent>
                 {detail.pickupPoints.length === 0 ? (
-                  <p className="text-sm text-[var(--color-text-muted)]">
-                    Chủ thiết bị chưa chọn điểm nhận đồ công khai.
-                  </p>
+                  <EmptyState
+                    title="Chưa có điểm nhận đồ công khai"
+                    description="Chủ thiết bị chưa chọn điểm bàn giao cho tin này."
+                    action={<ButtonLink href="/items" variant="outline">Xem tin cho thuê khác</ButtonLink>}
+                  />
                 ) : (
                   <ul className="space-y-3 text-sm">
                     {detail.pickupPoints.map((point) => (

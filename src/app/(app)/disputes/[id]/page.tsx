@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
-import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { Badge, ButtonLink, Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { ResolveClaimForm } from "@/features/disputes/ResolveClaimForm";
@@ -33,7 +33,13 @@ function ReportCard({ title, report, capturedAt }: { title: string; report?: Rep
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {!report && <p>Chưa có biên bản.</p>}
+        {!report && (
+          <EmptyState
+            title={`Chưa có ${title.toLowerCase()}`}
+            description="Biên bản sẽ hiện ở đây sau khi các bên xác nhận thông tin bàn giao."
+            action={<ButtonLink href="/disputes" variant="outline">Về danh sách khiếu nại</ButtonLink>}
+          />
+        )}
         {report?.note && <p className="whitespace-pre-wrap break-words">{report.note}</p>}
         <ul className="space-y-3">
           {report?.entries.map((entry) => {

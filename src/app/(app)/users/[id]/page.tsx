@@ -91,7 +91,7 @@ export default async function UserProfilePage({
             {backLabel}
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-navy)]">
-            Hồ sơ người dùng — {profile.user.fullName}
+            Hồ sơ người dùng · {profile.user.fullName}
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
             {isSelf

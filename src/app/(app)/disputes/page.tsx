@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ForbiddenState } from "@/features/auth/ForbiddenState";
-import { Badge, Card, CardContent, EmptyState } from "@/components/ui";
+import { Badge, ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
 import { ReviewClaimButton } from "@/features/disputes/ReviewClaimButton";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { getCurrentUser } from "@/lib/auth";
@@ -28,7 +28,11 @@ export default async function DisputesPage() {
           Khiếu nại chờ xử lý
         </h2>
         {claims.length === 0 ? (
-          <EmptyState title="Không có khiếu nại chờ xử lý" />
+          <EmptyState
+            title="Không có khiếu nại chờ xử lý"
+            description="Khi người thuê hoặc chủ thiết bị mở khiếu nại, yêu cầu sẽ xuất hiện ở đây."
+            action={<ButtonLink href="#resolved-claims-heading" variant="outline">Xem lịch sử phân xử</ButtonLink>}
+          />
         ) : (
           <ul className="space-y-3">
             {claims.map(({ id, status, reason, booking }) => (
@@ -60,7 +64,11 @@ export default async function DisputesPage() {
           Lịch sử khiếu nại đã giải quyết
         </h2>
         {resolvedClaims.length === 0 ? (
-          <EmptyState title="Chưa có khiếu nại đã giải quyết" />
+          <EmptyState
+            title="Chưa có khiếu nại đã phân xử"
+            description="Kết quả đã xác nhận sẽ được lưu ở đây để tra cứu lại."
+            action={<ButtonLink href="#pending-claims-heading" variant="outline">Xem khiếu nại chờ xử lý</ButtonLink>}
+          />
         ) : (
           <ul className="space-y-3">
             {resolvedClaims.map((claim) => {

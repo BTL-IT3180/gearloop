@@ -2,6 +2,7 @@ import type { LedgerEntryType } from "@prisma/client";
 import { redirect } from "next/navigation";
 import {
   Card,
+  ButtonLink,
   CardContent,
   CardHeader,
   CardTitle,
@@ -52,6 +53,11 @@ export default async function DepositsPage() {
         <EmptyState
           title="Chưa có đơn thuê"
           description="Số dư cọc và lịch sử sẽ hiện ở đây khi có đơn thuê."
+          action={
+            user.role === "OWNER"
+              ? <ButtonLink href="/requests" variant="outline">Xem yêu cầu thuê</ButtonLink>
+              : <ButtonLink href="/items" variant="outline">Xem tin cho thuê</ButtonLink>
+          }
         />
       ) : (
         bookings.map(({ bookingId, itemTitle, status, balanceVnd, entries }) => (
@@ -74,7 +80,12 @@ export default async function DepositsPage() {
             </CardHeader>
             <CardContent>
               {entries.length === 0 ? (
-                <p className="text-sm text-[var(--color-text-muted)]">Chưa có giao dịch cọc.</p>
+                <EmptyState
+                  title="Chưa có giao dịch cọc"
+                  description="Các khoản giữ, trừ và hoàn lại tiền cọc sẽ xuất hiện ở đây khi phát sinh."
+                  as="h4"
+                  action={<ButtonLink href={user.role === "OWNER" ? "/requests" : "/bookings"} variant="outline">Xem đơn thuê</ButtonLink>}
+                />
               ) : (
                 <Table
                   aria-label={`Lịch sử cọc của đơn thuê #${bookingId}`}

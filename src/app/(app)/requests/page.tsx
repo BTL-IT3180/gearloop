@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, CardContent, EmptyState } from "@/components/ui";
+import { ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
 import { OwnerBookingList } from "@/features/bookings/OwnerBookingList";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
@@ -54,12 +54,7 @@ export default async function OwnerRequestsPage() {
           title="Chưa có yêu cầu thuê nào"
           description="Khi người thuê gửi yêu cầu đặt thiết bị của bạn, đơn sẽ xuất hiện tại đây để bạn duyệt hoặc từ chối."
           action={
-            <Link
-              href="/my-items"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
-            >
-              Xem thiết bị của tôi
-            </Link>
+            <ButtonLink href="/my-items" variant="primary">Xem tin cho thuê của tôi</ButtonLink>
           }
         />
       ) : (

@@ -302,7 +302,7 @@ export function OwnerItemEditPanel({
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
-                label="Mở ngày cho thuê — Từ ngày"
+                label="Mở ngày cho thuê · Từ ngày"
                 name="availStart"
                 type="date"
                 min={todayUtc}
@@ -310,7 +310,7 @@ export function OwnerItemEditPanel({
                 onChange={(e) => setAvailStart(e.target.value)}
               />
               <Input
-                label="Mở ngày cho thuê — Đến ngày"
+                label="Mở ngày cho thuê · Đến ngày"
                 name="availEnd"
                 type="date"
                 min={availStart || todayUtc}
@@ -320,7 +320,7 @@ export function OwnerItemEditPanel({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
-                label="Đóng lịch bảo trì — Từ ngày"
+                label="Đóng lịch bảo trì · Từ ngày"
                 name="blockStart"
                 type="date"
                 min={todayUtc}
@@ -328,7 +328,7 @@ export function OwnerItemEditPanel({
                 onChange={(e) => setBlockStart(e.target.value)}
               />
               <Input
-                label="Đóng lịch bảo trì — Đến ngày"
+                label="Đóng lịch bảo trì · Đến ngày"
                 name="blockEnd"
                 type="date"
                 min={blockStart || todayUtc}
@@ -358,7 +358,7 @@ export function OwnerItemEditPanel({
                     <span>
                       <span className="font-medium">{point.name}</span>{" "}
                       <span className="text-[var(--color-text-muted)]">
-                        — {point.publicAddress} ({point.district}, {point.city})
+                        · {point.publicAddress} ({point.district}, {point.city})
                       </span>
                     </span>
                   </label>

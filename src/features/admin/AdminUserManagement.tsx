@@ -285,7 +285,7 @@ export function AdminUserManagement({
                         <ul className="space-y-1 text-xs">
                           {user.activeBookings.map((booking) => (
                             <li key={booking.id} className="break-words">
-                              • Đơn #{booking.id} · {booking.itemTitle} (
+                              Đơn #{booking.id} · {booking.itemTitle} (
                               {formatDayRange(
                                 booking.startDate,
                                 booking.endDate,
@@ -315,7 +315,7 @@ export function AdminUserManagement({
                           ? ` bởi ${user.lastModeration.actorName}`
                           : ""}
                         {user.lastModeration.reason
-                          ? ` — Lý do: ${user.lastModeration.reason}`
+                          ? ` · Lý do: ${user.lastModeration.reason}`
                           : ""}
                       </div>
                     )}

@@ -220,7 +220,7 @@ export default async function BookingHandoverPage({
               className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
             >
               <p className="font-semibold text-[var(--color-navy)]">
-                Mã xác thực nhận đồ (OTC) — cung cấp cho người thuê tại điểm hẹn
+                Mã xác thực nhận đồ (OTC) · Cung cấp cho người thuê tại điểm hẹn
               </p>
               <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
                 {handoverOtc.pickup.counterpartyCode}
@@ -238,7 +238,7 @@ export default async function BookingHandoverPage({
               className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
             >
               <p className="font-semibold text-[var(--color-navy)]">
-                Mã xác thực trả đồ (OTC) — cung cấp cho chủ thiết bị tại điểm hẹn
+                Mã xác thực trả đồ (OTC) · Cung cấp cho chủ thiết bị tại điểm hẹn
               </p>
               <p className="mt-1.5 font-mono text-2xl font-bold tracking-[0.2em] text-[var(--color-navy)]">
                 {handoverOtc.return.counterpartyCode}

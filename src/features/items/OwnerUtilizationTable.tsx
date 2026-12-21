@@ -4,6 +4,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -11,6 +12,7 @@ import {
   CardTitle,
   EmptyState,
   Input,
+  Pagination,
   Select,
   Table,
   TableBody,
@@ -162,6 +164,7 @@ export function OwnerUtilizationTable({
             <EmptyState
               title="Chưa có thiết bị nào để thống kê"
               description="Đăng thiết bị và mở lịch cho thuê để theo dõi tỷ lệ sử dụng."
+              action={<ButtonLink href="/my-items" variant="outline">Về Tin cho thuê của tôi</ButtonLink>}
             />
           ) : (
             <Table>
@@ -221,31 +224,24 @@ export function OwnerUtilizationTable({
           )}
 
           {pagination.totalPages > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-4 text-sm text-[var(--color-text-muted)]">
-              <span>
-                Trang {pagination.page} / {pagination.totalPages} (tối đa 50 món/trang)
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!canPrev}
-                  onClick={() => fetchPage(data.range.from, data.range.to, pagination.page - 1, limit)}
-                >
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              label="Phân trang thống kê"
+              className="border-t border-[var(--color-border-subtle)] pt-4"
+              previous={
+                <Button type="button" variant="outline" size="sm" disabled={!canPrev}
+                  onClick={() => fetchPage(data.range.from, data.range.to, pagination.page - 1, limit)}>
                   Trang trước
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!canNext}
-                  onClick={() => fetchPage(data.range.from, data.range.to, pagination.page + 1, limit)}
-                >
+              }
+              next={
+                <Button type="button" variant="outline" size="sm" disabled={!canNext}
+                  onClick={() => fetchPage(data.range.from, data.range.to, pagination.page + 1, limit)}>
                   Trang sau
                 </Button>
-              </div>
-            </div>
+              }
+            />
           )}
         </CardContent>
       </Card>

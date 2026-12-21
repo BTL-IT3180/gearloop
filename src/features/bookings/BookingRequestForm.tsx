@@ -354,7 +354,7 @@ export function BookingRequestForm({
                         }}
                       />
                       <span>
-                        {voucher.code} — giảm {voucher.discountPercent}%
+                        {voucher.code} · giảm {voucher.discountPercent}%
                         {previewDiscount !== null
                           ? ` ≈ -${formatVnd(previewDiscount)} (ước tính)`
                           : ""}
@@ -426,7 +426,7 @@ export function BookingRequestForm({
               >
                 {pickupPoints.map((point) => (
                   <option key={point.id} value={point.id}>
-                    {point.name} — {point.publicAddress} ({point.area})
+                    {point.name} · {point.publicAddress} ({point.area})
                   </option>
                 ))}
               </Select>

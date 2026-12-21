@@ -333,7 +333,7 @@ export function AdminItemManagement({
                         <ul className="space-y-1 text-xs">
                           {item.activeBookings.map((booking) => (
                             <li key={booking.id} className="break-words">
-                              • Đơn #{booking.id} · Người thuê:{" "}
+                              Đơn #{booking.id} · Người thuê:{" "}
                               {booking.renterName} (
                               {formatDayRange(
                                 booking.startDate,
@@ -360,7 +360,7 @@ export function AdminItemManagement({
                           ? ` bởi ${item.lastModeration.actorName}`
                           : ""}
                         {item.lastModeration.reason
-                          ? ` — Lý do: ${item.lastModeration.reason}`
+                          ? ` · Lý do: ${item.lastModeration.reason}`
                           : ""}
                       </div>
                     )}
