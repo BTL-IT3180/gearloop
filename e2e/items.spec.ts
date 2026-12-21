@@ -292,3 +292,79 @@ test("prevents duplicate item creation on rapid double submit (#329)", async ({ 
     await prisma.$disconnect();
   }
 });
+
+test("shows inline errors per field and blocks invalid date ranges client-side (#434)", async ({
+  page,
+}) => {
+  let postCount = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/items"
+    ) {
+      postCount += 1;
+    }
+  });
+
+  await signIn(page, "mai@gearloop.local");
+  await page.goto("/items/new");
+
+  const createForm = page.locator("form").filter({
+    has: page.getByRole("button", { name: "Xuất bản tin", exact: true }),
+  });
+
+  await page.getByRole("button", { name: "Xuất bản tin", exact: true }).click();
+  expect(postCount).toBe(0);
+
+  const summaryAlert = createForm.locator("[role=alert]");
+  await expect(summaryAlert).toBeVisible();
+
+  const alertBeforeTitle = await createForm.evaluate((form) => {
+    const alert = form.querySelector("[role=alert]");
+    const titleInput = form.querySelector("#title");
+    if (!alert || !titleInput) return false;
+    return Boolean(
+      alert.compareDocumentPosition(titleInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+  expect(alertBeforeTitle).toBe(true);
+
+  await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("Tiêu đề thiết bị")).toBeFocused();
+  await expect(page.getByLabel(/Mô tả chi tiết/)).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel(/Tình trạng thiết bị/)).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("Giá thuê / ngày (VND)")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("Giá trị thay thế (VND)")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("URL ảnh 1")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+
+  await page.getByLabel("Từ ngày (khung 1)").fill("2030-08-10");
+  await page.getByLabel("Đến ngày (khung 1)").fill("2030-08-05");
+  await page.getByRole("button", { name: "Xuất bản tin", exact: true }).click();
+
+  expect(postCount).toBe(0);
+  const endDateInput = page.getByLabel("Đến ngày (khung 1)");
+  await expect(endDateInput).toHaveAttribute("aria-invalid", "true");
+  const endDateErrorId = await endDateInput.getAttribute("aria-describedby");
+  expect(endDateErrorId).toBeTruthy();
+  await expect(page.locator(`[id="${endDateErrorId}"]`)).toHaveText(
+    "Ngày kết thúc không được trước ngày bắt đầu.",
+  );
+});

@@ -1,10 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useId, useRef, useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui";
 import type { PickupPointOption } from "@/features/items/CreateItemForm";
 import type { ApiResponse } from "@/lib/api-response";
+import {
+  summarizeFieldErrors,
+  validateUpdateItemFields,
+  type FieldErrors,
+} from "@/lib/validation/item";
 
 type RateTierRow = {
   minDays: string;
@@ -38,8 +43,11 @@ export function OwnerItemEditPanel({
   readonly pickupPoints?: readonly PickupPointOption[];
 }) {
   const router = useRouter();
+  const idPrefix = useId();
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, startTransition] = useTransition();
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
@@ -70,32 +78,135 @@ export function OwnerItemEditPanel({
     () => [...(item.pickupPointIds ?? [])],
   );
 
+  function updateFieldErrors(next: FieldErrors) {
+    setFieldErrors(next);
+    if (Object.keys(fieldErrors).length > 0 && Object.keys(next).length === 0) {
+      setError(null);
+    }
+  }
+
+  function clearFieldErrors(...keys: string[]) {
+    if (keys.every((key) => !(key in fieldErrors))) return;
+    const next = { ...fieldErrors };
+    for (const key of keys) {
+      delete next[key];
+    }
+    updateFieldErrors(next);
+  }
+
+  function focusFirstInvalidField() {
+    requestAnimationFrame(() => {
+      const target = formRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      target?.focus();
+      target?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    });
+  }
+
   function togglePickupPoint(pointId: number) {
     setSelectedPickupPointIds((prev) =>
       prev.includes(pointId)
         ? prev.filter((id) => id !== pointId)
         : [...prev, pointId],
     );
+    clearFieldErrors("pickupPointIds");
   }
 
   function updateTier(index: number, field: keyof RateTierRow, value: string) {
     setTiers((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row)),
     );
+    const next: FieldErrors = {};
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      if (!key.startsWith("rateTiers")) {
+        next[key] = msg;
+      }
+    }
+    updateFieldErrors(next);
   }
 
   function addTier() {
     setTiers((prev) => [...prev, { minDays: "", maxDays: "", pricePerDayVnd: "" }]);
+    clearFieldErrors("rateTiers");
   }
 
   function removeTier(index: number) {
     setTiers((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
+    const next: FieldErrors = {};
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      if (!key.startsWith("rateTiers")) {
+        next[key] = msg;
+      }
+    }
+    updateFieldErrors(next);
+  }
+
+  function updateDatePair(
+    kind: "avail" | "block",
+    part: "start" | "end",
+    value: string,
+  ) {
+    const startKey = kind === "avail" ? "availStart" : "blockStart";
+    const endKey = kind === "avail" ? "availEnd" : "blockEnd";
+    const nextStart = part === "start" ? value : kind === "avail" ? availStart : blockStart;
+    const nextEnd = part === "end" ? value : kind === "avail" ? availEnd : blockEnd;
+
+    if (kind === "avail") {
+      if (part === "start") setAvailStart(value);
+      else setAvailEnd(value);
+    } else {
+      if (part === "start") setBlockStart(value);
+      else setBlockEnd(value);
+    }
+
+    const next = { ...fieldErrors };
+    delete next[startKey];
+    delete next[endKey];
+    if (
+      kind === "avail" &&
+      next.blockStart ===
+        "Khung ngày bảo trì không được trùng với khung ngày mở cho thuê."
+    ) {
+      delete next.blockStart;
+    }
+    if (nextStart && nextEnd && nextEnd < nextStart) {
+      next[endKey] = "Ngày kết thúc không được trước ngày bắt đầu.";
+    }
+    updateFieldErrors(next);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setSavedMessage(null);
+
+    const validationErrors = validateUpdateItemFields(
+      {
+        title,
+        condition,
+        description,
+        replacementValueVnd,
+        depositPercent,
+        rateTiers: tiers,
+        photosText,
+        availStart,
+        availEnd,
+        blockStart,
+        blockEnd,
+        pickupPointIds: selectedPickupPointIds,
+      },
+      { requirePickupPoint: pickupPoints.length > 0, todayUtc },
+    );
+
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setError(summarizeFieldErrors(validationErrors));
+      focusFirstInvalidField();
+      return;
+    }
+
+    setFieldErrors({});
+    setError(null);
 
     const photoUrls = photosText
       .split(/\r?\n/)
@@ -125,10 +236,6 @@ export function OwnerItemEditPanel({
       payload.blockedRanges = [{ startDate: blockStart, endDate: blockEnd }];
     }
     if (pickupPoints.length > 0) {
-      if (selectedPickupPointIds.length === 0) {
-        setError("Vui lòng chọn ít nhất một điểm nhận đồ công khai.");
-        return;
-      }
       payload.pickupPointIds = selectedPickupPointIds;
     }
 
@@ -170,6 +277,7 @@ export function OwnerItemEditPanel({
         className="min-h-11 w-full sm:w-auto"
         onClick={() => {
           setOpen((prev) => !prev);
+          setFieldErrors({});
           setError(null);
           setSavedMessage(null);
         }}
@@ -179,15 +287,34 @@ export function OwnerItemEditPanel({
 
       {open && (
         <form
+          ref={formRef}
           onSubmit={handleSubmit}
           noValidate
           className="space-y-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4"
         >
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-[var(--color-status-error)]"
+            >
+              {error}
+            </p>
+          )}
+          {savedMessage && (
+            <p role="status" className="text-sm font-medium text-emerald-700">
+              {savedMessage}
+            </p>
+          )}
+
           <Input
             label="Tiêu đề"
             name="title"
+            error={fieldErrors.title}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              clearFieldErrors("title");
+            }}
             required
           />
 
@@ -196,10 +323,29 @@ export function OwnerItemEditPanel({
             <textarea
               name="condition"
               rows={2}
+              aria-invalid={Boolean(fieldErrors.condition)}
+              aria-describedby={
+                fieldErrors.condition ? `${idPrefix}-condition-error` : undefined
+              }
               value={condition}
-              onChange={(e) => setCondition(e.target.value)}
-              className="block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 text-sm text-[var(--color-text-main)]"
+              onChange={(e) => {
+                setCondition(e.target.value);
+                clearFieldErrors("condition");
+              }}
+              className={`block w-full rounded-lg border bg-white px-3 py-2 text-sm text-[var(--color-text-main)] ${
+                fieldErrors.condition
+                  ? "border-[var(--color-status-error)]"
+                  : "border-[var(--color-border-control)]"
+              }`}
             />
+            {fieldErrors.condition && (
+              <p
+                id={`${idPrefix}-condition-error`}
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.condition}
+              </p>
+            )}
           </label>
 
           <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">
@@ -207,10 +353,31 @@ export function OwnerItemEditPanel({
             <textarea
               name="description"
               rows={3}
+              aria-invalid={Boolean(fieldErrors.description)}
+              aria-describedby={
+                fieldErrors.description
+                  ? `${idPrefix}-description-error`
+                  : undefined
+              }
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 text-sm text-[var(--color-text-main)]"
+              onChange={(e) => {
+                setDescription(e.target.value);
+                clearFieldErrors("description");
+              }}
+              className={`block w-full rounded-lg border bg-white px-3 py-2 text-sm text-[var(--color-text-main)] ${
+                fieldErrors.description
+                  ? "border-[var(--color-status-error)]"
+                  : "border-[var(--color-border-control)]"
+              }`}
             />
+            {fieldErrors.description && (
+              <p
+                id={`${idPrefix}-description-error`}
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.description}
+              </p>
+            )}
           </label>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -220,8 +387,12 @@ export function OwnerItemEditPanel({
               type="number"
               min={1}
               step={1}
+              error={fieldErrors.replacementValueVnd}
               value={replacementValueVnd}
-              onChange={(e) => setReplacementValueVnd(e.target.value)}
+              onChange={(e) => {
+                setReplacementValueVnd(e.target.value);
+                clearFieldErrors("replacementValueVnd");
+              }}
             />
             <Input
               label="Mức cọc (%)"
@@ -231,8 +402,12 @@ export function OwnerItemEditPanel({
               max={50}
               step={1}
               helperText="20%–50% giá trị thay thế, không vượt trần hệ thống"
+              error={fieldErrors.depositPercent}
               value={depositPercent}
-              onChange={(e) => setDepositPercent(e.target.value)}
+              onChange={(e) => {
+                setDepositPercent(e.target.value);
+                clearFieldErrors("depositPercent");
+              }}
             />
           </div>
 
@@ -245,12 +420,18 @@ export function OwnerItemEditPanel({
                 + Thêm bậc giá
               </Button>
             </div>
+            {fieldErrors.rateTiers && (
+              <p className="text-xs font-medium text-[var(--color-status-error)]">
+                {fieldErrors.rateTiers}
+              </p>
+            )}
             {tiers.map((tier, index) => (
-              <div key={index} className="grid grid-cols-3 gap-2">
+              <div key={index} className="grid grid-cols-3 items-start gap-2">
                 <Input
                   label="Từ ngày"
                   type="number"
                   min={1}
+                  error={fieldErrors[`rateTiers.${index}.minDays`]}
                   value={tier.minDays}
                   onChange={(e) => updateTier(index, "minDays", e.target.value)}
                 />
@@ -259,14 +440,16 @@ export function OwnerItemEditPanel({
                   type="number"
                   min={1}
                   placeholder="Không giới hạn"
+                  error={fieldErrors[`rateTiers.${index}.maxDays`]}
                   value={tier.maxDays}
                   onChange={(e) => updateTier(index, "maxDays", e.target.value)}
                 />
-                <div className="flex items-end gap-1">
+                <div className="flex items-start gap-1">
                   <Input
                     label="Giá/ngày"
                     type="number"
                     min={1}
+                    error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
                     value={tier.pricePerDayVnd}
                     onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
                   />
@@ -275,6 +458,7 @@ export function OwnerItemEditPanel({
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="mt-6"
                       onClick={() => removeTier(index)}
                     >
                       Xóa
@@ -290,10 +474,29 @@ export function OwnerItemEditPanel({
             <textarea
               name="photos"
               rows={3}
+              aria-invalid={Boolean(fieldErrors.photos)}
+              aria-describedby={
+                fieldErrors.photos ? `${idPrefix}-photos-error` : undefined
+              }
               value={photosText}
-              onChange={(e) => setPhotosText(e.target.value)}
-              className="block w-full rounded-lg border border-[var(--color-border-control)] bg-white px-3 py-2 font-mono text-xs text-[var(--color-text-main)]"
+              onChange={(e) => {
+                setPhotosText(e.target.value);
+                clearFieldErrors("photos");
+              }}
+              className={`block w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs text-[var(--color-text-main)] ${
+                fieldErrors.photos
+                  ? "border-[var(--color-status-error)]"
+                  : "border-[var(--color-border-control)]"
+              }`}
             />
+            {fieldErrors.photos && (
+              <p
+                id={`${idPrefix}-photos-error`}
+                className="text-xs font-medium text-[var(--color-status-error)]"
+              >
+                {fieldErrors.photos}
+              </p>
+            )}
           </label>
 
           <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-3">
@@ -306,16 +509,18 @@ export function OwnerItemEditPanel({
                 name="availStart"
                 type="date"
                 min={todayUtc}
+                error={fieldErrors.availStart}
                 value={availStart}
-                onChange={(e) => setAvailStart(e.target.value)}
+                onChange={(e) => updateDatePair("avail", "start", e.target.value)}
               />
               <Input
                 label="Mở ngày cho thuê — Đến ngày"
                 name="availEnd"
                 type="date"
                 min={availStart || todayUtc}
+                error={fieldErrors.availEnd}
                 value={availEnd}
-                onChange={(e) => setAvailEnd(e.target.value)}
+                onChange={(e) => updateDatePair("avail", "end", e.target.value)}
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -324,22 +529,35 @@ export function OwnerItemEditPanel({
                 name="blockStart"
                 type="date"
                 min={todayUtc}
+                error={fieldErrors.blockStart}
                 value={blockStart}
-                onChange={(e) => setBlockStart(e.target.value)}
+                onChange={(e) => updateDatePair("block", "start", e.target.value)}
               />
               <Input
                 label="Đóng lịch bảo trì — Đến ngày"
                 name="blockEnd"
                 type="date"
                 min={blockStart || todayUtc}
+                error={fieldErrors.blockEnd}
                 value={blockEnd}
-                onChange={(e) => setBlockEnd(e.target.value)}
+                onChange={(e) => updateDatePair("block", "end", e.target.value)}
               />
             </div>
           </div>
 
           {pickupPoints.length > 0 && (
-            <fieldset className="space-y-2 rounded-lg border border-[var(--color-border-subtle)] bg-white p-3">
+            <fieldset
+              aria-describedby={
+                fieldErrors.pickupPointIds
+                  ? `${idPrefix}-pickup-points-error`
+                  : undefined
+              }
+              className={`space-y-2 rounded-lg border bg-white p-3 ${
+                fieldErrors.pickupPointIds
+                  ? "border-[var(--color-status-error)]"
+                  : "border-[var(--color-border-subtle)]"
+              }`}
+            >
               <legend className="px-1 text-xs font-semibold text-[var(--color-text-main)]">
                 Điểm nhận đồ công khai
               </legend>
@@ -351,6 +569,12 @@ export function OwnerItemEditPanel({
                   >
                     <input
                       type="checkbox"
+                      aria-invalid={Boolean(fieldErrors.pickupPointIds)}
+                      aria-describedby={
+                        fieldErrors.pickupPointIds
+                          ? `${idPrefix}-pickup-points-error`
+                          : undefined
+                      }
                       checked={selectedPickupPointIds.includes(point.id)}
                       onChange={() => togglePickupPoint(point.id)}
                       className="mt-0.5"
@@ -364,18 +588,15 @@ export function OwnerItemEditPanel({
                   </label>
                 ))}
               </div>
+              {fieldErrors.pickupPointIds && (
+                <p
+                  id={`${idPrefix}-pickup-points-error`}
+                  className="text-xs font-medium text-[var(--color-status-error)]"
+                >
+                  {fieldErrors.pickupPointIds}
+                </p>
+              )}
             </fieldset>
-          )}
-
-          {error && (
-            <p role="alert" className="text-sm font-medium text-[var(--color-status-error)]">
-              {error}
-            </p>
-          )}
-          {savedMessage && (
-            <p role="status" className="text-sm font-medium text-emerald-700">
-              {savedMessage}
-            </p>
           )}
 
           <Button type="submit" size="sm" isLoading={busy} className="min-h-11">
