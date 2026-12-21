@@ -1,5 +1,4 @@
 import React, { type HTMLAttributes } from "react";
-import { tokens } from "./theme";
 
 export type BadgeVariant = "default" | "success" | "warning" | "danger" | "info";
 export type BadgeSize = "sm" | "md";
@@ -12,10 +11,14 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 const badgeVariants: Record<BadgeVariant, string> = {
   default:
     "bg-[var(--color-bg-muted)] text-[var(--color-navy-raised)] border-[var(--color-border-subtle)]",
-  success: `${tokens.colors.status.success.bg} ${tokens.colors.status.success.text} ${tokens.colors.status.success.border}`,
-  warning: `${tokens.colors.status.warning.bg} ${tokens.colors.status.warning.text} ${tokens.colors.status.warning.border}`,
-  danger: `${tokens.colors.status.danger.bg} ${tokens.colors.status.danger.text} ${tokens.colors.status.danger.border}`,
-  info: `${tokens.colors.status.info.bg} ${tokens.colors.status.info.text} ${tokens.colors.status.info.border}`,
+  success:
+    "bg-[var(--color-status-success-surface)] text-[var(--color-status-success)] border-[var(--color-status-success-border)]",
+  warning:
+    "bg-[var(--color-status-warning-surface)] text-[var(--color-status-warning)] border-[var(--color-status-warning-border)]",
+  danger:
+    "bg-[var(--color-status-error-surface)] text-[var(--color-status-error)] border-[var(--color-status-error-border)]",
+  info:
+    "bg-[var(--color-status-info-surface)] text-[var(--color-status-info)] border-[var(--color-status-info-border)]",
 };
 
 const badgeSizes: Record<BadgeSize, string> = {

@@ -206,7 +206,7 @@ export function BookingRequestForm({
             Chỉ tài khoản vai trò Người thuê (Renter) mới có thể tạo yêu cầu đặt thuê thiết bị.
           </p>
         ) : createdBooking ? (
-          <div className="flex flex-col gap-4 rounded-lg border border-[#ccdbd1] bg-[#edf4ef] p-4 text-[var(--color-navy)]">
+          <div className="flex flex-col gap-4 rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] p-4 text-[var(--color-navy)]">
             <p className="font-semibold text-[var(--color-green)]">
               Đã gửi yêu cầu đặt thuê #{createdBooking.id}
             </p>
@@ -247,7 +247,7 @@ export function BookingRequestForm({
                 </div>
               )}
             </dl>
-            <div className="flex flex-col gap-2 border-t border-[#ccdbd1] pt-4 sm:flex-row">
+            <div className="flex flex-col gap-2 border-t border-[var(--color-status-success-border)] pt-4 sm:flex-row">
               <Link
                 href="/bookings"
                 className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
@@ -261,7 +261,7 @@ export function BookingRequestForm({
                   setSelectedVoucherId(null);
                   void loadVouchers();
                 }}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#ccdbd1] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[var(--color-status-success-border)] bg-white px-4 py-2 text-xs font-semibold text-[var(--color-navy)] transition-colors hover:bg-slate-50"
               >
                 Đặt khung ngày khác
               </button>

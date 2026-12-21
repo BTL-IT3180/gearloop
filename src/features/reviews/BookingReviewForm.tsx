@@ -156,7 +156,7 @@ export function BookingReviewForm({
         {hasReviewed ? (
           <div
             role="status"
-            className="space-y-2 rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-sm text-[var(--color-green)]"
+            className="space-y-2 rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-sm text-[var(--color-green)]"
           >
             <p className="font-semibold text-[var(--color-navy)]">
               Bạn đã gửi đánh giá cho lượt thuê này.

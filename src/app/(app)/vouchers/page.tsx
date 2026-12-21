@@ -105,7 +105,7 @@ export default async function VouchersPage() {
                     <CardTitle className="font-mono text-lg tracking-wide">
                       {voucher.code}
                     </CardTitle>
-                    <p className="mt-1 text-sm font-semibold text-[var(--color-accent)]">
+                    <p className="mt-1 text-sm font-semibold text-[var(--color-brand-hover)]">
                       Giảm {voucher.discountPercent}% tiền thuê
                     </p>
                   </div>

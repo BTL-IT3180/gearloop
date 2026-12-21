@@ -500,7 +500,7 @@ export function ConditionReportForm({
                       <label
                         className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                           draft.state === "OK"
-                            ? "border-[var(--color-green)] bg-[#edf4ef] text-[var(--color-green)]"
+                            ? "border-[var(--color-green)] bg-[var(--color-status-success-surface)] text-[var(--color-green)]"
                             : entryError?.state
                               ? "border-[var(--color-status-error)] bg-white text-[var(--color-text-main)]"
                               : "border-[var(--color-border-control)] bg-white text-[var(--color-text-main)]"
@@ -689,7 +689,7 @@ export function ConditionReportForm({
           {successMessage && (
             <div
               role="status"
-              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-sm font-medium text-[var(--color-green)]"
+              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-sm font-medium text-[var(--color-green)]"
             >
               {successMessage}
             </div>

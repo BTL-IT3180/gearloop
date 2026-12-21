@@ -230,7 +230,7 @@ export default async function BookingHandoverPage({
             <div
               role="region"
               aria-label="Mã xác thực nhận đồ (OTC)"
-              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
+              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
             >
               <p className="font-semibold text-[var(--color-navy)]">
                 Mã xác thực nhận đồ (OTC) — cung cấp cho người thuê tại điểm hẹn
@@ -248,7 +248,7 @@ export default async function BookingHandoverPage({
             <div
               role="region"
               aria-label="Mã xác thực trả đồ (OTC)"
-              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
+              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
             >
               <p className="font-semibold text-[var(--color-navy)]">
                 Mã xác thực trả đồ (OTC) — cung cấp cho chủ thiết bị tại điểm hẹn
@@ -263,7 +263,7 @@ export default async function BookingHandoverPage({
           )}
 
           {booking.returnedAt && booking.status === "RETURNED" && !claim && (
-            <div className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
+            <div className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
               Đã xác nhận trả đồ lúc{" "}
               <strong>{formatIsoVn(booking.returnedAt)}</strong>. Nếu không có
               khiếu nại trong{" "}
