@@ -91,11 +91,11 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     expect(await db.savedSearchAlertDelivery.count({ where: { alertId, itemId: matchingId } })).toBe(1);
 
     await page.goto("/notifications");
-    const notice = page.getByRole("option", { name: /Thiết bị mới khớp tìm kiếm đã lưu/ })
+    const notice = page.getByRole("option", { name: /Khớp tìm kiếm đã lưu/ })
       .filter({ hasText: matchingTitle });
     await expect(notice).toHaveCount(1);
     await notice.click();
-    const itemLink = page.getByRole("link", { name: "Xem thiết bị & kiểm tra lịch rảnh" });
+    const itemLink = page.getByRole("link", { name: "Xem thiết bị", exact: true });
     await expect(itemLink).toHaveAttribute("href", `/items/${matchingId}`);
     await itemLink.click();
     await expect(page.getByRole("heading", { name: matchingTitle, exact: true })).toBeVisible({ timeout: 20_000 });
@@ -116,7 +116,7 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     expect(await notifications(matchingId)).toEqual(original);
     await page.reload();
     await expect(notice).toHaveCount(1);
-    await expect(page.getByRole("button").filter({ hasText: laterTitle })).toHaveCount(0);
+    await expect(page.getByRole("option").filter({ hasText: laterTitle })).toHaveCount(0);
   } finally {
     try {
       if (renterId !== undefined) {

@@ -1,47 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { BookingStatus, Role } from "@prisma/client";
-import { formatDateTime, formatDay as formatDate, formatVnd } from "@/lib/format";
-import { bookingListAnchor } from "@/lib/booking-anchors";
+import type { Role } from "@prisma/client";
 import type { NotificationView } from "@/lib/notifications";
 import {
   applyNotificationRead,
   MARK_ALL_READ_LABEL,
   markNotificationsRead,
-  notificationKind,
   onNotificationRead,
 } from "@/lib/notification-events";
-import {
-  Badge,
-  type BadgeVariant,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-} from "@/components/ui";
-
-function bookingStatusVariant(status: BookingStatus): BadgeVariant {
-  switch (status) {
-    case "REQUESTED":
-    case "DEPOSIT_HELD":
-    case "RETURN_PENDING":
-      return "warning";
-    case "APPROVED":
-    case "PICKED_UP":
-    case "RETURNED":
-      return "info";
-    case "CLOSED":
-    case "RESOLVED":
-      return "success";
-    case "CANCELLED":
-    case "DISPUTED":
-      return "danger";
-  }
-}
+import { Button, Card, EmptyState } from "@/components/ui";
+import { NotificationDetail } from "./NotificationDetail";
+import { NotificationRow } from "./NotificationRow";
 
 type NotificationCenterProps = {
   readonly initialItems: NotificationView[];
@@ -114,13 +84,6 @@ function Inbox({
     }
     restoreFocus.current = false;
   }, [showDetail, active, items]);
-
-  const bookingListPath =
-    userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
-  const kind = selected && notificationKind(selected.code);
-  const claimHref =
-    selected && (kind === "claimOpened" || kind === "claimResolved") &&
-    !selected.href.startsWith("/notifications?") ? selected.href : null;
 
   function selectItem(item: NotificationView, open = true) {
     setSelectedId(item.id);
@@ -247,33 +210,7 @@ function Inbox({
                       : "border-l-transparent hover:bg-[var(--color-bg-subtle)]"
                   }`}
                 >
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex min-w-0 items-start gap-2">
-                      {!item.isRead && (
-                        <span className="mt-2 size-2 shrink-0 rounded-full bg-[var(--color-status-warning)]">
-                          <span className="sr-only">Chưa đọc</span>
-                        </span>
-                      )}
-                      <span className={`text-[var(--color-navy)] ${item.isRead ? "font-normal" : "font-bold"}`}>
-                        {item.title}
-                      </span>
-                    </div>
-                    {item.bookingSummary && (
-                      <Badge
-                        variant={bookingStatusVariant(item.bookingSummary.status)}
-                        size="sm"
-                        className="w-fit"
-                      >
-                        {item.bookingSummary.statusLabel}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-[var(--color-text-main)]">
-                    {item.message}
-                  </p>
-                  <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
-                    {formatDateTime(item.createdAt)}
-                  </p>
+                  <NotificationRow item={item} />
                 </button>
               );
             })}
@@ -294,127 +231,7 @@ function Inbox({
                   Quay lại danh sách
                 </Button>
               )}
-              <CardHeader>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <CardTitle className="min-w-0 break-words">
-                    {selected.title}
-                  </CardTitle>
-                  <Badge
-                    variant={selected.isRead ? "default" : "warning"}
-                    className="w-fit shrink-0"
-                  >
-                    {selected.isRead ? "Đã đọc" : "Chưa đọc"}
-                  </Badge>
-                </div>
-                <p className="text-xs leading-5 text-[var(--color-text-muted)]">
-                  {formatDateTime(selected.createdAt)}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4 text-sm leading-6 text-[var(--color-text-main)]">
-                <p>{selected.message}</p>
-
-                {selected.bookingSummary && (
-                  <div className="space-y-3 rounded-lg bg-[var(--color-bg-base)] p-4 text-xs">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <span className="font-semibold text-[var(--color-navy)]">
-                        Chi tiết lượt thuê #{selected.bookingSummary.id}
-                      </span>
-                      <Badge
-                        variant={bookingStatusVariant(
-                          selected.bookingSummary.status,
-                        )}
-                        size="sm"
-                        className="w-fit"
-                      >
-                        {selected.bookingSummary.statusLabel}
-                      </Badge>
-                    </div>
-                    <div className="grid gap-3 pt-1 leading-5 text-[var(--color-text-muted)] sm:grid-cols-2">
-                      <div>
-                        Thiết bị:{" "}
-                        <strong className="font-medium text-[var(--color-navy)]">
-                          {selected.bookingSummary.itemTitle}
-                        </strong>
-                      </div>
-                      <div>
-                        Người thuê:{" "}
-                        <strong className="font-medium text-[var(--color-navy)]">
-                          {selected.bookingSummary.renterName}
-                        </strong>
-                      </div>
-                      <div>
-                        Khung ngày:{" "}
-                        <strong className="font-medium text-[var(--color-navy)]">
-                          {formatDate(selected.bookingSummary.startDate)} –{" "}
-                          {formatDate(selected.bookingSummary.endDate)}
-                        </strong>
-                      </div>
-                      <div>
-                        Tổng thuê:{" "}
-                        <strong className="font-medium text-[var(--color-navy)] tabular-nums">
-                          {formatVnd(selected.bookingSummary.totalVnd)}
-                        </strong>
-                      </div>
-                      <div>
-                        Tiền cọc:{" "}
-                        <strong className="font-medium text-[var(--color-navy)] tabular-nums">
-                          {formatVnd(selected.bookingSummary.depositVnd)}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {kind === "request" && !selected.isActionable && (
-                      <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs font-medium leading-5 text-red-700">
-                        Yêu cầu thuê này không còn ở trạng thái chờ duyệt nên
-                        không mở thao tác duyệt/từ chối.
-                      </p>
-                    )}
-                  </div>
-                )}
-                {claimHref ? (
-                  <Link
-                    href={claimHref}
-                    className="inline-flex min-h-10 items-center font-semibold text-[var(--color-green)] underline underline-offset-4"
-                  >
-                    Xem khiếu nại
-                  </Link>
-                ) : bookingListPath && selected.bookingSummary && (
-                  <a
-                    href={`${bookingListPath}#${bookingListAnchor(selected.bookingSummary.id)}`}
-                    className="inline-flex min-h-10 items-center font-semibold text-[var(--color-green)] underline underline-offset-4"
-                  >
-                    Xem đơn thuê #{selected.bookingSummary.id}
-                  </a>
-                )}
-
-                {!selected.bookingSummary && selected.itemSummary && (
-                  <div className="rounded-lg bg-[var(--color-bg-base)] p-4 text-xs leading-5">
-                    <p>
-                      Thiết bị:{" "}
-                      <strong className="font-medium text-[var(--color-navy)]">
-                        {selected.itemSummary.title}
-                      </strong>{" "}
-                      ({selected.itemSummary.statusLabel})
-                    </p>
-                    {kind === "suspended" && (
-                      <Link
-                        href="/my-items"
-                        className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
-                      >
-                        Mở danh sách thiết bị của tôi
-                      </Link>
-                    )}
-                    {kind === "matched" && (
-                      <Link
-                        href={selected.href}
-                        className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
-                      >
-                        Xem thiết bị & kiểm tra lịch rảnh
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </CardContent>
+              <NotificationDetail item={selected} userRole={userRole} />
             </div>
           )}
         </Card>
