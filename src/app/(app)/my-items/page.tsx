@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
+import { ButtonLink, EmptyState } from "@/components/ui";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { OwnerItemCard } from "@/features/items/OwnerItemCard";
 import { getCurrentUser } from "@/lib/auth";
-import { errorMessage } from "@/lib/error-catalog";
 import { getTodayUtcDateString } from "@/lib/validation/item";
 import {
   listActivePickupPoints,
@@ -18,18 +18,7 @@ export default async function MyItemsPage() {
   }
 
   if (user.role !== "OWNER") {
-    return (
-      <div className="page-width py-6 md:py-10">
-        <Card className="mx-auto max-w-3xl">
-          <CardContent className="space-y-3 py-8">
-            <h1 className="text-xl font-semibold text-[var(--color-text-main)]">Thiết bị của tôi</h1>
-            <p role="alert" className="text-sm font-medium text-red-700">
-              {errorMessage("ERR-USR-008")}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <ForbiddenState requiredRoleLabel="chủ thiết bị" />;
   }
 
   const [items, pickupPoints] = await Promise.all([

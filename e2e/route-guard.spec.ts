@@ -25,7 +25,7 @@ for (const account of [
       expect(response?.status(), path).toBe(403);
       await expect(page).toHaveURL(path);
       await expect(page.getByRole("heading", { name: forbiddenHeading, level: 1 })).toBeVisible();
-      await expect(page.getByText("ERR-USR-008")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Về trang chủ" })).toBeVisible();
     }
 
     const api = await page.request.get("/api/admin/users");

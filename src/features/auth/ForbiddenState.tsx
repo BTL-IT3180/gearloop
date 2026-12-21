@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { errorCatalog } from "@/lib/error-catalog";
 
-export function ForbiddenState() {
-  const error = errorCatalog["ERR-USR-008"];
+export function ForbiddenState({
+  requiredRoleLabel = "quản trị viên",
+}: {
+  readonly requiredRoleLabel?: string;
+}) {
   return (
     <section className="state-page">
       <div className="state-content">
@@ -10,13 +12,15 @@ export function ForbiddenState() {
           403
         </div>
         <h1>Bạn không có quyền truy cập trang này.</h1>
-        <p>Trang này chỉ dành cho vai trò khác. Hãy quay lại khu vực của tài khoản bạn.</p>
+        <p>
+          Trang này chỉ dành cho {requiredRoleLabel}. Bạn có thể quay lại trang
+          chủ.
+        </p>
         <div className="state-actions">
           <Link className="action-link action-primary" href="/">
             Về trang chủ
           </Link>
         </div>
-        <span className="state-code">{error.message} · ERR-USR-008</span>
       </div>
     </section>
   );

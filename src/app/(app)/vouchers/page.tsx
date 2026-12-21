@@ -51,7 +51,7 @@ export default async function VouchersPage() {
   } catch (err) {
     if (err instanceof AppError) {
       if (err.status === 401) redirect("/login");
-      if (err.status === 403) return <ForbiddenState />;
+      if (err.status === 403) return <ForbiddenState requiredRoleLabel="người thuê" />;
     }
     throw err;
   }

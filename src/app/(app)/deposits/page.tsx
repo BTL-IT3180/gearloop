@@ -13,8 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { getCurrentUser } from "@/lib/auth";
-import { errorMessage } from "@/lib/error-catalog";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import { listUserDepositHistory } from "@/server/services/deposit-history.service";
@@ -32,15 +32,7 @@ export default async function DepositsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "OWNER" && user.role !== "RENTER") {
-    return (
-      <div className="page-width py-10">
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-[var(--color-status-error)]">
-            {errorMessage("ERR-USR-008")}
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <ForbiddenState requiredRoleLabel="chủ thiết bị hoặc người thuê" />;
   }
 
   const bookings = await listUserDepositHistory(user);

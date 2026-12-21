@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, CardContent } from "@/components/ui";
+import { ForbiddenState } from "@/features/auth/ForbiddenState";
 import { OwnerUtilizationTable } from "@/features/items/OwnerUtilizationTable";
 import { getCurrentUser } from "@/lib/auth";
-import { errorMessage } from "@/lib/error-catalog";
 import { getTodayUtcDateString } from "@/lib/validation/item";
 import { getOwnerUtilizationAnalytics } from "@/server/services/owner-utilization.service";
 
@@ -16,20 +15,7 @@ export default async function OwnerUtilizationPage() {
   }
 
   if (user.role !== "OWNER") {
-    return (
-      <div className="page-width py-6 md:py-10">
-        <Card className="mx-auto max-w-3xl">
-          <CardContent className="space-y-3 py-8">
-            <h1 className="text-xl font-semibold text-[var(--color-text-main)]">
-              Thống kê mức độ sử dụng thiết bị
-            </h1>
-            <p role="alert" className="text-sm font-medium text-red-700">
-              {errorMessage("ERR-USR-008")}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <ForbiddenState requiredRoleLabel="chủ thiết bị" />;
   }
 
   const todayUtc = getTodayUtcDateString();

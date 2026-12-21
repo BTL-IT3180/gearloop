@@ -110,7 +110,9 @@ test("US-017 (#319): OWNER views 50% and N/A utilization, validates ranges, and 
     // 2. RENTER bị chặn ERR-USR-008 ở cả UI và API (403)
     await signIn(renter, "an@gearloop.local");
     await renter.goto("/my-items/utilization");
-    await expect(renter.locator("main").getByRole("alert")).toContainText("không có quyền");
+    await expect(
+      renter.getByRole("heading", { name: "Bạn không có quyền truy cập trang này." }),
+    ).toBeVisible();
     expect((await renter.request.get("/api/owner/analytics/utilization")).status()).toBe(403);
 
     // 3. OWNER đi từ /my-items -> /my-items/utilization, lọc khoảng d0..dEnd

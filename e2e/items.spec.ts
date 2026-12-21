@@ -35,12 +35,12 @@ test("blocks RENTER from accessing owner item pages and creating items", async (
 
   await page.goto("/items/new");
   await expect(
-    page.getByText("Bạn không có quyền thực hiện thao tác này."),
+    page.getByRole("heading", { name: "Bạn không có quyền truy cập trang này." }),
   ).toBeVisible();
 
   await page.goto("/my-items");
   await expect(
-    page.getByText("Bạn không có quyền thực hiện thao tác này."),
+    page.getByRole("heading", { name: "Bạn không có quyền truy cập trang này." }),
   ).toBeVisible();
 
   const postRes = await page.request.post("/api/items", {
