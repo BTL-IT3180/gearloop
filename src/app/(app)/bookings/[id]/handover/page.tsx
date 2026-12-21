@@ -7,11 +7,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
+import { Icon } from "@/components/ui/icon";
 import { ConditionReportForm } from "@/features/bookings/ConditionReportForm";
 import { ConditionReportView } from "@/features/bookings/ConditionReportView";
 import { OpenClaimForm } from "@/features/disputes/OpenClaimForm";
 import { BookingReviewForm } from "@/features/reviews/BookingReviewForm";
-import { formatDayRange, formatVnd } from "@/features/items/format";
+import { formatDateTime as formatIsoVn, formatDayRange, formatVnd } from "@/lib/format";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
@@ -23,21 +24,6 @@ import {
 } from "@/server/services/review.service";
 
 export const dynamic = "force-dynamic";
-
-const vnDateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
-
-function formatIsoVn(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return vnDateTimeFormatter.format(date);
-}
 
 function statusVariant(
   status: string,
@@ -146,9 +132,10 @@ export default async function BookingHandoverPage({
         <div>
           <Link
             href={backHref}
-            className="text-sm font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-main)] hover:text-[var(--color-brand-hover)]"
           >
-            ← {backLabel}
+            <Icon name="arrow" size={16} className="rotate-180" />
+            {backLabel}
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-navy)]">
             Biên bản giao nhận · Đơn #{booking.id}
@@ -230,7 +217,7 @@ export default async function BookingHandoverPage({
             <div
               role="region"
               aria-label="Mã xác thực nhận đồ (OTC)"
-              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
+              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
             >
               <p className="font-semibold text-[var(--color-navy)]">
                 Mã xác thực nhận đồ (OTC) — cung cấp cho người thuê tại điểm hẹn
@@ -248,7 +235,7 @@ export default async function BookingHandoverPage({
             <div
               role="region"
               aria-label="Mã xác thực trả đồ (OTC)"
-              className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
+              className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]"
             >
               <p className="font-semibold text-[var(--color-navy)]">
                 Mã xác thực trả đồ (OTC) — cung cấp cho chủ thiết bị tại điểm hẹn
@@ -263,7 +250,7 @@ export default async function BookingHandoverPage({
           )}
 
           {booking.returnedAt && booking.status === "RETURNED" && !claim && (
-            <div className="rounded-lg border border-[#ccdbd1] bg-[#edf4ef] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
+            <div className="rounded-lg border border-[var(--color-status-success-border)] bg-[var(--color-status-success-surface)] px-4 py-3 text-xs leading-5 text-[var(--color-green)]">
               Đã xác nhận trả đồ lúc{" "}
               <strong>{formatIsoVn(booking.returnedAt)}</strong>. Nếu không có
               khiếu nại trong{" "}

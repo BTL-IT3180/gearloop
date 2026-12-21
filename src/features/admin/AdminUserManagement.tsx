@@ -11,7 +11,7 @@ import {
   EmptyState,
   Input,
 } from "@/components/ui";
-import { formatDayRange } from "@/features/items/format";
+import { formatDateTime, formatDayRange } from "@/lib/format";
 import type { ApiFailure, ApiSuccess } from "@/lib/api-response";
 import { errorMessage } from "@/lib/error-catalog";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
@@ -22,12 +22,6 @@ import {
 import type { AdminUserView } from "@/server/services/admin-user.service";
 
 type StatusFilter = "ALL" | "ACTIVE" | "LOCKED";
-
-const auditDateTime = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
 
 export function AdminUserManagement({
   initialUsers,
@@ -316,9 +310,7 @@ export function AdminUserManagement({
                           ? "Khóa tài khoản"
                           : "Mở khóa tài khoản"}{" "}
                         vào{" "}
-                        {auditDateTime.format(
-                          new Date(user.lastModeration.createdAt),
-                        )}
+                        {formatDateTime(user.lastModeration.createdAt)}
                         {user.lastModeration.actorName
                           ? ` bởi ${user.lastModeration.actorName}`
                           : ""}

@@ -1,7 +1,8 @@
-import type { Role } from "@prisma/client";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Badge, Card, CardContent } from "@/components/ui";
+import { Card, CardContent } from "@/components/ui";
+import { Icon } from "@/components/ui/icon";
+import { RoleBadge } from "@/components/layout/role-badge";
 import { UserReviewSummaryCard } from "@/features/reviews/UserReviewSummaryCard";
 import { getCurrentUser } from "@/lib/auth";
 import { AppError } from "@/server/errors";
@@ -11,12 +12,6 @@ import {
 } from "@/server/services/review.service";
 
 export const dynamic = "force-dynamic";
-
-const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: "Quản trị viên",
-  OWNER: "Chủ thiết bị",
-  RENTER: "Người thuê",
-};
 
 export default async function UserProfilePage({
   params,
@@ -90,9 +85,10 @@ export default async function UserProfilePage({
         <div>
           <Link
             href={backHref}
-            className="text-sm font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-main)] hover:text-[var(--color-brand-hover)]"
           >
-            ← {backLabel}
+            <Icon name="arrow" size={16} className="rotate-180" />
+            {backLabel}
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-navy)]">
             Hồ sơ người dùng — {profile.user.fullName}
@@ -103,9 +99,9 @@ export default async function UserProfilePage({
               : "Thông tin hồ sơ và uy tín tổng hợp theo quyền truy cập của bạn."}
           </p>
         </div>
-        <Badge variant="info" className="w-fit shrink-0">
-          {ROLE_LABELS[profile.user.role]}
-        </Badge>
+        <div className="w-fit shrink-0">
+          <RoleBadge role={profile.user.role} />
+        </div>
       </div>
 
       <UserReviewSummaryCard summary={profile.summary} />

@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BookingStatus, Role } from "@prisma/client";
+import { formatDateTime, formatDay as formatDate, formatVnd } from "@/lib/format";
 import { bookingListAnchor } from "@/lib/booking-anchors";
 import type { NotificationView } from "@/lib/notifications";
+import {
+  applyNotificationRead,
+  MARK_ALL_READ_LABEL,
+  markNotificationsRead,
+  notificationKind,
+  onNotificationRead,
+} from "@/lib/notification-events";
 import {
   Badge,
   type BadgeVariant,
@@ -15,6 +23,7 @@ import {
   CardTitle,
   EmptyState,
 } from "@/components/ui";
+import { NotificationRow } from "./NotificationRow";
 
 function bookingStatusVariant(status: BookingStatus): BadgeVariant {
   switch (status) {
@@ -35,103 +44,101 @@ function bookingStatusVariant(status: BookingStatus): BadgeVariant {
   }
 }
 
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
-
-function formatDate(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : yyyyMmDd;
-}
-
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString("vi-VN")} ₫`;
-}
-
-export function NotificationCenter({
-  initialItems,
-  initialUnreadCount,
-  initialSelectedId,
-  userRole,
-}: {
+type NotificationCenterProps = {
   readonly initialItems: NotificationView[];
   readonly initialUnreadCount: number;
   readonly initialSelectedId: number | null;
   readonly userRole: Role;
-}) {
+};
+
+export function NotificationCenter(props: NotificationCenterProps) {
+  return <Inbox key={props.initialSelectedId} {...props} />;
+}
+
+const narrowScreen = "(width < 48rem)";
+
+function subscribeToScreen(onChange: () => void) {
+  const media = window.matchMedia(narrowScreen);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function Inbox({
+  initialItems,
+  initialUnreadCount,
+  initialSelectedId,
+  userRole,
+}: NotificationCenterProps) {
   const [items, setItems] = useState<NotificationView[]>(initialItems);
   const [unreadCount, setUnreadCount] = useState<number>(initialUnreadCount);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [selectedId, setSelectedId] = useState<number | null>(
     initialSelectedId ?? initialItems[0]?.id ?? null,
   );
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const mobile = useSyncExternalStore(
+    subscribeToScreen,
+    () => window.matchMedia(narrowScreen).matches,
+    () => false,
+  );
+  const [detailOpen, setDetailOpen] = useState(
+    () => initialSelectedId !== null && initialItems.some((item) => item.id === initialSelectedId),
+  );
+  const selectedOption = useRef<HTMLButtonElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const unreadFilter = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const [markingAll, setMarkingAll] = useState(false);
+
+  useEffect(() => onNotificationRead((update) => {
+    if (selectedOption.current === document.activeElement) restoreFocus.current = true;
+    setUnreadCount(update.unreadCount);
+    setItems((prev) => applyNotificationRead(prev, update));
+  }), []);
 
   const visibleItems =
     filter === "unread" ? items.filter((item) => !item.isRead) : items;
-  const selected =
-    items.find((item) => item.id === selectedId) ?? visibleItems[0] ?? null;
+  const active = visibleItems.find((item) => item.id === selectedId) ?? visibleItems[0];
   const missingSelected =
     initialSelectedId !== null &&
     !items.some((item) => item.id === initialSelectedId);
+  // An opened mobile detail outlives its row in the unread filter.
+  const showDetail = mobile && detailOpen;
+  const selected = showDetail ? items.find((item) => item.id === selectedId) : active;
+
+  useEffect(() => {
+    if (showDetail) backButton.current?.focus();
+  }, [showDetail]);
+
+  useEffect(() => {
+    if (!showDetail && restoreFocus.current) {
+      (selectedOption.current ?? unreadFilter.current)?.focus();
+    }
+    restoreFocus.current = false;
+  }, [showDetail, active, items]);
+
   const bookingListPath =
     userRole === "OWNER" ? "/requests" : userRole === "RENTER" ? "/bookings" : null;
-  const claimHref = selected && (selected.code === "NTF-010" || selected.code === "NTF-011") &&
+  const kind = selected && notificationKind(selected.code);
+  const claimHref =
+    selected && (kind === "claimOpened" || kind === "claimResolved") &&
     !selected.href.startsWith("/notifications?") ? selected.href : null;
 
-  async function markRead(item: NotificationView) {
+  function selectItem(item: NotificationView, open = true) {
     setSelectedId(item.id);
-    if (item.isRead || busyId === item.id) return;
+    setDetailOpen(mobile && open);
+    if (open && !item.isRead) void markNotificationsRead(item.id);
+  }
 
-    setBusyId(item.id);
-    try {
-      const response = await fetch(`/api/notifications/${item.id}/read`, {
-        method: "POST",
-      });
-      if (!response.ok) return;
-      const body = (await response.json()) as {
-        data?: { notification: NotificationView; unreadCount: number };
-      };
-      if (body.data) {
-        setUnreadCount(body.data.unreadCount);
-        setItems((prev) =>
-          prev.map((entry) =>
-            entry.id === item.id ? body.data!.notification : entry,
-          ),
-        );
-      }
-    } finally {
-      setBusyId(null);
-    }
+  function changeFilter(next: "all" | "unread") {
+    setDetailOpen(false);
+    setFilter(next);
   }
 
   async function handleMarkAllRead() {
     if (unreadCount === 0 || markingAll) return;
     setMarkingAll(true);
     try {
-      const response = await fetch("/api/notifications/read-all", {
-        method: "POST",
-      });
-      if (!response.ok) return;
-      const now = new Date().toISOString();
-      setUnreadCount(0);
-      setItems((prev) =>
-        prev.map((entry) => ({
-          ...entry,
-          isRead: true,
-          readAt: entry.readAt ?? now,
-        })),
-      );
+      await markNotificationsRead("all");
     } finally {
       setMarkingAll(false);
     }
@@ -157,17 +164,18 @@ export function NotificationCenter({
             variant={filter === "all" ? "primary" : "secondary"}
             className="min-h-10 w-full sm:w-auto"
             aria-pressed={filter === "all"}
-            onClick={() => setFilter("all")}
+            onClick={() => changeFilter("all")}
           >
             Tất cả ({items.length})
           </Button>
           <Button
+            ref={unreadFilter}
             type="button"
             size="sm"
             variant={filter === "unread" ? "primary" : "secondary"}
             className="min-h-10 w-full sm:w-auto"
             aria-pressed={filter === "unread"}
-            onClick={() => setFilter("unread")}
+            onClick={() => changeFilter("unread")}
           >
             Chưa đọc ({unreadCount})
           </Button>
@@ -180,7 +188,7 @@ export function NotificationCenter({
               isLoading={markingAll}
               onClick={() => void handleMarkAllRead()}
             >
-              Đánh dấu tất cả đã đọc
+              {MARK_ALL_READ_LABEL}
             </Button>
           )}
         </div>
@@ -195,7 +203,7 @@ export function NotificationCenter({
         </div>
       )}
 
-      {visibleItems.length === 0 ? (
+      {!selected ? (
         <EmptyState
           title={
             filter === "unread"
@@ -209,66 +217,58 @@ export function NotificationCenter({
           }
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-          <div className="min-w-0 space-y-3">
-            {visibleItems.map((item) => {
-              const isSelected = selected?.id === item.id;
+        <Card className="grid overflow-clip wrap-anywhere md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <div
+            role="listbox"
+            aria-label="Danh sách thông báo"
+            className={`min-w-0 divide-y divide-[var(--color-border-subtle)] md:border-r md:border-[var(--color-border-subtle)] ${showDetail ? "hidden" : ""}`}
+          >
+            {visibleItems.map((item, index) => {
+              const isSelected = active?.id === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => void markRead(item)}
-                  className={`w-full rounded-lg border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${
+                  ref={isSelected ? selectedOption : null}
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => selectItem(item)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                    event.preventDefault();
+                    const next = visibleItems[index + (event.key === "ArrowDown" ? 1 : -1)];
+                    if (!next) return;
+                    restoreFocus.current = true;
+                    selectItem(next, !mobile);
+                  }}
+                  className={`block w-full border-l-4 p-4 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-navy)] ${
                     isSelected
-                      ? "border-[#a9c5b6] bg-[#edf4ef]"
-                      : item.isRead
-                        ? "border-[var(--color-border-subtle)] bg-white hover:border-[#bbc8cc]"
-                        : "border-amber-300 bg-amber-50/60 hover:border-amber-400"
+                      ? "border-l-[var(--color-brand-primary)] bg-[var(--color-brand-light)]"
+                      : "border-l-transparent hover:bg-[var(--color-bg-subtle)]"
                   }`}
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex min-w-0 items-start gap-2">
-                      {!item.isRead && (
-                        <span
-                          className="mt-2 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500"
-                          aria-label="Chưa đọc"
-                        />
-                      )}
-                      <span className="break-words font-semibold text-[var(--color-navy)]">
-                        {item.title}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="default" size="sm">
-                        {item.code}
-                      </Badge>
-                      {item.bookingSummary && (
-                        <Badge
-                          variant={bookingStatusVariant(
-                            item.bookingSummary.status,
-                          )}
-                          size="sm"
-                        >
-                          {item.bookingSummary.statusLabel}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <p className="mt-3 text-sm leading-6 text-[var(--color-text-main)]">
-                    {item.message}
-                  </p>
-                  <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
-                    {formatDateTime(item.createdAt)}
-                    {item.isRead ? " · Đã đọc" : " · Chưa đọc"}
-                  </p>
+                  <NotificationRow item={item} />
                 </button>
               );
             })}
           </div>
 
-          {selected && (
-            <Card className="h-fit min-w-0 lg:sticky lg:top-6">
+          {(!mobile || showDetail) && (
+            <div className="h-fit min-w-0 md:sticky md:top-34">
+              {showDetail && (
+                <Button
+                  ref={backButton}
+                  variant="ghost"
+                  className="ml-1 mt-2"
+                  onClick={() => {
+                    restoreFocus.current = true;
+                    setDetailOpen(false);
+                  }}
+                >
+                  Quay lại danh sách
+                </Button>
+              )}
               <CardHeader>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <CardTitle className="min-w-0 break-words">
@@ -282,7 +282,6 @@ export function NotificationCenter({
                   </Badge>
                 </div>
                 <p className="text-xs leading-5 text-[var(--color-text-muted)]">
-                  Mã sự kiện: {selected.code} ·{" "}
                   {formatDateTime(selected.createdAt)}
                 </p>
               </CardHeader>
@@ -339,7 +338,7 @@ export function NotificationCenter({
                       </div>
                     </div>
 
-                    {selected.code === "NTF-001" && !selected.isActionable && (
+                    {kind === "request" && !selected.isActionable && (
                       <p className="border-t border-[var(--color-border-subtle)] pt-3 text-xs font-medium leading-5 text-red-700">
                         Yêu cầu thuê này không còn ở trạng thái chờ duyệt nên
                         không mở thao tác duyệt/từ chối.
@@ -372,7 +371,7 @@ export function NotificationCenter({
                       </strong>{" "}
                       ({selected.itemSummary.statusLabel})
                     </p>
-                    {selected.code === "NTF-013" && (
+                    {kind === "suspended" && (
                       <Link
                         href="/my-items"
                         className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
@@ -380,7 +379,7 @@ export function NotificationCenter({
                         Mở danh sách thiết bị của tôi
                       </Link>
                     )}
-                    {selected.code === "NTF-014" && (
+                    {kind === "matched" && (
                       <Link
                         href={selected.href}
                         className="mt-3 inline-block font-semibold text-[var(--color-green)] underline underline-offset-4"
@@ -391,9 +390,9 @@ export function NotificationCenter({
                   </div>
                 )}
               </CardContent>
-            </Card>
+            </div>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );

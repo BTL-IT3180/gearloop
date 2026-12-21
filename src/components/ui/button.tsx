@@ -1,4 +1,5 @@
-import React, { type ButtonHTMLAttributes, forwardRef } from "react";
+import Link, { type LinkProps } from "next/link";
+import React, { type AnchorHTMLAttributes, type ButtonHTMLAttributes, forwardRef } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -8,6 +9,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   isLoading?: boolean;
   fullWidth?: boolean;
+}
+
+export interface ButtonLinkProps
+  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">,
+    Pick<LinkProps, "prefetch" | "replace" | "scroll"> {
+  href: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  fullWidth?: boolean;
+  /** Dùng <a> thuần thay vì Next.js <Link> khi cần reset form / full reload (vd: Xóa bộ lọc). */
+  native?: boolean;
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
@@ -24,10 +36,24 @@ const variantStyles: Record<ButtonVariant, string> = {
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5",
-  md: "h-9.5 px-4 text-sm gap-2",
-  lg: "h-11 px-5 text-base gap-2.5",
+  sm: "min-h-11 sm:min-h-8 px-3 text-xs gap-1.5",
+  md: "min-h-11 sm:min-h-10 px-4 text-sm gap-2",
+  lg: "min-h-11 px-5 text-base gap-2.5",
 };
+
+export function buttonClasses({
+  variant = "primary",
+  size = "md",
+  fullWidth = false,
+  className = "",
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  fullWidth?: boolean;
+  className?: string;
+}): string {
+  return `inline-flex items-center justify-center whitespace-nowrap ui-button font-semibold rounded-lg transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${variantStyles[variant]} ${sizeStyles[size]} ${fullWidth ? "w-full" : ""} ${className}`;
+}
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
@@ -52,9 +78,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={isLoading ? "true" : undefined}
-        className={`inline-flex items-center justify-center ui-button font-semibold rounded-lg transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${
-          variantStyles[variant]
-        } ${sizeStyles[size]} ${fullWidth ? "w-full" : ""} ${className}`}
+        className={buttonClasses({ variant, size, fullWidth, className })}
         {...props}
       >
         {isLoading && (
@@ -87,3 +111,46 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 );
 
 Button.displayName = "Button";
+
+export const ButtonLink = forwardRef<HTMLAnchorElement, ButtonLinkProps>(
+  (
+    {
+      href,
+      className = "",
+      variant = "primary",
+      size = "md",
+      fullWidth = false,
+      native = false,
+      prefetch,
+      replace,
+      scroll,
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    const classes = buttonClasses({ variant, size, fullWidth, className });
+    if (native) {
+      return (
+        <a ref={ref} href={href} className={classes} {...props}>
+          {children}
+        </a>
+      );
+    }
+    return (
+      <Link
+        ref={ref}
+        href={href}
+        prefetch={prefetch}
+        replace={replace}
+        scroll={scroll}
+        className={classes}
+        {...props}
+      >
+        {children}
+      </Link>
+    );
+  }
+);
+
+ButtonLink.displayName = "ButtonLink";

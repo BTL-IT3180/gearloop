@@ -12,6 +12,7 @@ import {
   Input,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
+import { formatDayRange } from "@/lib/format";
 
 type SaveSearchAlertCardProps = {
   readonly query?: string;
@@ -80,7 +81,7 @@ export function SaveSearchAlertCard({
 
       setConsentAccepted(false);
       setSavedNotice(
-        `Đã lưu cảnh báo tìm kiếm (#${body.data.id}) cho khung ngày ${body.data.fromDate} – ${body.data.toDate}.`,
+        `Đã lưu cảnh báo tìm kiếm (#${body.data.id}) cho khung ngày ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
       );
     } catch {
       setError("Không thể kết nối máy chủ để lưu cảnh báo. Vui lòng thử lại.");
@@ -92,7 +93,7 @@ export function SaveSearchAlertCard({
   return (
     <Card className="mt-6 border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle as="h2" className="flex items-center gap-2 text-base">
           <Icon name="bell" size={18} />
           Nhận cảnh báo khi có thiết bị phù hợp mới
         </CardTitle>

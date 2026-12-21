@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { MAX_SAVED_SEARCH_ALERTS_PER_RENTER } from "@/lib/validation/saved-search-alert";
 import type { SavedSearchAlertView } from "@/server/services/saved-search-alert.service";
 import {
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardDescription,
@@ -14,24 +14,7 @@ import {
   EmptyState,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
-
-function formatDate(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : yyyyMmDd;
-}
-
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
+import { formatDateTime, formatDay as formatDate } from "@/lib/format";
 
 export function SavedSearchAlertsSection({
   initialAlerts,
@@ -113,12 +96,9 @@ export function SavedSearchAlertsSection({
               title="Chưa có cảnh báo tìm kiếm nào"
               description="Bạn có thể tìm kiếm thiết bị, chọn khung ngày và đồng ý lưu cảnh báo trên trang Tin cho thuê."
               action={
-                <Link
-                  href="/items"
-                  className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-brand-hover)]"
-                >
+                <ButtonLink href="/items" variant="primary">
                   Tìm thiết bị để lưu cảnh báo
-                </Link>
+                </ButtonLink>
               }
             />
           ) : (
