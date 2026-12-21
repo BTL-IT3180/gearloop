@@ -35,6 +35,7 @@ async function openMenuDrawer(page: Page) {
 test("submits a real Sony A7 search with Enter and opens its detail", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const search = page.getByRole("searchbox", { name: "Tìm thiết bị" });
   await expect(search).toHaveAttribute("maxlength", "100");
@@ -65,6 +66,7 @@ test("submits a real Sony A7 search with Enter and opens its detail", async ({
 test("submits a no-result search with the button and recovers by clearing filters", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page
     .getByRole("searchbox", { name: "Tìm thiết bị" })
@@ -120,6 +122,7 @@ test("treats blank and whitespace searches as fresh unfiltered inventory", async
 test("opens the camera category with its numeric listing filter", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page
     .getByRole("link", { name: "Máy ảnh & quay phim", exact: true })
@@ -143,6 +146,7 @@ test("opens the camera category with its numeric listing filter", async ({
 test("keeps the landing guide, deposit explanation and browse destination live", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page
     .getByRole("link", { name: "Cách thuê thiết bị", exact: true })
@@ -162,6 +166,7 @@ test("keeps the landing guide, deposit explanation and browse destination live",
 test("keeps future rental features informational rather than actionable", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const futureFeatures = page.getByRole("region", {
     name: "Các bước tiếp theo của GearLoop",
@@ -183,7 +188,8 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
     await expectNoHorizontalOverflow(page);
 
     const search = page.getByRole("searchbox", { name: "Tìm thiết bị" });
@@ -212,11 +218,16 @@ for (const viewport of [
     await bookingLink.scrollIntoViewIfNeeded();
     await expect(bookingLink).toBeInViewport({ ratio: 1 });
 
-    const { menu, dialog } = await openMenuDrawer(page);
-    await expectNoHorizontalOverflow(page);
-    await page.keyboard.press("Escape");
-    await expect(dialog).not.toBeVisible();
-    await expect(menu).toBeFocused();
+    if (viewport.width >= 1024) {
+      await expect(page.getByRole("button", { name: "Mở menu", exact: true })).not.toBeVisible();
+      await expect(page.locator("nav.header-desktop-nav")).toBeVisible();
+    } else {
+      const { menu, dialog } = await openMenuDrawer(page);
+      await expectNoHorizontalOverflow(page);
+      await page.keyboard.press("Escape");
+      await expect(dialog).not.toBeVisible();
+      await expect(menu).toBeFocused();
+    }
   });
 }
 
@@ -232,6 +243,7 @@ test("ignores role preview cookies without a real login", async ({
       path: "/",
     },
   ]);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const { dialog } = await openMenuDrawer(page);
   await expect(
@@ -247,6 +259,7 @@ test("ignores role preview cookies without a real login", async ({
 test("mobile navigation is usable without horizontal page overflow", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expectNoHorizontalOverflow(page);

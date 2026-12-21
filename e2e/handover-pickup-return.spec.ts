@@ -1,6 +1,7 @@
 import { unlinkSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 import { PrismaClient } from "@prisma/client";
 
 // PNG 1x1 hợp lệ
@@ -90,7 +91,7 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
       return: { code: string };
     };
     await expect(pickupOtcRegion).toContainText(otcPair.pickup.code);
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
 
     // 1. Renter mở /bookings -> đi tới /bookings/:id/handover
@@ -167,7 +168,7 @@ test("completes E3-F1 pickup and E3-F2 return handover flow with uploaded PNG pr
     await expect(page.getByText("Đang thuê", { exact: true })).toBeVisible();
 
     // 2. Owner đăng xuất/đăng nhập -> /requests -> Xác nhận trả đồ
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
     await signIn(page, "mai@gearloop.local");
     await page.goto("/requests");
