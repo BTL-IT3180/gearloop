@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { BookingStatus, Role } from "@prisma/client";
+import { formatDateTime, formatDay as formatDate, formatVnd } from "@/lib/format";
 import { bookingListAnchor } from "@/lib/booking-anchors";
 import {
   dispatchNotificationsUpdated,
@@ -36,28 +37,6 @@ function bookingStatusVariant(status: BookingStatus): BadgeVariant {
     case "DISPUTED":
       return "danger";
   }
-}
-
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(date);
-}
-
-function formatDate(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : yyyyMmDd;
-}
-
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString("vi-VN")} ₫`;
 }
 
 export function NotificationCenter({

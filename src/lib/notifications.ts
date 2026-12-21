@@ -1,5 +1,6 @@
 import type { BookingStatus, ClaimStatus, ItemStatus } from "@prisma/client";
 import { bookingListAnchor } from "./booking-anchors";
+import { formatDay, formatVnd } from "./format";
 
 /**
  * 13 mã sự kiện thông báo đang kích hoạt (12 mã B3 + NTF-014 cho US-014).
@@ -125,14 +126,7 @@ function toIsoString(value: Date | string): string {
 }
 
 function toUtcDateLabel(value: Date | string): string {
-  const iso = toIsoString(value).slice(0, 10);
-  const [year, month, day] = iso.split("-");
-  if (!year || !month || !day) return iso;
-  return `${day}/${month}/${year}`;
-}
-
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString("vi-VN")} ₫`;
+  return formatDay(toIsoString(value));
 }
 
 function isPendingOwnerReview(status: BookingStatus): boolean {
