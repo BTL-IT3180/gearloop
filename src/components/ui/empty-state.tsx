@@ -6,6 +6,7 @@ export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
   description?: string;
   icon?: React.ReactNode;
   action?: React.ReactNode;
+  as?: "h2" | "h3" | "h4" | "p";
 }
 
 export function EmptyState({
@@ -14,6 +15,7 @@ export function EmptyState({
   description,
   icon,
   action,
+  as: Heading = "h3",
   ...props
 }: EmptyStateProps) {
   return (
@@ -25,7 +27,7 @@ export function EmptyState({
         {icon ?? <Icon name="box" size={24} />}
       </div>
 
-      <h4 className="text-base font-semibold text-[var(--color-text-main)] mb-1">{title}</h4>
+      <Heading className="text-base font-semibold text-[var(--color-text-main)] mb-1">{title}</Heading>
 
       {description && (
         <p className="max-w-sm text-sm text-[var(--color-text-muted)] mb-5 leading-normal">

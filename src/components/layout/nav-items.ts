@@ -1,5 +1,13 @@
 export type UserRole = "ADMIN" | "OWNER" | "RENTER";
 
+export const ROLE_LABELS: Record<UserRole, string> = {
+  ADMIN: "Quản trị viên",
+  OWNER: "Chủ thiết bị",
+  RENTER: "Người thuê",
+};
+
+export const GUEST_ROLE_LABEL = "Khách";
+
 export interface NavLinkItem {
   readonly label: string;
   readonly href: string;
