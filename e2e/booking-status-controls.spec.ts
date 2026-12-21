@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 import { PrismaClient } from "@prisma/client";
 
 async function signIn(page: Page, email: string) {
@@ -105,7 +106,7 @@ test("shows enabled owner and renter actions only for actionable booking states"
       }),
     ).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
     await signIn(page, "an@gearloop.local");
     await page.goto("/bookings");

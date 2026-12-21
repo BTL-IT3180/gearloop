@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
 import { logoutAction } from "@/features/auth/actions";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { ROLE_NAVIGATION } from "./nav-items";
+import { Badge } from "../ui/badge";
 import { Icon } from "../ui/icon";
 
 const labels = {
@@ -22,11 +23,48 @@ async function signOutAndReload(): Promise<void> {
   window.location.assign("/");
 }
 
+function getUserInitial(name: string | null | undefined): string {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) return "G";
+  return trimmed.charAt(0).toUpperCase();
+}
+
 export function Navbar({ user }: { readonly user: CurrentUser | null }) {
   const drawer = useRef<HTMLDialogElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const links = user ? ROLE_NAVIGATION[user.role] : [];
   const close = () => drawer.current?.close();
+
+  useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [accountMenuOpen]);
+
   return (
     <header className="site-header" id="dau-trang">
       <a className="skip-link" href="#noi-dung">
@@ -63,18 +101,56 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           {user ? (
             <div className="header-account-signed-in">
               <NotificationBell />
-              <div className="header-account-meta">
-                <Link
-                  href={`/users/${user.id}`}
-                  className="account-identity underline-offset-2 hover:underline"
+              <div className="account-menu" ref={accountMenuRef}>
+                <button
+                  type="button"
+                  className="account-menu-trigger"
+                  aria-label="Tài khoản"
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  onClick={() => setAccountMenuOpen((prev) => !prev)}
                 >
-                  {user.name} · {labels[user.role]}
-                </Link>
-                <form action={signOutAndReload}>
-                  <button className="logout-button" type="submit">
-                    Đăng xuất <Icon name="logout" size={15} />
-                  </button>
-                </form>
+                  <span className="account-avatar" aria-hidden="true">
+                    {getUserInitial(user.name)}
+                  </span>
+                  <span className="account-identity">
+                    <span className="account-identity-name">{user.name}</span>
+                    <Badge variant="default" size="sm" className="account-role-badge">
+                      {labels[user.role]}
+                    </Badge>
+                  </span>
+                  <span className="account-menu-chevron" aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+                {accountMenuOpen && (
+                  <div
+                    className="account-menu-panel"
+                    role="menu"
+                    aria-label="Tài khoản"
+                  >
+                    <Link
+                      role="menuitem"
+                      href={`/users/${user.id}`}
+                      className="account-menu-item"
+                      onClick={() => setAccountMenuOpen(false)}
+                    >
+                      Hồ sơ của tôi
+                    </Link>
+                    <form
+                      action={signOutAndReload}
+                      onSubmit={() => setAccountMenuOpen(false)}
+                    >
+                      <button
+                        role="menuitem"
+                        type="submit"
+                        className="account-menu-signout"
+                      >
+                        Đăng xuất <Icon name="logout" size={15} />
+                      </button>
+                    </form>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -95,6 +171,63 @@ export function Navbar({ user }: { readonly user: CurrentUser | null }) {
           <Icon name="menu" />
         </button>
       </div>
+
+      <nav aria-label="Điều hướng chính" className="header-desktop-nav">
+        <div className="page-width desktop-nav-list">
+          {user ? (
+            <>
+              {links.map((item) =>
+                item.enabled ? (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`desktop-nav-link${pathname === item.href ? " is-active" : ""}`}
+                    aria-current={pathname === item.href ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                ) : (
+                  <span className="desktop-nav-upcoming" key={item.href}>
+                    {item.label}
+                    <small>Coming soon</small>
+                  </span>
+                ),
+              )}
+              <Link
+                href="/notifications"
+                className={`desktop-nav-link${pathname === "/notifications" ? " is-active" : ""}`}
+                aria-current={pathname === "/notifications" ? "page" : undefined}
+              >
+                Thông báo
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/"
+                className={`desktop-nav-link${pathname === "/" ? " is-active" : ""}`}
+                aria-current={pathname === "/" ? "page" : undefined}
+              >
+                Trang chủ
+              </Link>
+              <Link href="/#danh-muc" className="desktop-nav-link">
+                Danh mục thiết bị
+              </Link>
+              <Link href="/#cach-hoat-dong" className="desktop-nav-link">
+                Cách thuê &amp; tiền cọc
+              </Link>
+              <Link
+                href="/items"
+                className={`desktop-nav-link${pathname === "/items" ? " is-active" : ""}`}
+                aria-current={pathname === "/items" ? "page" : undefined}
+              >
+                Khám phá thiết bị
+              </Link>
+            </>
+          )}
+        </div>
+      </nav>
+
       <dialog
         ref={drawer}
         className="navigation-drawer"
