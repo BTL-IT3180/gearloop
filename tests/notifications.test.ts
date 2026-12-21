@@ -165,6 +165,19 @@ describe("Notification formatter & B3 catalog", () => {
     expect(cancelled.isActionable).toBe(false);
   });
 
+  it.each(["NTF-003", "NTF-009", "NTF-011"])("%s does not promise a refund for a booking without a deposit", (code) => {
+    const view = formatNotification(makeRecord({
+      code,
+      booking: {
+        ...makeRecord().booking!,
+        depositVnd: 0,
+        status: code === "NTF-003" ? "CANCELLED" : code === "NTF-009" ? "CLOSED" : "RESOLVED",
+        claims: code === "NTF-011" ? [{ id: 7, status: "RESOLVED", amountAwardedVnd: 0 }] : [],
+      },
+    }));
+    expect(`${view.title} ${view.message}`).not.toMatch(/hoàn lại tiền cọc/i);
+  });
+
   it("NTF-011 includes claim resolutionReason when present and omits it when absent", () => {
     const withReason = formatNotification(
       makeRecord({
@@ -177,6 +190,7 @@ describe("Notification formatter & B3 catalog", () => {
       }),
     );
     expect(withReason.href).toBe("/bookings/55/handover");
+    expect(withReason.message).toContain("Trừ cọc 500.000 ₫, hoàn lại tiền cọc 2.500.000 ₫.");
     expect(withReason.message).toContain("Lý do phân xử: Trầy ống kính theo ảnh trả.");
 
     const withoutReason = formatNotification(
@@ -204,6 +218,7 @@ describe("Notification formatter & B3 catalog", () => {
       }),
     );
 
+    expect(view.title).toBe("Chủ thiết bị đã hủy đơn thuê");
     expect(view.message).toContain("900.000 ₫");
     expect(view.message).toContain("mô phỏng");
     expect(view.message).toContain("Voucher 10%");

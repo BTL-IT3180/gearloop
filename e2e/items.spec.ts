@@ -2,6 +2,22 @@ import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 
+const TEST_PNG_BUFFER = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+async function uploadTestItemPhoto(page: Page) {
+  await page.getByLabel(/Tải ảnh thiết bị/).setInputFiles({
+    name: "camera.png",
+    mimeType: "image/png",
+    buffer: TEST_PNG_BUFFER,
+  });
+  await expect(page.getByRole("button", { name: "Xóa ảnh 1" })).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
 async function signIn(page: Page, email: string, password = "demo123") {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -72,7 +88,7 @@ test("OWNER validates, publishes, hides and restores an item", async ({ page, br
     await page.getByLabel("Giá thuê/ngày").fill("250000");
     await page.getByLabel("Giá trị thay thế (VND)").fill("12000000");
     await page.getByLabel("Mức cọc (%)").fill("60");
-    await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
+    await uploadTestItemPhoto(page);
     await page.getByLabel("Từ ngày (khung 1)").fill("2030-08-01");
     await page.getByLabel("Đến ngày (khung 1)").fill("2030-08-03");
 
@@ -257,7 +273,7 @@ test("prevents duplicate item creation on rapid double submit (#329)", async ({ 
     await page.getByLabel("Giá thuê/ngày").fill("200000");
     await page.getByLabel("Giá trị thay thế (VND)").fill("10000000");
     await page.getByLabel("Mức cọc (%)").fill("30");
-    await page.getByLabel("URL ảnh 1").fill("/images/camera.jpg");
+    await uploadTestItemPhoto(page);
     await page.getByLabel("Từ ngày (khung 1)").fill("2030-09-01");
     await page.getByLabel("Đến ngày (khung 1)").fill("2030-09-02");
 
@@ -291,4 +307,165 @@ test("prevents duplicate item creation on rapid double submit (#329)", async ({ 
     }
     await prisma.$disconnect();
   }
+});
+
+test("shows inline errors per field and blocks invalid date ranges client-side (#434)", async ({
+  page,
+}) => {
+  let postCount = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/items"
+    ) {
+      postCount += 1;
+    }
+  });
+
+  await signIn(page, "mai@gearloop.local");
+  await page.goto("/items/new");
+
+  const createForm = page.locator("form").filter({
+    has: page.getByRole("button", { name: "Xuất bản tin", exact: true }),
+  });
+
+  await page.getByRole("button", { name: "Xuất bản tin", exact: true }).click();
+  expect(postCount).toBe(0);
+
+  const summaryAlert = createForm.locator("[role=alert]");
+  await expect(summaryAlert).toBeVisible();
+
+  const alertBeforeTitle = await createForm.evaluate((form) => {
+    const alert = form.querySelector("[role=alert]");
+    const titleInput = form.querySelector("#title");
+    if (!alert || !titleInput) return false;
+    return Boolean(
+      alert.compareDocumentPosition(titleInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+  expect(alertBeforeTitle).toBe(true);
+
+  await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("Tiêu đề thiết bị")).toBeFocused();
+  await expect(page.getByLabel(/Mô tả chi tiết/)).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel(/Tình trạng thiết bị/)).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("Giá thuê/ngày")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel("Giá trị thay thế (VND)")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByLabel(/Tải ảnh thiết bị/)).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+
+  await page.getByLabel("Từ ngày (khung 1)").fill("2030-08-10");
+  await page.getByLabel("Đến ngày (khung 1)").fill("2030-08-05");
+  await page.getByRole("button", { name: "Xuất bản tin", exact: true }).click();
+
+  expect(postCount).toBe(0);
+  const endDateInput = page.getByLabel("Đến ngày (khung 1)");
+  await expect(endDateInput).toHaveAttribute("aria-invalid", "true");
+  const endDateErrorId = await endDateInput.getAttribute("aria-describedby");
+  expect(endDateErrorId).toBeTruthy();
+  await expect(page.locator(`[id="${endDateErrorId}"]`)).toHaveText(
+    "Ngày kết thúc không được trước ngày bắt đầu.",
+  );
+});
+
+test("autosaves draft across reload and confirms leaving dirty form (#435)", async ({
+  page,
+}) => {
+  const draftTitle = `E2E Draft ${randomUUID().slice(0, 8)}`;
+  const draftDesc = "Mô tả thử nghiệm khôi phục nháp sau khi tải lại trang.";
+
+  await signIn(page, "mai@gearloop.local");
+  await page.goto("/items/new");
+
+  // Clean form leaves immediately without confirmation dialog.
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await expect(page).toHaveURL(/\/my-items/);
+
+  try {
+    await page.goto("/items/new");
+    await page.getByLabel("Tiêu đề thiết bị").fill(draftTitle);
+    await page.getByLabel(/Mô tả chi tiết/).fill(draftDesc);
+    await page.getByLabel("Giá thuê/ngày").fill("310000");
+
+    await expect(page.getByText(/Đã tự động lưu nháp/)).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Khôi phục nháp" })).toBeVisible();
+    await page.getByRole("button", { name: "Khôi phục nháp" }).click();
+
+    await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveValue(draftTitle);
+    await expect(page.getByLabel(/Mô tả chi tiết/)).toHaveValue(draftDesc);
+    await expect(page.getByLabel("Giá thuê/ngày")).toHaveValue("310000");
+
+    await page.getByRole("button", { name: "Hủy", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Nháp chưa được lưu. Rời khỏi trang?")).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Ở lại", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/items\/new/);
+    await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveValue(draftTitle);
+
+    await page.getByRole("button", { name: "Hủy", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Rời khỏi trang", exact: true }).click();
+    await expect(page).toHaveURL(/\/my-items/);
+  } finally {
+    await page.evaluate(() => {
+      window.localStorage.removeItem("gearloop:draft:item:create:v1");
+    });
+  }
+});
+
+test("uploads real item photo with preview, removal, and no URL input (#436)", async ({
+  page,
+}) => {
+  await signIn(page, "mai@gearloop.local");
+  await page.goto("/items/new");
+
+  await expect(page.getByLabel(/URL ảnh/)).toHaveCount(0);
+  await expect(page.getByText(/\/api\/uploads/)).toHaveCount(0);
+
+  const fileInput = page.getByLabel(/Tải ảnh thiết bị/);
+
+  // Reject unsupported file type inline without adding preview.
+  await fileInput.setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not an image"),
+  });
+  await expect(
+    page.getByText("Chỉ hỗ trợ ảnh định dạng JPG hoặc PNG."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xóa ảnh 1" })).toHaveCount(0);
+
+  // Upload valid PNG and verify preview + public GET route.
+  await uploadTestItemPhoto(page);
+  const preview = page.getByRole("img", { name: "Ảnh chính của thiết bị" });
+  await expect(preview).toBeVisible();
+  const photoSrc = await preview.getAttribute("src");
+  expect(photoSrc).toMatch(/^\/api\/item-photos\/[0-9a-f-]+\.png$/);
+  const imageResponse = await page.request.get(photoSrc!);
+  expect(imageResponse.status()).toBe(200);
+
+  // Remove preview cleanly.
+  await page.getByRole("button", { name: "Xóa ảnh 1" }).click();
+  await expect(preview).toHaveCount(0);
 });

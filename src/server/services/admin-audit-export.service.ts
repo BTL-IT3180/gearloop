@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../db/client";
-import { adminAuditRepository } from "../repositories/admin-audit.repository";
+import { adminAuditRepository, buildAuditLogWhere } from "../repositories/admin-audit.repository";
 import { assertActiveAdmin, type AdminActor } from "./admin-user.service";
 import { buildCsvHeader, buildCsvRow } from "../utils/csv";
 import type { ExportAuditLogQuery } from "../../lib/validation/admin-audit";
@@ -21,27 +21,7 @@ export type ExportAuditLogResult = {
 };
 
 function buildWhere(query: ExportAuditLogQuery, cutoff: Date): Prisma.AuditLogWhereInput {
-  const createdAt: Prisma.DateTimeFilter = { lte: cutoff };
-  if (query.fromDate) {
-    createdAt.gte = query.fromDate;
-  }
-  if (query.toDate) {
-    createdAt.lte = new Date(Math.min(query.toDate.getTime(), cutoff.getTime()));
-  }
-  const where: Prisma.AuditLogWhereInput = { createdAt };
-  if (query.action) {
-    where.action = query.action;
-  }
-  if (query.entityType) {
-    where.entity = query.entityType;
-  }
-  if (query.entityId) {
-    where.entityId = query.entityId;
-  }
-  if (query.actorId !== undefined) {
-    where.actorId = query.actorId;
-  }
-  return where;
+  return { AND: [buildAuditLogWhere(query), { createdAt: { lte: cutoff } }] };
 }
 
 function formatAuditRow(record: {

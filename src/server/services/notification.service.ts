@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   formatNotification,
   isActiveNotificationCode,
@@ -6,12 +6,13 @@ import {
   type NotificationView,
 } from "../../lib/notifications";
 import { requireOwnership, requireRole } from "../../lib/rbac";
+import { prisma } from "../db/client";
 import { AppError } from "../errors";
 import {
   notificationRepository,
   type CreateNotificationRecordInput,
 } from "../repositories/notification.repository";
-import { toRbacSession, type ServiceActor } from "../utils/actor";
+import { requireActorRole, toRbacSession, type ServiceActor } from "../utils/actor";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -109,6 +110,42 @@ export async function listUserNotifications(
     items: records.map(formatNotification),
     unreadCount,
   };
+}
+
+/** Phân trang hộp thư nội bộ; cả hai bộ đếm luôn tính trên toàn bộ hộp thư. */
+export async function listNotificationPage(
+  actor: NotificationActor | null | undefined,
+  page: number,
+  unreadOnly: boolean,
+) {
+  const user = requireActorRole(actor, "ADMIN", "OWNER", "RENTER");
+  const requestedPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+
+  // Giữ số trang và danh sách nhất quán khi có thông báo mới hoặc vừa được đọc.
+  return prisma.$transaction(
+    async (tx) => {
+      const { total, unreadCount } = await notificationRepository.countByUser(user.id, tx);
+      const count = unreadOnly ? unreadCount : total;
+      const pageCount = Math.max(1, Math.ceil(count / MAX_LIMIT));
+      const currentPage = Math.min(requestedPage, pageCount);
+      const records = count === 0
+        ? []
+        : await notificationRepository.listByUser(
+            user.id,
+            { limit: MAX_LIMIT, skip: (currentPage - 1) * MAX_LIMIT, unreadOnly },
+            tx,
+          );
+
+      return {
+        items: records.map(formatNotification),
+        unreadCount,
+        total,
+        page: currentPage,
+        pageCount,
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 }
 
 /**

@@ -51,6 +51,8 @@ export const exportAuditLogQuerySchema = z.object({
       (value) => (value === undefined || value === "" ? undefined : value.trim()),
     ),
   actorId: optionalPositiveInt,
+  scope: z.enum(["all", "moderation"]).optional(),
+  q: z.string().trim().max(200).optional(),
 });
 
 export type ExportAuditLogQueryInput = z.infer<
@@ -64,6 +66,8 @@ export type ExportAuditLogQuery = {
   entityType?: string;
   entityId?: string;
   actorId?: number;
+  scope?: "all" | "moderation";
+  q?: string;
 };
 
 function startOfDayUtc(value: string): Date {
@@ -86,6 +90,8 @@ export function parseExportAuditLogQuery(
       entityType: raw.get("entityType") ?? undefined,
       entityId: raw.get("entityId") ?? undefined,
       actorId: raw.get("actorId") ?? undefined,
+      scope: raw.get("scope") ?? undefined,
+      q: raw.get("q") ?? undefined,
     });
   } catch (error) {
     if (error instanceof ZodError) {
@@ -124,5 +130,17 @@ export function parseExportAuditLogQuery(
     entityType: input.entityType,
     entityId: input.entityId,
     actorId: input.actorId,
+    scope: input.scope,
+    q: input.q,
   };
+}
+
+export function parseAuditLogCursor(raw: URLSearchParams) {
+  if (!raw.has("beforeDate") && !raw.has("beforeId")) return undefined;
+  const result = z.object({
+    createdAt: z.string().datetime().transform((value) => new Date(value)),
+    id: z.coerce.number().int().positive().max(2_147_483_647),
+  }).safeParse({ createdAt: raw.get("beforeDate"), id: raw.get("beforeId") });
+  if (!result.success) throw new AppError("ERR-USR-005", ["Trang nhật ký"], 400);
+  return result.data;
 }

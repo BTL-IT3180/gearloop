@@ -15,7 +15,7 @@ async function verifyBookingNotification(
   page: Page,
   email: string,
   code: "NTF-001" | "NTF-006",
-  title: RegExp,
+  title: string,
   listPath: "/requests" | "/bookings",
 ) {
   const prisma = new PrismaClient();
@@ -81,7 +81,12 @@ async function verifyBookingNotification(
     const panel = page.getByRole("region", { name: "Danh sách thông báo gần đây" });
     const markAll = { name: "Đánh dấu tất cả đã đọc", exact: true };
     await expect(bell).toHaveAttribute("aria-expanded", "true");
-    await expect(panel).toContainText("Đã hủy");
+    const entry = panel.getByRole("button", { name: title });
+    await expect(entry.getByText(title, { exact: true })).toBeVisible();
+    if (code === "NTF-006") {
+      await expect(entry).toContainText("Tiền thuê đủ điều kiện hoàn (mô phỏng)");
+      await expect(entry).toContainText("Bạn đã nhận Voucher 10% cho đơn thuê tiếp theo.");
+    }
     await expect(panel).toBeInViewport({ ratio: 1 });
     await expect(panel.getByRole("button", markAll)).toBeVisible();
     await expect(panel).not.toContainText(/NTF-\d+|Mã sự kiện/);
@@ -90,16 +95,21 @@ async function verifyBookingNotification(
     await expect(page.getByRole("button", markAll)).toBeVisible();
     await expect(bell).toHaveAttribute("aria-expanded", "false");
     await bell.click();
-    await panel.getByRole("button", { name: title }).click();
+    await entry.click();
 
     await expect(page).toHaveURL(`/notifications?selected=${notification.id}`);
     await expect(
       page.getByRole("heading", { name: "Trung tâm thông báo" }),
     ).toBeVisible();
     await expect(page.getByText(/NTF-\d+|Mã sự kiện/)).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: title }).filter({ hasText: " · Đã đọc" }),
-    ).toBeVisible();
+    if (listPath === "/bookings") {
+      await expect(page.getByRole("button", { name: "Quay lại danh sách", exact: true })).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole("option", { name: /Yêu cầu thuê mới/, selected: true })
+          .filter({ hasNotText: "Chưa đọc" }),
+      ).toBeVisible();
+    }
     if (code === "NTF-001") {
       await expect(
         page.getByText(
@@ -135,7 +145,7 @@ test("marks the owner's notification read and opens the exact request", async ({
     page,
     "mai@gearloop.local",
     "NTF-001",
-    /Yêu cầu thuê \(Đã hủy\)/,
+    "Yêu cầu thuê (Đã hủy)",
     "/requests",
   );
 });
@@ -145,7 +155,7 @@ test("marks the renter's notification read and opens the exact booking", async (
     page,
     "an@gearloop.local",
     "NTF-006",
-    /Chủ thiết bị đã hủy đơn thuê/,
+    "Chủ thiết bị đã hủy đơn thuê",
     "/bookings",
   );
 });
@@ -178,12 +188,20 @@ test("opening one notification and reading all from the bell updates the open ce
     const approved = user.notifications.find((entry) => entry.code === "NTF-002")!;
     const rejected = user.notifications.find((entry) => entry.code === "NTF-003")!;
     await page.goto(`/notifications?selected=${approved.id}`);
-    await expect(page.getByRole("button", { name: /Yêu cầu thuê đã được duyệt/, pressed: true })).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /Đã được duyệt/, selected: true }),
+    ).toContainText("Chưa đọc");
     await page.getByRole("button", { name: "Thông báo (2 chưa đọc)" }).click();
     const panel = page.getByRole("region", { name: "Danh sách thông báo gần đây" });
-    await panel.getByRole("button", { name: /Yêu cầu thuê bị từ chối/ }).click();
+    await expect(
+      panel.getByText("Chủ thiết bị đã duyệt đơn thuê", { exact: true }),
+    ).toBeVisible();
+    await panel.getByText("Chủ thiết bị đã từ chối đơn thuê", { exact: true }).click();
     await expect(page).toHaveURL(`/notifications?selected=${rejected.id}`);
-    await expect(page.getByRole("button", { name: /Yêu cầu thuê bị từ chối.*Đã đọc/, pressed: true })).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /Bị từ chối/, selected: true })
+        .filter({ hasNotText: "Chưa đọc" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Chưa đọc (1)" }).click();
     await page.getByRole("button", { name: "Thông báo (1 chưa đọc)" }).click();
     await panel.getByRole("button", { name: "Đánh dấu tất cả đã đọc" }).click();

@@ -9,9 +9,14 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Input,
+  DateRangePicker,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icon";
+import {
+  getLocalTodayIso,
+  isoToDmy,
+  validateDateRangeInput,
+} from "@/lib/date-range";
 import { formatDayRange } from "@/lib/format";
 
 type SaveSearchAlertCardProps = {
@@ -33,6 +38,7 @@ export function SaveSearchAlertCard({
 }: SaveSearchAlertCardProps) {
   const [fromDate, setFromDate] = useState(initialFromDate ?? "");
   const [toDate, setToDate] = useState(initialToDate ?? "");
+  const [dateError, setDateError] = useState<string | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +47,7 @@ export function SaveSearchAlertCard({
   useEffect(() => {
     setFromDate(initialFromDate ?? "");
     setToDate(initialToDate ?? "");
+    setDateError(null);
     setError(null);
     setSavedNotice(null);
   }, [initialFromDate, initialToDate, query, categoryId]);
@@ -49,7 +56,25 @@ export function SaveSearchAlertCard({
     event.preventDefault();
     if (submitting) return;
 
+    if (dateError) {
+      return;
+    }
+
+    const validation = validateDateRangeInput({
+      fromText: isoToDmy(fromDate),
+      toText: isoToDmy(toDate),
+      minDateIso: getLocalTodayIso(),
+      startLabel: "Ngày nhận",
+      endLabel: "Ngày trả",
+      requireBoth: true,
+    });
+    if (!validation.valid) {
+      setDateError(validation.error);
+      return;
+    }
+
     setSubmitting(true);
+    setDateError(null);
     setError(null);
     setSavedNotice(null);
 
@@ -81,7 +106,7 @@ export function SaveSearchAlertCard({
 
       setConsentAccepted(false);
       setSavedNotice(
-        `Đã lưu theo dõi tìm kiếm cho khung ngày ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
+        `Đã lưu theo dõi tìm kiếm cho ngày thuê ${formatDayRange(body.data.fromDate, body.data.toDate)}.`,
       );
     } catch {
       setError("Không thể kết nối máy chủ để theo dõi tìm kiếm. Vui lòng thử lại.");
@@ -124,26 +149,21 @@ export function SaveSearchAlertCard({
             </div>
           </dl>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              name="alertFromDate"
-              type="date"
-              label="Ngày nhận"
-              min={todayUtc}
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-              fullWidth
-            />
-            <Input
-              name="alertToDate"
-              type="date"
-              label="Ngày trả"
-              min={fromDate || todayUtc}
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-              fullWidth
-            />
-          </div>
+          <DateRangePicker
+            fromDate={fromDate}
+            toDate={toDate}
+            minDate={todayUtc}
+            startLabel="Ngày nhận"
+            endLabel="Ngày trả"
+            startName="alertFromDate"
+            endName="alertToDate"
+            error={dateError}
+            onValidationError={setDateError}
+            onChange={(next) => {
+              setFromDate(next.fromDate);
+              setToDate(next.toDate);
+            }}
+          />
 
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--color-border-subtle)] p-3 text-sm leading-relaxed text-[var(--color-text-main)]">
             <input
