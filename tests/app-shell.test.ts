@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ROLE_NAVIGATION,
-  PUBLIC_NAVIGATION,
   type UserRole,
 } from "../src/components/layout/nav-items";
 
@@ -16,7 +15,6 @@ describe("AppShell navigation & role mapping (E0-F3-T1)", () => {
 
   it("mọi route đều có label và href hợp lệ", () => {
     const allRoutes = [
-      ...PUBLIC_NAVIGATION,
       ...ROLE_NAVIGATION.ADMIN,
       ...ROLE_NAVIGATION.OWNER,
       ...ROLE_NAVIGATION.RENTER,

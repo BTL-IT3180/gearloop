@@ -183,7 +183,7 @@ export function AdminAuditLogViewer({
       {exportError && (
         <div
           role="alert"
-          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-light)] px-3 py-2 text-sm text-[var(--color-status-error)]"
+          className="rounded-lg border border-[var(--color-status-error)] bg-[var(--color-status-error-surface)] px-3 py-2 text-sm text-[var(--color-status-error)]"
         >
           {exportError}
         </div>

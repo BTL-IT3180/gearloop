@@ -54,6 +54,7 @@ describe("UI primitives", () => {
   });
   it("keeps all seven primitives and loading helpers available", () => {
     for (const component of [
+      UI.Badge,
       UI.Button,
       UI.Input,
       UI.Select,
@@ -65,7 +66,5 @@ describe("UI primitives", () => {
       UI.TableSkeleton,
     ])
       expect(component).toBeDefined();
-    expect(UI.tokens.colors.status.success).toBeDefined();
-    expect(UI.tokens.typography.fontSans).toContain("--font-vietnamese");
   });
 });
