@@ -1,9 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useId, useRef, useState, useTransition } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { Button, Input } from "@/components/ui";
+import { ConfirmLeaveDialog } from "@/features/items/ConfirmLeaveDialog";
 import type { PickupPointOption } from "@/features/items/CreateItemForm";
+import {
+  clearEditItemDraft,
+  DRAFT_AUTOSAVE_DEBOUNCE_MS,
+  formatDraftTime,
+  isEditItemDraftDirty,
+  loadEditItemDraft,
+  saveEditItemDraft,
+  type EditItemDraftData,
+  type StoredDraft,
+} from "@/features/items/item-draft";
 import type { ApiResponse } from "@/lib/api-response";
 import {
   summarizeFieldErrors,
@@ -33,6 +52,35 @@ export type EditableOwnerItem = {
   readonly pickupPointIds?: readonly number[];
 };
 
+type LeaveAction =
+  | { readonly type: "close" }
+  | { readonly type: "navigate"; readonly href: string }
+  | null;
+
+function buildEditBaseline(item: EditableOwnerItem): EditItemDraftData {
+  return {
+    title: item.title,
+    condition: item.condition ?? "",
+    description: item.description ?? "",
+    replacementValueVnd: String(item.replacementValueVnd),
+    depositPercent: String(item.depositPercent),
+    tiers:
+      item.rateTiers.length > 0
+        ? item.rateTiers.map((tier) => ({
+            minDays: String(tier.minDays),
+            maxDays: tier.maxDays === null ? "" : String(tier.maxDays),
+            pricePerDayVnd: String(tier.pricePerDayVnd),
+          }))
+        : [{ minDays: "1", maxDays: "", pricePerDayVnd: "" }],
+    photosText: item.photos.map((photo) => photo.url).join("\n"),
+    availStart: "",
+    availEnd: "",
+    blockStart: "",
+    blockEnd: "",
+    pickupPointIds: [...(item.pickupPointIds ?? [])],
+  };
+}
+
 export function OwnerItemEditPanel({
   item,
   todayUtc,
@@ -45,38 +93,251 @@ export function OwnerItemEditPanel({
   const router = useRouter();
   const idPrefix = useId();
   const formRef = useRef<HTMLFormElement | null>(null);
+  const baselineRef = useRef<EditItemDraftData>(buildEditBaseline(item));
+  const bypassLeaveGuardRef = useRef(false);
+  const hasAutosavedRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [busy, startTransition] = useTransition();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [pendingDraft, setPendingDraft] =
+    useState<StoredDraft<EditItemDraftData> | null>(null);
+  const [draftStatusText, setDraftStatusText] = useState<string | null>(null);
+  const [leaveAction, setLeaveAction] = useState<LeaveAction>(null);
 
-  const [title, setTitle] = useState(item.title);
-  const [condition, setCondition] = useState(item.condition ?? "");
-  const [description, setDescription] = useState(item.description ?? "");
+  const [title, setTitle] = useState(baselineRef.current.title);
+  const [condition, setCondition] = useState(baselineRef.current.condition);
+  const [description, setDescription] = useState(baselineRef.current.description);
   const [replacementValueVnd, setReplacementValueVnd] = useState(
-    String(item.replacementValueVnd),
+    baselineRef.current.replacementValueVnd,
   );
-  const [depositPercent, setDepositPercent] = useState(String(item.depositPercent));
-  const [photosText, setPhotosText] = useState(
-    item.photos.map((photo) => photo.url).join("\n"),
+  const [depositPercent, setDepositPercent] = useState(
+    baselineRef.current.depositPercent,
   );
-  const [tiers, setTiers] = useState<RateTierRow[]>(() =>
-    item.rateTiers.length > 0
-      ? item.rateTiers.map((tier) => ({
-          minDays: String(tier.minDays),
-          maxDays: tier.maxDays === null ? "" : String(tier.maxDays),
-          pricePerDayVnd: String(tier.pricePerDayVnd),
-        }))
-      : [{ minDays: "1", maxDays: "", pricePerDayVnd: "" }],
-  );
+  const [photosText, setPhotosText] = useState(baselineRef.current.photosText);
+  const [tiers, setTiers] = useState<RateTierRow[]>(baselineRef.current.tiers);
   const [availStart, setAvailStart] = useState("");
   const [availEnd, setAvailEnd] = useState("");
   const [blockStart, setBlockStart] = useState("");
   const [blockEnd, setBlockEnd] = useState("");
   const [selectedPickupPointIds, setSelectedPickupPointIds] = useState<number[]>(
-    () => [...(item.pickupPointIds ?? [])],
+    baselineRef.current.pickupPointIds,
   );
+
+  const currentDraftData = useMemo<EditItemDraftData>(
+    () => ({
+      title,
+      condition,
+      description,
+      replacementValueVnd,
+      depositPercent,
+      tiers,
+      photosText,
+      availStart,
+      availEnd,
+      blockStart,
+      blockEnd,
+      pickupPointIds: selectedPickupPointIds,
+    }),
+    [
+      title,
+      condition,
+      description,
+      replacementValueVnd,
+      depositPercent,
+      tiers,
+      photosText,
+      availStart,
+      availEnd,
+      blockStart,
+      blockEnd,
+      selectedPickupPointIds,
+    ],
+  );
+  const latestDraftDataRef = useRef<EditItemDraftData>(currentDraftData);
+  latestDraftDataRef.current = currentDraftData;
+  const isDirty = open && isEditItemDraftDirty(currentDraftData, baselineRef.current);
+
+  useEffect(() => {
+    const saved = loadEditItemDraft(item.id);
+    if (saved && isEditItemDraftDirty(saved.data, baselineRef.current)) {
+      setPendingDraft(saved);
+    }
+  }, [item.id]);
+
+  useEffect(() => {
+    if (!open || bypassLeaveGuardRef.current) return;
+    if (isDirty) {
+      if (pendingDraft) {
+        setPendingDraft(null);
+      }
+      const timer = window.setTimeout(() => {
+        const saved = saveEditItemDraft(item.id, currentDraftData);
+        if (saved) {
+          hasAutosavedRef.current = true;
+          const timeText = formatDraftTime(saved.savedAt);
+          setDraftStatusText(
+            timeText
+              ? `Đã tự động lưu nháp lúc ${timeText}.`
+              : "Đã tự động lưu nháp.",
+          );
+        }
+      }, DRAFT_AUTOSAVE_DEBOUNCE_MS);
+      return () => window.clearTimeout(timer);
+    }
+    if (hasAutosavedRef.current && !pendingDraft) {
+      clearEditItemDraft(item.id);
+      hasAutosavedRef.current = false;
+      setDraftStatusText(null);
+    }
+  }, [currentDraftData, isDirty, item.id, open, pendingDraft]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (bypassLeaveGuardRef.current) return;
+      saveEditItemDraft(item.id, latestDraftDataRef.current);
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      if (bypassLeaveGuardRef.current) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+
+      const rawHref = anchor.getAttribute("href");
+      if (!rawHref || rawHref.startsWith("#")) return;
+
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (nextUrl.origin !== window.location.origin) return;
+
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+      const nextPath = `${nextUrl.pathname}${nextUrl.search}`;
+      if (nextPath === currentPath) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveAction({ type: "navigate", href: `${nextPath}${nextUrl.hash}` });
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("click", handleDocumentClick, true);
+    };
+  }, [isDirty, item.id]);
+
+  function handleRestoreDraft() {
+    if (!pendingDraft) return;
+    const validPickupIds = new Set(pickupPoints.map((p) => p.id));
+    const draft = pendingDraft.data;
+
+    setTitle(draft.title);
+    setCondition(draft.condition);
+    setDescription(draft.description);
+    setReplacementValueVnd(draft.replacementValueVnd);
+    setDepositPercent(draft.depositPercent);
+    setTiers(
+      draft.tiers.length > 0
+        ? draft.tiers
+        : [{ minDays: "1", maxDays: "", pricePerDayVnd: "" }],
+    );
+    setPhotosText(draft.photosText);
+    setAvailStart(draft.availStart);
+    setAvailEnd(draft.availEnd);
+    setBlockStart(draft.blockStart);
+    setBlockEnd(draft.blockEnd);
+    setSelectedPickupPointIds(
+      draft.pickupPointIds.filter((id) => validPickupIds.has(id)),
+    );
+    setFieldErrors({});
+    setError(null);
+    setPendingDraft(null);
+    hasAutosavedRef.current = true;
+    setDraftStatusText("Đã khôi phục bản nháp.");
+  }
+
+  function handleDiscardDraft() {
+    clearEditItemDraft(item.id);
+    hasAutosavedRef.current = false;
+    setPendingDraft(null);
+    setDraftStatusText(null);
+  }
+
+  function handleTogglePanel() {
+    if (open && isDirty) {
+      setLeaveAction({ type: "close" });
+      return;
+    }
+    setOpen((prev) => !prev);
+    setFieldErrors({});
+    setError(null);
+    setSavedMessage(null);
+  }
+
+  function resetFormToBaseline() {
+    const base = baselineRef.current;
+    setTitle(base.title);
+    setCondition(base.condition);
+    setDescription(base.description);
+    setReplacementValueVnd(base.replacementValueVnd);
+    setDepositPercent(base.depositPercent);
+    setTiers(base.tiers.map((tier) => ({ ...tier })));
+    setPhotosText(base.photosText);
+    setAvailStart("");
+    setAvailEnd("");
+    setBlockStart("");
+    setBlockEnd("");
+    setSelectedPickupPointIds([...base.pickupPointIds]);
+  }
+
+  function handleConfirmLeave() {
+    if (!leaveAction) return;
+    const action = leaveAction;
+    if (action.type === "close") {
+      const saved = isDirty
+        ? saveEditItemDraft(item.id, latestDraftDataRef.current)
+        : loadEditItemDraft(item.id);
+      resetFormToBaseline();
+      setPendingDraft(saved);
+      setDraftStatusText(null);
+      setLeaveAction(null);
+      setOpen(false);
+      setFieldErrors({});
+      setError(null);
+      setSavedMessage(null);
+      return;
+    }
+    if (isDirty) {
+      saveEditItemDraft(item.id, latestDraftDataRef.current);
+    }
+    setLeaveAction(null);
+    bypassLeaveGuardRef.current = true;
+    router.push(action.href);
+  }
 
   function updateFieldErrors(next: FieldErrors) {
     setFieldErrors(next);
@@ -256,6 +517,24 @@ export function OwnerItemEditPanel({
           return;
         }
 
+        baselineRef.current = {
+          title,
+          condition,
+          description,
+          replacementValueVnd,
+          depositPercent,
+          tiers: tiers.map((tier) => ({ ...tier })),
+          photosText,
+          availStart: "",
+          availEnd: "",
+          blockStart: "",
+          blockEnd: "",
+          pickupPointIds: [...selectedPickupPointIds],
+        };
+        clearEditItemDraft(item.id);
+        hasAutosavedRef.current = false;
+        setPendingDraft(null);
+        setDraftStatusText(null);
         setAvailStart("");
         setAvailEnd("");
         setBlockStart("");
@@ -270,20 +549,25 @@ export function OwnerItemEditPanel({
 
   return (
     <div className="space-y-3">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="min-h-11 w-full sm:w-auto"
-        onClick={() => {
-          setOpen((prev) => !prev);
-          setFieldErrors({});
-          setError(null);
-          setSavedMessage(null);
-        }}
-      >
-        {open ? "Đóng biểu mẫu chỉnh sửa" : "Chỉnh sửa tin & lịch"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="min-h-11 w-full sm:w-auto"
+          onClick={handleTogglePanel}
+        >
+          {open ? "Đóng biểu mẫu chỉnh sửa" : "Chỉnh sửa tin & lịch"}
+        </Button>
+        {!open && pendingDraft && (
+          <span
+            role="status"
+            className="text-xs font-medium text-[var(--color-status-warning)]"
+          >
+            Có bản nháp chưa lưu
+          </span>
+        )}
+      </div>
 
       {open && (
         <form
@@ -292,6 +576,43 @@ export function OwnerItemEditPanel({
           noValidate
           className="space-y-4 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4"
         >
+          {pendingDraft && (
+            <div
+              role="status"
+              className="flex flex-col gap-2 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="text-xs text-[var(--color-text-main)]">
+                Phát hiện bản nháp chỉnh sửa chưa lưu
+                {formatDraftTime(pendingDraft.savedAt)
+                  ? ` (lưu lúc ${formatDraftTime(pendingDraft.savedAt)})`
+                  : ""}
+                . Bạn muốn khôi phục không?
+              </p>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDiscardDraft}
+                >
+                  Bỏ nháp
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleRestoreDraft}
+                >
+                  Khôi phục nháp
+                </Button>
+              </div>
+            </div>
+          )}
+          {!pendingDraft && draftStatusText && (
+            <p role="status" className="text-xs text-[var(--color-text-muted)]">
+              {draftStatusText}
+            </p>
+          )}
           {error && (
             <p
               role="alert"
@@ -604,6 +925,14 @@ export function OwnerItemEditPanel({
           </Button>
         </form>
       )}
+      <ConfirmLeaveDialog
+        open={leaveAction !== null}
+        leaveLabel={
+          leaveAction?.type === "close" ? "Đóng biểu mẫu" : "Rời khỏi trang"
+        }
+        onStay={() => setLeaveAction(null)}
+        onLeave={handleConfirmLeave}
+      />
     </div>
   );
 }

@@ -368,3 +368,52 @@ test("shows inline errors per field and blocks invalid date ranges client-side (
     "Ngày kết thúc không được trước ngày bắt đầu.",
   );
 });
+
+test("autosaves draft across reload and confirms leaving dirty form (#435)", async ({
+  page,
+}) => {
+  const draftTitle = `E2E Draft ${randomUUID().slice(0, 8)}`;
+  const draftDesc = "Mô tả thử nghiệm khôi phục nháp sau khi tải lại trang.";
+
+  await signIn(page, "mai@gearloop.local");
+  await page.goto("/items/new");
+
+  // Clean form leaves immediately without confirmation dialog.
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await expect(page).toHaveURL(/\/my-items/);
+
+  try {
+    await page.goto("/items/new");
+    await page.getByLabel("Tiêu đề thiết bị").fill(draftTitle);
+    await page.getByLabel(/Mô tả chi tiết/).fill(draftDesc);
+    await page.getByLabel("Giá thuê / ngày (VND)").fill("310000");
+
+    await expect(page.getByText(/Đã tự động lưu nháp/)).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Khôi phục nháp" })).toBeVisible();
+    await page.getByRole("button", { name: "Khôi phục nháp" }).click();
+
+    await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveValue(draftTitle);
+    await expect(page.getByLabel(/Mô tả chi tiết/)).toHaveValue(draftDesc);
+    await expect(page.getByLabel("Giá thuê / ngày (VND)")).toHaveValue("310000");
+
+    await page.getByRole("button", { name: "Hủy", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Nháp chưa được lưu. Rời khỏi trang?")).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Ở lại", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/items\/new/);
+    await expect(page.getByLabel("Tiêu đề thiết bị")).toHaveValue(draftTitle);
+
+    await page.getByRole("button", { name: "Hủy", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Rời khỏi trang", exact: true }).click();
+    await expect(page).toHaveURL(/\/my-items/);
+  } finally {
+    await page.evaluate(() => {
+      window.localStorage.removeItem("gearloop:draft:item:create:v1");
+    });
+  }
+});
