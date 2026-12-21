@@ -73,7 +73,19 @@ test("shows enabled owner and renter actions only for actionable booking states"
     await expect(
       requestedForOwner.getByRole("button", { name: "Hủy đơn", exact: true }),
     ).toHaveCount(0);
+    await expect(
+      requestedForOwner.getByRole("link", {
+        name: "Xem mã OTC & biên bản giao nhận",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     const approvedForOwner = bookingCard(page, approvedId);
+    await expect(
+      approvedForOwner.getByRole("link", {
+        name: "Xem mã OTC & biên bản giao nhận",
+        exact: true,
+      }),
+    ).toHaveAttribute("href", `/bookings/${approvedId}/handover`);
     await expect(
       approvedForOwner.getByRole("button", {
         name: "Hủy đơn đã duyệt",
@@ -86,6 +98,12 @@ test("shows enabled owner and renter actions only for actionable booking states"
     const cancelledForOwner = bookingCard(page, cancelledId);
     await expect(cancelledForOwner.getByText("Đã hủy", { exact: true })).toBeVisible();
     await expect(cancelledForOwner.getByRole("button")).toHaveCount(0);
+    await expect(
+      cancelledForOwner.getByRole("link", {
+        name: "Xem mã OTC & biên bản giao nhận",
+        exact: true,
+      }),
+    ).toHaveCount(0);
 
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
     await expect(page).toHaveURL("/");
