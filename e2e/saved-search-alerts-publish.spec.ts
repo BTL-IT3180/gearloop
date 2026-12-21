@@ -91,7 +91,7 @@ test("US-014: publication triggers one alert; updating and unsubscribing never d
     expect(await db.savedSearchAlertDelivery.count({ where: { alertId, itemId: matchingId } })).toBe(1);
 
     await page.goto("/notifications");
-    const notice = page.getByRole("button", { name: /Thiết bị mới khớp tìm kiếm đã lưu/ })
+    const notice = page.getByRole("option", { name: /Thiết bị mới khớp tìm kiếm đã lưu/ })
       .filter({ hasText: matchingTitle });
     await expect(notice).toHaveCount(1);
     await notice.click();
