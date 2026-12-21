@@ -13,6 +13,7 @@ import {
 import { Button, Input } from "@/components/ui";
 import { ConfirmLeaveDialog } from "@/features/items/ConfirmLeaveDialog";
 import type { PickupPointOption } from "@/features/items/CreateItemForm";
+import { ItemPhotoUploader } from "@/features/items/ItemPhotoUploader";
 import {
   clearEditItemDraft,
   DRAFT_AUTOSAVE_DEBOUNCE_MS,
@@ -747,11 +748,12 @@ export function OwnerItemEditPanel({
               </p>
             )}
             {tiers.map((tier, index) => (
-              <div key={index} className="grid grid-cols-3 items-start gap-2">
+              <div key={index} className="grid grid-cols-2 items-start gap-2">
                 <Input
                   label="Từ ngày"
                   type="number"
                   min={1}
+                  fullWidth
                   error={fieldErrors[`rateTiers.${index}.minDays`]}
                   value={tier.minDays}
                   onChange={(e) => updateTier(index, "minDays", e.target.value)}
@@ -761,25 +763,29 @@ export function OwnerItemEditPanel({
                   type="number"
                   min={1}
                   placeholder="Không giới hạn"
+                  fullWidth
                   error={fieldErrors[`rateTiers.${index}.maxDays`]}
                   value={tier.maxDays}
                   onChange={(e) => updateTier(index, "maxDays", e.target.value)}
                 />
-                <div className="flex items-start gap-1">
-                  <Input
-                    label="Giá/ngày"
-                    type="number"
-                    min={1}
-                    error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
-                    value={tier.pricePerDayVnd}
-                    onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
-                  />
+                <div className="col-span-2 flex min-w-0 items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="Giá/ngày"
+                      type="number"
+                      min={1}
+                      fullWidth
+                      error={fieldErrors[`rateTiers.${index}.pricePerDayVnd`]}
+                      value={tier.pricePerDayVnd}
+                      onChange={(e) => updateTier(index, "pricePerDayVnd", e.target.value)}
+                    />
+                  </div>
                   {tiers.length > 1 && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="mt-6"
+                      className="mt-6 shrink-0"
                       onClick={() => removeTier(index)}
                     >
                       Xóa
@@ -790,35 +796,20 @@ export function OwnerItemEditPanel({
             ))}
           </div>
 
-          <label className="block space-y-1 text-xs font-medium text-[var(--color-text-main)]">
-            <span>Danh sách URL ảnh (1–10 ảnh, mỗi dòng 1 URL)</span>
-            <textarea
-              name="photos"
-              rows={3}
-              aria-invalid={Boolean(fieldErrors.photos)}
-              aria-describedby={
-                fieldErrors.photos ? `${idPrefix}-photos-error` : undefined
-              }
-              value={photosText}
-              onChange={(e) => {
-                setPhotosText(e.target.value);
-                clearFieldErrors("photos");
-              }}
-              className={`block w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs text-[var(--color-text-main)] ${
-                fieldErrors.photos
-                  ? "border-[var(--color-status-error)]"
-                  : "border-[var(--color-border-control)]"
-              }`}
-            />
-            {fieldErrors.photos && (
-              <p
-                id={`${idPrefix}-photos-error`}
-                className="text-xs font-medium text-[var(--color-status-error)]"
-              >
-                {fieldErrors.photos}
-              </p>
-            )}
-          </label>
+          <ItemPhotoUploader
+            id={`${idPrefix}-photos`}
+            photos={photosText
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean)}
+            onChange={(nextPhotos) => {
+              setPhotosText(nextPhotos.join("\n"));
+              clearFieldErrors("photos");
+            }}
+            error={fieldErrors.photos}
+            disabled={busy}
+            compact
+          />
 
           <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-3">
             <p className="text-xs font-semibold text-[var(--color-text-main)]">
