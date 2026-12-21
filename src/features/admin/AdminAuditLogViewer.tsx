@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Card, CardContent, EmptyState, Input } from "@/components/ui";
 import { ROLE_LABELS } from "@/components/layout/nav-items";
 import { formatDateTimeWithSeconds } from "@/lib/format";
-import { BOOKING_STATUS_LABELS, ITEM_STATUS_LABELS } from "@/lib/notifications";
 import type { AdminAuditLogView } from "@/server/services/admin-audit.service";
 import { AUDIT_ACTION_LABELS as ACTION_LABELS, MODERATION_AUDIT_ACTIONS } from "@/lib/admin-audit";
-import { moderationErrorText } from "./moderation-copy";
+import { auditStatusLabel, moderationErrorText } from "./moderation-copy";
 
 type ScopeFilter = "ALL" | "MODERATION";
 const ENTITY_LABELS = {
@@ -33,13 +32,6 @@ function actionVariant(
   if (action.startsWith("claim.")) return "warning";
   if (MODERATION_ACTIONS.has(action)) return "info";
   return "default";
-}
-
-function statusLabel(entity: string, status: string) {
-  const labels: Readonly<Record<string, string>> = entity === "User"
-    ? { ACTIVE: "Đang hoạt động", LOCKED: "Bị tạm khóa" }
-    : entity === "Item" ? ITEM_STATUS_LABELS : BOOKING_STATUS_LABELS;
-  return Object.hasOwn(labels, status) ? labels[status] : "Trạng thái khác";
 }
 
 export function AdminAuditLogViewer({
@@ -304,7 +296,7 @@ export function AdminAuditLogViewer({
                       ? ` (mã #${entry.actorId}${entry.actorRole ? ` · ${ROLE_LABELS[entry.actorRole]}` : ""})`
                       : ""}
                     {entry.previousStatus && entry.nextStatus
-                      ? ` · Trạng thái: ${statusLabel(entry.entity, entry.previousStatus)} → ${statusLabel(entry.entity, entry.nextStatus)}`
+                      ? ` · Trạng thái: ${auditStatusLabel(entry.entity, entry.previousStatus)} → ${auditStatusLabel(entry.entity, entry.nextStatus)}`
                       : ""}
                   </p>
 
