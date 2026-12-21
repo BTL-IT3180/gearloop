@@ -318,7 +318,7 @@ export default async function ItemDetailPage({
   return (
     <div className="page-width py-6 md:py-10">
       <nav aria-label="Điều hướng" className="mb-5 text-sm">
-        <Link href="/items" className="inline-flex min-h-8 items-center gap-1.5 font-semibold text-[var(--color-text-main)] hover:text-amber-800">
+        <Link href="/items" className="inline-flex min-h-8 items-center gap-1.5 font-semibold text-[var(--color-text-main)] hover:text-[var(--color-brand-hover)]">
           <Icon name="arrow" size={16} className="rotate-180" />
           Danh sách tin cho thuê
         </Link>

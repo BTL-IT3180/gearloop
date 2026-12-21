@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signOutViaAccountMenu } from "./helpers/navbar";
 import { PrismaClient } from "@prisma/client";
 
 async function signIn(page: Page, email: string) {
@@ -50,7 +51,7 @@ test("admin can suspend/restore items, block public access, and inspect immutabl
     expect(auditsApiRes.status()).toBe(403);
     expect((await auditsApiRes.json()).code).toBe("ERR-USR-008");
 
-    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await signOutViaAccountMenu(page);
     await expect(page).toHaveURL("/");
 
     // 2. Admin ẩn tin đăng trên /admin/items

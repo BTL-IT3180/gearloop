@@ -128,8 +128,18 @@ for (const viewport of [
       );
       await expectNoHorizontalOverflow(page);
 
+      const isDesktop = viewport.width >= 1024;
+      if (isDesktop) {
+        await expect(
+          page.getByRole("button", { name: "Mở menu", exact: true }),
+        ).not.toBeVisible();
+        await expect(page.locator("nav.header-desktop-nav")).toBeVisible();
+      }
+
       for (const route of account.liveRoutes) {
-        const navigation = await openDrawer(page);
+        const navigation = isDesktop
+          ? page.locator("nav.header-desktop-nav")
+          : await openDrawer(page);
         await navigation
           .getByRole("link", { name: route.label, exact: true })
           .click();
@@ -149,7 +159,9 @@ for (const viewport of [
         await expectNoHorizontalOverflow(page);
       }
 
-      const navigation = await openDrawer(page);
+      const navigation = isDesktop
+        ? page.locator("nav.header-desktop-nav")
+        : await openDrawer(page);
       await expectNoHorizontalOverflow(page);
       for (const label of account.upcoming) {
         const row = navigation
@@ -172,10 +184,14 @@ for (const viewport of [
         const currentUrl = page.url();
         await row.click();
         await expect(page).toHaveURL(currentUrl);
-        await expect(page.getByRole("dialog")).toBeVisible();
+        if (!isDesktop) {
+          await expect(page.getByRole("dialog")).toBeVisible();
+        }
       }
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).not.toBeVisible();
+      if (!isDesktop) {
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).not.toBeVisible();
+      }
     });
   }
 }

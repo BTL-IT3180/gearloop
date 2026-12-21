@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, CardContent, EmptyState } from "@/components/ui";
+import { ButtonLink, Card, CardContent, EmptyState } from "@/components/ui";
 import { RenterBookingList } from "@/features/bookings/RenterBookingList";
 import { getCurrentUser } from "@/lib/auth";
 import { errorMessage } from "@/lib/error-catalog";
@@ -41,12 +40,9 @@ export default async function MyBookingsPage() {
             Theo dõi các yêu cầu đặt thuê, khung ngày đã giữ lịch, tiền cọc tạm giữ và hủy trước khi nhận đồ.
           </p>
         </div>
-        <Link
-          href="/items"
-          className="inline-flex min-h-10 w-full shrink-0 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)] sm:w-auto"
-        >
+        <ButtonLink href="/items" variant="primary" className="w-full shrink-0 sm:w-auto">
           Tìm thiết bị khác
-        </Link>
+        </ButtonLink>
       </div>
 
       {bookings.length === 0 ? (
@@ -54,12 +50,9 @@ export default async function MyBookingsPage() {
           title="Bạn chưa có đơn thuê nào"
           description="Khám phá danh sách thiết bị đang mở và chọn khung ngày phù hợp để gửi yêu cầu đặt thuê."
           action={
-            <Link
-              href="/items"
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-navy)] transition-colors hover:bg-[var(--color-brand-hover)]"
-            >
+            <ButtonLink href="/items" variant="primary">
               Khám phá thiết bị
-            </Link>
+            </ButtonLink>
           }
         />
       ) : (

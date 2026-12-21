@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui";
+import { Icon } from "@/components/ui/icon";
 import { RoleBadge } from "@/components/layout/role-badge";
 import { UserReviewSummaryCard } from "@/features/reviews/UserReviewSummaryCard";
 import { getCurrentUser } from "@/lib/auth";
@@ -84,9 +85,10 @@ export default async function UserProfilePage({
         <div>
           <Link
             href={backHref}
-            className="text-sm font-semibold text-[var(--color-green)] underline-offset-4 hover:underline"
+            className="inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-main)] hover:text-[var(--color-brand-hover)]"
           >
-            ← {backLabel}
+            <Icon name="arrow" size={16} className="rotate-180" />
+            {backLabel}
           </Link>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-navy)]">
             Hồ sơ người dùng — {profile.user.fullName}
