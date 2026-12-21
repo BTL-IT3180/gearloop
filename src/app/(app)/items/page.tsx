@@ -234,9 +234,12 @@ export default async function ItemsPage({
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-semibold text-[var(--color-text-main)]">
+          <p
+            aria-live="polite"
+            className="text-sm font-semibold text-[var(--color-text-main)]"
+          >
             Có {result.total} tin cho thuê
-          </h2>
+          </p>
           {query.q && (
             <p className="wrap-anywhere text-sm text-[var(--color-text-muted)]">
               Từ khóa: <span className="font-medium text-[var(--color-text-main)]">“{query.q}”</span>
@@ -271,7 +274,7 @@ export default async function ItemsPage({
               </div>
               <CardHeader className="gap-2">
                 <Badge variant="info" className="w-fit">{item.category.name}</Badge>
-                <CardTitle className="text-base leading-snug">
+                <CardTitle as="h2" className="text-base leading-snug">
                   <Link
                     href={`/items/${item.id}`}
                     className="wrap-anywhere after:absolute after:inset-0 hover:underline"
@@ -305,6 +308,7 @@ export default async function ItemsPage({
       ) : (
         <div className="mt-4">
           <EmptyState
+            as="h2"
             title="Chưa có tin nào phù hợp"
             description="Thử đổi từ khóa, chọn danh mục khác hoặc mở rộng khoảng ngày để xem thêm tin cho thuê."
             action={

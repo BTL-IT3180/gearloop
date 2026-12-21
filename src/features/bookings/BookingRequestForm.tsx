@@ -192,7 +192,7 @@ export function BookingRequestForm({
         {viewerState === "guest" ? (
           <div className="flex flex-col gap-4">
             <p className="leading-6 text-[var(--color-text-muted)]">
-              Vui lòng đăng nhập bằng tài khoản người thuê (Renter) để gửi yêu cầu đặt thuê.
+              Vui lòng đăng nhập bằng tài khoản người thuê để gửi yêu cầu đặt thuê.
             </p>
             <ButtonLink href="/login" variant="primary" size="lg">
               Đăng nhập để đặt thuê
@@ -200,7 +200,7 @@ export function BookingRequestForm({
           </div>
         ) : viewerState === "non_renter" ? (
           <p className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-4 leading-6 text-[var(--color-text-muted)]">
-            Chỉ tài khoản vai trò Người thuê (Renter) mới có thể tạo yêu cầu đặt thuê thiết bị.
+            Chỉ tài khoản vai trò Người thuê mới có thể tạo yêu cầu đặt thuê thiết bị.
           </p>
         ) : createdBooking ? (
           <div className="flex flex-col gap-4 rounded-lg border border-[#ccdbd1] bg-[#edf4ef] p-4 text-[var(--color-navy)]">
