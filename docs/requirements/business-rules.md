@@ -106,7 +106,7 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | Mã | Tóm tắt | Trạng thái | Nguồn |
 | --- | --- | --- | --- |
 | BR-008-01 | Chỉ hủy được khi booking ở REQUESTED hoặc CONFIRMED (trước PICKED_UP); sau PICKED_UP chỉ đóng qua trả đồ/khiếu nại | Đã chốt | specs §5 US-008 (dòng 639) |
-| BR-008-02 | Chính sách hoàn tiền khi Renter hủy: REQUESTED hoàn 100%; CONFIRMED >48h hoàn 100%; ≤48h hoàn 50% tiền thuê; cọc luôn RELEASE 100% | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-008 (dòng 640–645) |
+| BR-008-02 | Chính sách hoàn tiền khi Renter hủy: REQUESTED hoàn 100%; CONFIRMED >48h trước mốc nhận đồ (00:00 UTC+7 của `startDate`) hoàn 100%; ≤48h hoàn 50% tiền thuê; cọc luôn RELEASE 100% | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-008 (dòng 640–645) |
 | BR-008-03 | Hủy không xóa booking vật lý — chỉ chuyển CANCELLED để đối soát | Đã chốt | specs §5 US-008 (dòng 646) |
 | BR-008-04 | Owner hủy CONFIRMED: hoàn 100% tiền thuê + RELEASE 100% cọc + voucher + strike (tỷ lệ phạt tiền là đề xuất) | Đã chốt (cơ chế) + [ĐỀ XUẤT — CẦN NHÓM CHỐT] (tỷ lệ phạt) | specs §5 US-008 (dòng 647) |
 
@@ -118,8 +118,8 @@ chốt**. Cột "Nguồn" trỏ tới §5 của story tương ứng trong specs 
 | BR-009-02 | 48h sau RETURNED không khiếu nại ⇒ tự RELEASE 100% HOLD và chuyển booking sang CLOSED (đối soát khi truy vấn) | Đã chốt | specs §5 US-009 (dòng 768) |
 | BR-009-03 | Owner từ chối booking REQUESTED ⇒ tự tạo RELEASE 100% HOLD | Đã chốt | specs §5 US-009 (dòng 769) |
 | BR-009-04 | Quá 24h Owner không phản hồi ⇒ hủy trạng thái chờ, RELEASE 100% HOLD, giải phóng lịch, phát NTF-004 | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-009 (dòng 770) |
-| BR-009-05 | Renter hủy >48h trước giờ nhận ⇒ RELEASE 100% HOLD và hoàn 100% tiền thuê | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-009 (dòng 771) |
-| BR-009-06 | Renter hủy ≤48h trước giờ nhận ⇒ RELEASE 100% HOLD (cọc không cấn phạt); giữ 50% tiền thuê, hoàn 50% | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-009 (dòng 772) |
+| BR-009-05 | Renter hủy >48h trước mốc nhận đồ (00:00 UTC+7 của `startDate`) ⇒ RELEASE 100% HOLD và hoàn 100% tiền thuê | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-009 (dòng 771) |
+| BR-009-06 | Renter hủy ≤48h trước mốc nhận đồ (00:00 UTC+7 của `startDate`) ⇒ RELEASE 100% HOLD (cọc không cấn phạt); giữ 50% tiền thuê, hoàn 50% | [ĐỀ XUẤT — CẦN NHÓM CHỐT] | specs §5 US-009 (dòng 772) |
 | BR-009-07 | Owner hủy booking CONFIRMED ⇒ RELEASE 100% HOLD + hoàn 100% tiền thuê + voucher + strike (mức phạt tiền 10%/30% là đề xuất) | Đã chốt (cơ chế hoàn cọc + voucher + strike) + [ĐỀ XUẤT — CẦN NHÓM CHỐT] (tham số phạt tiền) | specs §5 US-009 (dòng 773) |
 | BR-009-08 | Chỉ Admin qua phân xử mới được tạo DEDUCT (0–100% HOLD) và RELEASE phần còn lại; lưu vết admin/thời điểm/lý do, booking → RESOLVED | Đã chốt | specs §5 US-009 (dòng 774) |
 | BR-009-09 | Sổ cái cọc bất biến append-only; không Update/Delete; Tổng(RELEASE) + Tổng(DEDUCT) ≤ HOLD | Đã chốt | specs §5 US-009 (dòng 775) |
@@ -208,6 +208,12 @@ từng mục được hợp nhất vào đây):
 
 Ghi chú: `PolicySetting` là bảng key–value, ba khóa trên là ba dòng seed mặc
 định. Cửa sổ mở khiếu nại (khác `claim_window_hours`) chưa được chốt — xem Q4.
+
+Quy ước múi giờ cho mốc hủy trước khi nhận: mốc nhận đồ dự kiến là **00:00
+`Asia/Ho_Chi_Minh` (UTC+7) của `Booking.startDate`** (tức 17:00Z ngày hôm
+trước); cửa sổ 48 giờ và mốc chuyển hoàn tiền thuê 50%/0% đo từ thời điểm này.
+Các cột thời điểm vẫn lưu UTC; cột `@db.Date` lưu ngày dương lịch.
+
 Độ dài phiên đăng nhập đã chốt 13/11/2026: **8 giờ**
 ([ADR-008](../architecture/adrs/008-session-thoi-luong.md)); phần còn lại của
 Q12 (xử lý phiên đang mở khi tài khoản bị khóa) vẫn mở.

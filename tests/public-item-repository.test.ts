@@ -100,6 +100,7 @@ describe("Kho tin công khai (public-item-repository)", () => {
 
   // Dọn từ bảng con lên bảng cha; schema kiểm thử chỉ chứa dữ liệu suite này tạo ra.
   const clearRows = async () => {
+    await db.policySetting.deleteMany();
     await db.depositLedger.deleteMany();
     await db.conditionReportEntry.deleteMany();
     await db.conditionReport.deleteMany();
@@ -657,6 +658,19 @@ describe("Kho tin công khai (public-item-repository)", () => {
       expect(categories.map((category) => category.name))
         .toEqual(["Cắm trại & Ngoài trời", "Máy ảnh & Quay phim"]);
       expect(categories.map((category) => category.id)).not.toContain(fixture.toolsCategory.id);
+    });
+  });
+
+  describe("PolicySetting phục vụ chi tiết công khai", () => {
+    it("đọc value theo key và trả null khi key không tồn tại", async () => {
+      await db.policySetting.create({
+        data: { key: "deposit_cap_percent", value: "30" },
+      });
+
+      await expect(repository.findPolicyValue("deposit_cap_percent"))
+        .resolves.toEqual({ value: "30" });
+      await expect(repository.findPolicyValue("khong_ton_tai"))
+        .resolves.toBeNull();
     });
   });
 });

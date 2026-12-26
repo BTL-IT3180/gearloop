@@ -34,3 +34,12 @@ target/
 gearloop-backup.sql
 *.sql
 !prisma/migrations/**/*.sql
+
+# local temp files at repo root (không commit)
+/cautruc.txt
+/commit_msg.txt
+/danhsach_file.txt
+/email_ten.txt
+/gitlog_full.txt
+/readme.txt
+/tacgia.txt

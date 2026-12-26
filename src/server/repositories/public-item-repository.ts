@@ -171,3 +171,12 @@ export async function findPublicCategories(): Promise<PublicCategoryRow[]> {
     orderBy: { name: "asc" },
   });
 }
+
+export async function findPolicyValue(
+  key: string,
+): Promise<{ value: string } | null> {
+  return prisma.policySetting.findUnique({
+    where: { key },
+    select: { value: true },
+  });
+}

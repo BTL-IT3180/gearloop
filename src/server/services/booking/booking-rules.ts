@@ -4,6 +4,7 @@ import {
   summarizeDeposit,
   summarizeRefundedDeposit,
 } from "../../../features/deposits/rules";
+import { getVietnamStartOfDayMs } from "../../../lib/booking-time";
 import { countInclusiveDays } from "../../../lib/validation/booking";
 import type { BookingDetailRecord } from "../../repositories/booking.repository";
 
@@ -137,7 +138,8 @@ export function evaluatePrePickupCancellationPolicy(params: {
   totalVnd: number;
   now: Date;
 }) {
-  const msUntilStart = params.startDate.getTime() - params.now.getTime();
+  const startDay = params.startDate.toISOString().slice(0, 10);
+  const msUntilStart = getVietnamStartOfDayMs(startDay) - params.now.getTime();
   const within48h =
     params.actorRole === "RENTER" &&
     params.bookingStatus === "APPROVED" &&

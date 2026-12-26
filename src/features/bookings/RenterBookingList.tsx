@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import { formatDayRange, formatVnd } from "@/features/items/format";
 import { bookingListAnchor } from "@/lib/booking-anchors";
+import { getVietnamStartOfDayMs } from "@/lib/booking-time";
 import { BOOKING_STATUS_LABELS } from "@/lib/notifications";
 import type {
   BookingView,
@@ -46,12 +47,12 @@ function statusVariant(
 
 function isWithin48Hours(booking: BookingView): boolean {
   if (booking.status !== "APPROVED") return false;
-  const startMs = new Date(`${booking.startDate}T00:00:00.000Z`).getTime();
+  const startMs = getVietnamStartOfDayMs(booking.startDate);
   return startMs - Date.now() <= HOURS_48_MS;
 }
 
 function isPastPickupStart(booking: BookingView): boolean {
-  const startMs = new Date(`${booking.startDate}T00:00:00.000Z`).getTime();
+  const startMs = getVietnamStartOfDayMs(booking.startDate);
   return startMs <= Date.now();
 }
 

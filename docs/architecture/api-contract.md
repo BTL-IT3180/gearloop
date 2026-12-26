@@ -120,8 +120,10 @@ voucher được hiển thị trong danh sách đơn thuê và tự áp dụng c
 Nếu yêu cầu đó bị từ chối/hủy trước khi nhận thiết bị, voucher trở lại trạng thái
 chưa dùng. Hoàn tiền thuê được lưu là khoản theo chính sách mô phỏng trong
 `Booking.rentalRefundPolicyVnd` và `AuditLog`; không có chuyển tiền thực khi chưa
-có PSP. Renter hủy booking đã duyệt trên 48 giờ trước giờ nhận được ghi khoản mô
-phỏng 100% `totalVnd`; hủy trong vòng 48 giờ chỉ hoàn cọc theo Q5.
+có PSP. Mốc nhận đồ dự kiến là 00:00 `Asia/Ho_Chi_Minh` (UTC+7) của `startDate`;
+Renter hủy booking đã duyệt trên 48 giờ trước mốc này được ghi khoản mô phỏng
+100% `totalVnd`; hủy trong vòng 48 giờ (kể cả sau mốc nhưng chưa `PICKED_UP`)
+chỉ hoàn cọc theo Q5, kèm cảnh báo `ERR-USR-021` và mức mô phỏng 50%/0%.
 
 ## 5. Nhả cọc tự động (S2)
 
@@ -249,7 +251,7 @@ sprint, chưa tồn tại.
 | `GET` | `/api/items/mine/:id` | Owner/Admin | ✅ | Chi tiết tin thuộc sở hữu Owner hoặc Admin (gồm `ARCHIVED`/`SUSPENDED`, US-003) |
 | `PATCH` | `/api/items/:id` | Owner | ✅ | Cập nhật/lưu trữ thiết bị (US-003) |
 | `GET` | `/api/items/search` | công khai | ✅ | Tìm kiếm/lọc tin công khai (US-004): `q`, `categoryId`, `from`, `to`, `sort=newest\|price_asc\|price_desc`, `page`, `pageSize` (1..48). Trả `{ data: { items, total, page, pageSize } }` |
-| `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
+| `GET` | `/api/items/[id]` | công khai | ✅ | Chi tiết tin công khai: ảnh, bậc giá, tỷ lệ cọc hiệu lực (đã chặn bởi `deposit_cap_percent`) + số tiền cọc, khung ngày còn trống. 404 `ERR-USR-004` cho tin `ARCHIVED`/`SUSPENDED`/chủ bị khóa/không tồn tại |
 | `DELETE` | `/api/items/:id` | Owner | 🚧 S1 | Xóa mềm/lưu trữ nâng cao ngoài phạm vi `PATCH` (US-003 dùng `PATCH` status `ARCHIVED`) |
 | `GET/POST` | `/api/bookings` | Renter | ✅ | Danh sách đơn thuê của tôi & tạo yêu cầu đặt thuê (US-005 — transaction: booking + chiếm lịch + giữ cọc + AuditLog + NTF-001) |
 | `GET` | `/api/vouchers` | Renter | 🚧 | Đề xuất — ví voucher của tôi: `AVAILABLE`/`IN_USE`/`USED` (US-016, chờ duyệt #314) |

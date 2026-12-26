@@ -4,10 +4,12 @@ vi.mock("../src/server/repositories/public-item-repository", () => ({
   findPublicItems: vi.fn(),
   findPublicItemById: vi.fn(),
   findPublicCategories: vi.fn(),
+  findPolicyValue: vi.fn(),
 }));
 
 import { AppError } from "../src/server/errors";
 import {
+  findPolicyValue,
   findPublicCategories,
   findPublicItemById,
   findPublicItems,
@@ -25,6 +27,7 @@ import { itemSearchQuerySchema } from "../src/lib/validation/item-search";
 const findPublicItemsMock = vi.mocked(findPublicItems);
 const findPublicItemByIdMock = vi.mocked(findPublicItemById);
 const findPublicCategoriesMock = vi.mocked(findPublicCategories);
+const findPolicyValueMock = vi.mocked(findPolicyValue);
 
 // Fixture chỉ chứa đúng các field service đọc; các cột Prisma còn lại không
 // ảnh hưởng tới DTO nên không cần dựng trong unit test DB-free này.
@@ -188,6 +191,7 @@ describe("searchPublicItems — AC-004-07 không có kết quả", () => {
 describe("getPublicItemDetail — AC-004-04 chi tiết", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    findPolicyValueMock.mockResolvedValue({ value: "50" });
   });
 
   const detailFixture = () =>
@@ -270,6 +274,37 @@ describe("getPublicItemDetail — AC-004-04 chi tiết", () => {
     expect(serialized).not.toContain("isActive");
   });
 
+  it("áp dụng trần deposit_cap_percent trong PolicySetting như khi tạo booking", async () => {
+    findPublicItemByIdMock.mockResolvedValue(
+      detailRow({
+        id: 7,
+        replacementValueVnd: 55_000_000,
+        depositPolicy: { percent: 50 },
+      }),
+    );
+    findPolicyValueMock.mockResolvedValue({ value: "30" });
+
+    const detail = await getPublicItemDetail(7);
+
+    expect(findPolicyValueMock).toHaveBeenCalledWith("deposit_cap_percent");
+    expect(detail.deposit).toEqual({ percent: 30, amountVnd: 16_500_000 });
+  });
+
+  it("không cấu hình trần cọc thì dùng mặc định 50%", async () => {
+    findPublicItemByIdMock.mockResolvedValue(
+      detailRow({
+        id: 7,
+        replacementValueVnd: 55_000_000,
+        depositPolicy: { percent: 35 },
+      }),
+    );
+    findPolicyValueMock.mockResolvedValue(null);
+
+    const detail = await getPublicItemDetail(7);
+
+    expect(detail.deposit).toEqual({ percent: 35, amountVnd: 19_250_000 });
+  });
+
   it("không có chính sách cọc thì deposit là null", async () => {
     findPublicItemByIdMock.mockResolvedValue(
       detailRow({
@@ -282,6 +317,7 @@ describe("getPublicItemDetail — AC-004-04 chi tiết", () => {
     const detail = await getPublicItemDetail(7);
 
     expect(detail.deposit).toBeNull();
+    expect(findPolicyValueMock).not.toHaveBeenCalled();
   });
 
   it("không có ngày FREE nào thì availabilityWindows rỗng", async () => {

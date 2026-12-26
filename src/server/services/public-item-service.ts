@@ -1,6 +1,8 @@
 import type { ItemSearchQuery } from "../../lib/validation/item-search";
+import { resolveDepositCapPercent } from "../../features/deposits/rules";
 import { AppError } from "../errors";
 import {
+  findPolicyValue,
   findPublicCategories,
   findPublicItemById,
   findPublicItems,
@@ -103,12 +105,20 @@ export async function getPublicItemDetail(id: number): Promise<PublicItemDetail>
     (min, tier) => Math.min(min, tier.pricePerDayVnd),
     Number.POSITIVE_INFINITY,
   );
-  const deposit = row.depositPolicy
-    ? {
-        percent: row.depositPolicy.percent,
-        amountVnd: Math.round((row.replacementValueVnd * row.depositPolicy.percent) / 100),
-      }
-    : null;
+  let deposit: PublicItemDetail["deposit"] = null;
+  if (row.depositPolicy) {
+    const depositCapSetting = await findPolicyValue("deposit_cap_percent");
+    const depositCapPercent = resolveDepositCapPercent(depositCapSetting?.value);
+    // Cùng công thức với resolveBookingPricing(): % hiệu lực bị chặn trên bởi trần cọc.
+    const percent = Math.min(
+      Math.max(row.depositPolicy.percent, 0),
+      depositCapPercent,
+    );
+    deposit = {
+      percent,
+      amountVnd: Math.round((row.replacementValueVnd * percent) / 100),
+    };
+  }
 
   return {
     id: row.id,

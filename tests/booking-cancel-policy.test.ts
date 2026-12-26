@@ -27,6 +27,9 @@ let itemId: number;
 let categoryId: number;
 
 const utcDate = (dateStr: string) => new Date(`${dateStr}T00:00:00.000Z`);
+// Mốc nhận đồ dự kiến = 00:00 Asia/Ho_Chi_Minh (UTC+7) của ngày bắt đầu.
+const vnStartOfDay = (dateStr: string) =>
+  new Date(utcDate(dateStr).getTime() - 7 * HOUR_MS);
 const adminActor = () => ({ id: adminUserId, role: "ADMIN" as const });
 const renter = () => ({ id: renterId, role: "RENTER" as const });
 const owner = () => ({ id: ownerId, role: "OWNER" as const });
@@ -149,7 +152,7 @@ describe("#295 · Renter hủy APPROVED quanh mốc 48 giờ (Q5 + Q5-b phương
   ])("$label", async ({ start, offsetMs, within48h, expectedPercent }) => {
     const end = `2030-08-${String(Number(start.slice(8)) + 1).padStart(2, "0")}`;
     const created = await approvedBooking(start, end);
-    const now = new Date(utcDate(start).getTime() - offsetMs);
+    const now = new Date(vnStartOfDay(start).getTime() - offsetMs);
 
     const result = await cancelBookingBeforePickup(renter(), created.id, {}, { db, now });
 
@@ -189,6 +192,65 @@ describe("#295 · Renter hủy APPROVED quanh mốc 48 giờ (Q5 + Q5-b phương
       where: { itemId, date: { gte: utcDate(start), lte: utcDate(end) } },
     });
     expect(freed.every((d) => d.kind === "FREE" && d.bookingId === null)).toBe(true);
+  });
+
+  it.each([
+    {
+      label: "06:59 giờ VN ngày nhận đồ (trước 07:00 UTC+7) đã quá mốc nhận",
+      start: "2030-08-02",
+      now: "2030-08-01T23:59:00.000Z",
+      within48h: true,
+      expectedPercent: 0,
+    },
+    {
+      label: "đúng 00:00 giờ VN ngày nhận đồ là đã qua mốc nhận",
+      start: "2030-08-03",
+      now: "2030-08-02T17:00:00.000Z",
+      within48h: true,
+      expectedPercent: 0,
+    },
+    {
+      label: "23:59:59 giờ VN ngày trước vẫn còn trong 48h và còn 50%",
+      start: "2030-08-04",
+      now: "2030-08-03T16:59:59.000Z",
+      within48h: true,
+      expectedPercent: 50,
+    },
+    {
+      label: "đúng biên 48h tính từ 00:00 giờ VN",
+      start: "2030-08-07",
+      now: "2030-08-04T17:00:00.000Z",
+      within48h: true,
+      expectedPercent: 50,
+    },
+    {
+      label: "trước biên 48h tính từ 00:00 giờ VN 1ms thì hoàn 100%",
+      start: "2030-08-10",
+      now: "2030-08-07T16:59:59.999Z",
+      within48h: false,
+      expectedPercent: 100,
+    },
+  ])("$label", async ({ start, now, within48h, expectedPercent }) => {
+    const created = await approvedBooking(start, start);
+
+    const result = await cancelBookingBeforePickup(
+      renter(),
+      created.id,
+      {},
+      { db, now: new Date(now) },
+    );
+
+    expect(result.booking.status).toBe("CANCELLED");
+    expect(result.within48h).toBe(within48h);
+    expect(result.booking.refundedDepositVnd).toBe(created.depositVnd);
+    expect(result.rentalRefundPolicyVnd).toBe(
+      Math.floor((created.totalVnd * expectedPercent) / 100),
+    );
+    if (within48h) {
+      expect(result.warning).toContain("ERR-USR-021");
+    } else {
+      expect(result.warning).toBeNull();
+    }
   });
 });
 
